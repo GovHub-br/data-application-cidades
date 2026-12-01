@@ -110,12 +110,17 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
     def transform(key: str) -> list:
         ctx = get_current_context()
         dry = bool(ctx["params"]["dry_run"])
-        pg = PostgresHook(postgres_conn_id=PG_CONN)
+        lake = _lake(dry)
         recs = transform_key(
-            _lake(dry), key, ctx["run_id"], not dry, contract.load(), previous_rows(pg)
+            lake,
+            key,
+            ctx["run_id"],
+            not dry,
+            contract.load(),
+            previous_rows(lake.hook, lake.bucket),
         )
         if not dry:
-            record(pg, recs)
+            record(lake.hook, lake.bucket, recs)
         return [
             {k: r.get(k) for k in ("raw_key", "status", "structural", "error_message")}
             for r in recs

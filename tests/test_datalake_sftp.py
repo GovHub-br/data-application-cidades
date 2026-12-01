@@ -312,13 +312,25 @@ def test_report_is_quiet_on_a_clean_run_and_groups_uncataloged(tasks):
     assert failed
 
 
-def test_record_upserts_the_staging_log(tasks):
-    pg = FakePg()
-    rec = {f: None for f in tasks.STAGING_FIELDS} | {"raw_key": KEY, "column_map": {"A": "a"}}
-    tasks.record(pg, [rec])
-    [(_, table, row, kw)] = pg.calls
-    assert table == "lake._staging_log" and row["column_map"] == '{"A": "a"}'
-    assert kw["replace_index"] == ["raw_key", "staging_key", "source_hash"]
+def test_record_and_previous_rows_go_through_the_lake(tasks, monkeypatch):
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    s3 = FakeS3()
+    rec = {f: None for f in tasks.STAGING_FIELDS} | {
+        "execution_id": "manual__2026-12-01T10:00:00+00:00", "raw_key": KEY,
+        "column_map": {"A": "a"}, "status": "converted", "n_linhas": 10,
+    }  # fmt: skip
+    tasks.record(s3, "bucket", [rec])
+    tasks.record(s3, "bucket", [rec])  # retry: o mesmo arquivo
+    tasks.record(s3, "bucket", [rec | {"execution_id": "manual__seguinte", "n_linhas": 12}])
+    files = [k for k in s3.objects if k.startswith(tasks.CONTROL_PREFIX)]
+    assert len(files) == 2
+    [row] = pq.read_table(io.BytesIO(s3.objects[sorted(files)[0]][0])).to_pylist()
+    assert row["column_map"] == '{"A": "a"}' and row["created_at"] is not None
+
+    monkeypatch.setattr(tasks.contract, "match", lambda key, datasets: key)
+    assert tasks.previous_rows(s3, "bucket")(KEY, []) == 12  # a carga mais nova vence
+    assert tasks.previous_rows(s3, "bucket")("outra", []) is None
 
 
 def test_jailed_login_talks_to_the_server_without_root(sftp_mod):

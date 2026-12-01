@@ -16,7 +16,7 @@ from airflow.sdk.exceptions import AirflowFailException
 
 from plugins.datalake.api import as_text
 from plugins.datalake.readers import SourceLayoutChanged, parse
-from tests.test_api_ingestion_fgv import FakePg, FakeS3
+from tests.test_api_ingestion_fgv import FakeS3
 
 
 def _xlsx(path, sheet, rows):
@@ -134,7 +134,7 @@ def test_ibge_flattens_and_keeps_value_as_delivered(tmp_path):
 @pytest.fixture
 def ibge(monkeypatch, tmp_path):
     mod = importlib.import_module("dags.snh.data_ingest.ibge.ibge_ingest_dag")
-    s3, pg = FakeS3(), FakePg()
+    s3 = FakeS3()
     configs = [{"tabela": "pib_construcao", "agregado": "5932", "variaveis": "6564"},
                {"tabela": "sinapi", "agregado": "2296", "variaveis": "48"}]  # fmt: skip
     calls = []
@@ -162,7 +162,6 @@ def ibge(monkeypatch, tmp_path):
     monkeypatch.setenv("LAKE_TMPDIR", str(tmp_path))
     monkeypatch.setattr(mod, "get_current_context", lambda: ctx)
     monkeypatch.setattr(mod, "S3Hook", lambda aws_conn_id: s3)
-    monkeypatch.setattr(mod, "PostgresHook", lambda postgres_conn_id: pg)
     monkeypatch.setattr(mod, "HttpHook", FakeHttp)
     monkeypatch.setattr(
         mod, "Variable",

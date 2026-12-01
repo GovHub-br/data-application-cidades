@@ -160,7 +160,7 @@ def infomoney_imob_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro d
             return rec
         datasets = contract.load()
         dataset = contract.match(rec["raw_key"], datasets)
-        previous = previous_rows(PostgresHook(postgres_conn_id="postgres_default"))
+        previous = previous_rows(*_lake()[:2])  # (hook, bucket)
         meta = pq.read_metadata(rec["local_path"])
         header = [c for c in meta.schema.names if not c.startswith("_")]  # linhagem fora
         status, details = contract.structural_status(
@@ -181,7 +181,7 @@ def infomoney_imob_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro d
         if rec["status"] == "converted":
             hook.load_file(rec["local_path"], prefix + rec["staging_key"], bucket, replace=True)
         if not prefix:  # o dry run lê as tabelas de controle, mas não grava
-            record(PostgresHook(postgres_conn_id="postgres_default"), [rec])
+            record(hook, bucket, [rec])
         return {k: rec.get(k) for k in ("raw_key", "status", "structural", "error_message")}
 
     @task(trigger_rule="none_failed")
