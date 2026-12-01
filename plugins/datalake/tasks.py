@@ -82,14 +82,32 @@ class Gate:
         return key
 
 
-def previous_rows(hook, bucket: str) -> Callable[[contract.Dataset, list], Optional[int]]:
-    """Rows of the newest converted load of a dataset, for the row-variation rule."""
+def read_rows(hook, bucket: str, prefix: str) -> list[dict]:
+    """Every row of the control Parquets below `prefix`."""
     # shortcut: reads every control file on each call; partition by folder if it grows large
     rows = []
-    for key in hook.list_keys(bucket, CONTROL_PREFIX) or []:
+    for key in hook.list_keys(bucket, prefix) or []:
         body = hook.get_key(key, bucket).get()["Body"].read()
         rows += pq.read_table(io.BytesIO(body)).to_pylist()
-    rows = [r for r in rows if r["status"] == "converted" and (r["n_linhas"] or 0) > 0]
+    return rows
+
+
+def write_rows(hook, bucket: str, prefix: str, execution_id: str, name: str, rows: list) -> None:
+    """`rows` as <prefix><run>/<md5(name)>.parquet: a retry with the same name rewrites it."""
+    run = re.sub(r"[^A-Za-z0-9_.-]", "_", execution_id or "sem_run")
+    file = hashlib.md5(name.encode(), usedforsecurity=False).hexdigest()
+    buf = io.BytesIO()
+    pq.write_table(pa.Table.from_pylist(rows), buf)
+    hook.load_bytes(buf.getvalue(), f"{prefix}{run}/{file}.parquet", bucket, replace=True)
+
+
+def previous_rows(hook, bucket: str) -> Callable[[contract.Dataset, list], Optional[int]]:
+    """Rows of the newest converted load of a dataset, for the row-variation rule."""
+    rows = [
+        r
+        for r in read_rows(hook, bucket, CONTROL_PREFIX)
+        if r["status"] == "converted" and (r["n_linhas"] or 0) > 0
+    ]
     rows.sort(key=lambda r: r["created_at"], reverse=True)
 
     def find(dataset: contract.Dataset, datasets: list) -> Optional[int]:
@@ -148,12 +166,8 @@ def record(hook, bucket: str, recs: list[dict]) -> None:
         | {"created_at": now}
         for r in recs
     ]
-    run = re.sub(r"[^A-Za-z0-9_.-]", "_", recs[0]["execution_id"] or "sem_run")
-    keys = "\n".join(sorted(r["raw_key"] for r in recs)).encode()
-    name = hashlib.md5(keys, usedforsecurity=False).hexdigest()
-    buf = io.BytesIO()
-    pq.write_table(pa.Table.from_pylist(rows), buf)
-    hook.load_bytes(buf.getvalue(), f"{CONTROL_PREFIX}{run}/{name}.parquet", bucket, replace=True)
+    keys = "\n".join(sorted(r["raw_key"] for r in recs))
+    write_rows(hook, bucket, CONTROL_PREFIX, recs[0]["execution_id"], keys, rows)
 
 
 def summary(extracted: dict, records: list[dict], lost: int = 0) -> tuple[str, bool, bool]:
