@@ -45,7 +45,7 @@ def _run_dir() -> Path:
 def _lake() -> tuple[S3Hook, str, str]:
     """(hook, bucket, prefixo): o `dry_run` grava tudo embaixo de dryrun/."""
     dry = bool(get_current_context()["params"]["dry_run"])
-    return S3Hook(aws_conn_id="lake_mcid"), Variable.get("lake_bucket"), "dryrun/" if dry else ""
+    return S3Hook(aws_conn_id="aws_default"), Variable.get("lake_bucket"), "dryrun/" if dry else ""
 
 
 @dag(

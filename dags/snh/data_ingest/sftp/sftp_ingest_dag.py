@@ -26,7 +26,7 @@ LOGINS = {
     "fabrica": ("sftp_mcid", ("/home/fabrica/Analise_SNH", "/home/fabrica/GEFUS"), ""),
     "geavo": ("sftp_geavo", ("/home/caixa.geavo/GEAVO",), "/home/caixa.geavo"),
 }
-LAKE_CONN = "lake_mcid"
+LAKE_CONN = "aws_default"
 PG_CONN = "postgres_default"
 
 

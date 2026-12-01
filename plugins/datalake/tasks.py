@@ -30,7 +30,7 @@ BLOCKING = ("error", "quarantined")
 
 
 class Lake:
-    """The three calls the conversion makes on the lake, over an S3Hook (Connection lake_mcid).
+    """The three calls the conversion makes on the lake, over an S3Hook (Connection aws_default).
 
     `prefix` moves every read and write below it: the dry run works under `dryrun/`.
     """
