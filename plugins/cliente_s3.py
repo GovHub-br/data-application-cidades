@@ -5,7 +5,7 @@ e conversão rodados pela lake_transform_dag), onde os arquivos chegam com nome 
 o I/O precisa de streaming, multipart, hash e tags. As credenciais vêm das envs
 DL_ENDPOINT / DL_ACCESS_KEY / DL_SECRET_KEY / DL_BUCKET.
 
-As DAGs de ingestão novas não passam por aqui: usam o S3Hook (Connection lake_mcid).
+As DAGs de ingestão novas não passam por aqui: usam o S3Hook (Connection aws_default).
 """
 
 import hashlib

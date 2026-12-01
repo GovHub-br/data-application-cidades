@@ -49,7 +49,7 @@ coluna e regra) e `_versoes_substituidas/` (versões trocadas, fora da pasta que
 
 ## Configuração
 
-- Conexão `lake_mcid`, a mesma das DAGs de ingestão (tipo `aws`, com o `endpoint_url` do lake no extra).
+- Conexão `aws_default`, a mesma das DAGs de ingestão (tipo `aws`, com o `endpoint_url` do lake no extra).
 - Os mapas de tratamento **não ficam no repositório**: estão no MinIO, em
   `snh/staging/historico_mcmv/config/` (`cabecalhos.csv`, `familias.csv`, `de_para_colunas.csv`).
   No `cabecalhos.csv`, por arquivo:

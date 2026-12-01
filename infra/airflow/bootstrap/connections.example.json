@@ -9,7 +9,7 @@
         "password": "<senha>",
         "extra": ""
     },
-    "lake_mcid": {
+    "aws_default": {
         "conn_type": "aws",
         "description": "Lake do MCid (MinIO/RustFS): S3Hook das DAGs de ingestão (plugins/datalake)",
         "login": "<access key>",
