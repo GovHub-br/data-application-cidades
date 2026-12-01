@@ -573,6 +573,14 @@ def test_sem_mascara_nao_libera_a_staging(minio, status):
     assert not minio.pronto_para_staging(KEY)
 
 
+def test_triagem_grava_a_versao_das_regras(minio):
+    minio.s3.objetos[KEY] = CONTEUDO
+
+    modulo._marcar_resultado(minio, KEY, "exec-teste", _rec("skipped_no_pii"))
+
+    assert minio.tags(KEY)["regras"] == modulo.VERSAO_REGRAS
+
+
 def test_regravar_o_objeto_volta_a_bloquear_a_staging(minio):
     minio.s3.objetos[KEY] = CONTEUDO
     modulo._marcar_resultado(minio, KEY, "exec-teste", _rec("skipped_no_pii"))
@@ -665,8 +673,77 @@ def test_tag_ilegivel_nao_remascara_e_falha(run_isolado, monkeypatch):
         raise _Erro("InternalError")
 
     chamado = []
-    monkeypatch.setattr(run_isolado, "esta_mascarado", ilegivel)
+    monkeypatch.setattr(run_isolado, "get_tagging", ilegivel)
     monkeypatch.setattr(modulo, "processar_objeto", lambda *a: chamado.append(a))
     with pytest.raises(RuntimeError):
         modulo.run(apply=True)
     assert not chamado  # sem saber se já foi mascarado, não mascara de novo
+
+
+# Pulo pela triagem (#313)
+
+
+def _triagem(regras):
+    tags = [{"Key": "triagem", "Value": "skipped_no_pii"}, {"Key": "execution_id", "Value": "x"}]
+    if regras is not None:
+        tags.append({"Key": "regras", "Value": regras})
+    return tags
+
+
+@pytest.fixture
+def avaliados(run_isolado, monkeypatch):
+    """Keys que o `run` mandou avaliar de novo (baixar e procurar PII)."""
+    chaves = []
+
+    def avaliar(minio, conn, key, execution_id, apply, hashes):
+        chaves.append(key)
+        rec = modulo._novo_registro(execution_id, key)
+        rec["status"] = "skipped_no_pii"
+        return rec
+
+    monkeypatch.setattr(modulo, "processar_objeto", avaliar)
+    return chaves
+
+
+def test_sem_pii_com_as_mesmas_regras_nao_e_reavaliado(run_isolado, avaliados):
+    run_isolado.s3.tags[KEY] = _triagem(modulo.VERSAO_REGRAS)
+
+    assert modulo.run(apply=True) == {"skipped_no_pii": 1}
+    assert avaliados == []
+
+
+@pytest.mark.parametrize("regras", ["versao-antiga", None], ids=["regras_novas", "sem_tag_regras"])
+def test_sem_pii_com_outras_regras_e_reavaliado(run_isolado, avaliados, regras):
+    run_isolado.s3.tags[KEY] = _triagem(regras)
+
+    modulo.run(apply=True)
+
+    assert avaliados == [KEY]
+
+
+def test_sem_pii_regravado_e_reavaliado(run_isolado, avaliados):
+    run_isolado.s3.tags[KEY] = _triagem(modulo.VERSAO_REGRAS)
+    run_isolado.s3.put_object(Bucket="teste", Key=KEY, Body=CONTEUDO)
+
+    modulo.run(apply=True)
+
+    assert avaliados == [KEY]
+
+
+def test_force_reavalia_o_ja_triado(run_isolado, avaliados):
+    run_isolado.s3.tags[KEY] = _triagem(modulo.VERSAO_REGRAS)
+
+    modulo.run(apply=True, force=True)
+
+    assert avaliados == [KEY]
+
+
+@pytest.mark.parametrize("status", ["skipped_no_header", "skipped_unsupported"])
+def test_outras_triagens_continuam_reavaliadas(run_isolado, avaliados, status):
+    tags = _triagem(modulo.VERSAO_REGRAS)
+    tags[0]["Value"] = status
+    run_isolado.s3.tags[KEY] = tags
+
+    modulo.run(apply=True)
+
+    assert avaliados == [KEY]

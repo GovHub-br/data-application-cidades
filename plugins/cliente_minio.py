@@ -15,7 +15,7 @@ import os
 import shutil
 import tempfile
 import time
-from typing import Any, Callable, Iterator, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 import boto3
 from boto3.s3.transfer import TransferConfig
@@ -490,8 +490,11 @@ class ClienteMinio:
         # o erro sobe: tratado como "sem tag", um objeto já mascarado seria mascarado de novo
         return self.s3.get_object_tagging(Bucket=self.bucket, Key=key).get("TagSet", [])
 
+    def tags(self, key: str) -> Dict[str, str]:
+        return {t["Key"]: t["Value"] for t in self.get_tagging(key)}
+
     def esta_mascarado(self, key: str) -> bool:
-        return any(t["Key"] == "masked" and t["Value"] == "true" for t in self.get_tagging(key))
+        return self.tags(key).get("masked") == "true"
 
     def marcar_mascarado(self, key: str, execution_id: str, masked_hash: str) -> None:
         self.s3.put_object_tagging(
@@ -506,14 +509,19 @@ class ClienteMinio:
             },
         )
 
-    def marcar_triagem(self, key: str, execution_id: str, status: str) -> None:
-        """Objeto que o mascaramento liberou sem reescrever (ex.: sem PII)."""
+    def marcar_triagem(self, key: str, execution_id: str, status: str, regras: str) -> None:
+        """Objeto que o mascaramento liberou sem reescrever (ex.: sem PII).
+
+        `regras` é a versão das regras de máscara que fez a triagem: com outra versão, o
+        objeto volta a ser avaliado.
+        """
         self.s3.put_object_tagging(
             Bucket=self.bucket,
             Key=key,
             Tagging={
                 "TagSet": [
                     {"Key": "triagem", "Value": status},
+                    {"Key": "regras", "Value": regras},
                     {"Key": "execution_id", "Value": execution_id},
                 ]
             },
@@ -521,5 +529,5 @@ class ClienteMinio:
 
     def pronto_para_staging(self, key: str) -> bool:
         # regravar o objeto apaga as tags: reingerido, ele volta a esperar o mascaramento
-        tags = {t["Key"]: t["Value"] for t in self.get_tagging(key)}
+        tags = self.tags(key)
         return tags.get("masked") == "true" or tags.get("triagem") in TRIAGEM_LIBERADA

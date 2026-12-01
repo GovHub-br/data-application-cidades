@@ -1,6 +1,7 @@
 """Configuração do mascaramento: variáveis de ambiente, limites e log."""
 
 import csv
+import hashlib
 import logging
 import os
 import sys
@@ -51,6 +52,18 @@ PROCESSOS = int(os.environ.get("MASKING_PROCESSOS") or max(1, (os.cpu_count() or
 PARALELO_MIN = int(os.environ.get("MASKING_PARALELO_MIN_MB", 1024)) * 1024 * 1024
 PEDACO = int(os.environ.get("MASKING_PEDACO_MB", 2048)) * 1024 * 1024
 PEDACOS_PREFIX = "tmp/masking/"
+
+
+def _versao_regras() -> str:
+    """Hash do código que decide o que é PII: muda com qualquer alteração nas regras."""
+    h = hashlib.sha256()
+    for arquivo in [*sorted(Path(__file__).parent.glob("*.py")), SCRIPTS_DIR / "lake_utils.py"]:
+        h.update(arquivo.name.encode("utf-8") + b"\0" + arquivo.read_bytes())
+    return h.hexdigest()[:16]
+
+
+# Gravada na tag da triagem: objeto já triado sem PII só é pulado com as mesmas regras.
+VERSAO_REGRAS = _versao_regras()
 
 SUPPORTED_TABULAR = {".csv", ".txt"}
 SUPPORTED_EXCEL = {".xlsx"}

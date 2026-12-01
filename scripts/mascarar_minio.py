@@ -20,7 +20,8 @@ mascarada sai byte-idêntica seja qual for o encoding real. O encoding só é de
 interpretar os NOMES das colunas.
 
 Idempotência: objeto já mascarado recebe a tag `masked=true` e é pulado nas execuções
-seguintes, evitando duplo-HMAC. --force reprocessa.
+seguintes, evitando duplo-HMAC. Objeto sem PII recebe `triagem=skipped_no_pii` e a versão das
+regras (`regras=`), e só é pulado enquanto as regras forem as mesmas. --force reprocessa.
 
 Auditoria: um parquet por execução em audit/masking/execution_id=<uuid>/ no MinIO, e uma
 linha por arquivo em lake._masking_log no Postgres.
@@ -63,6 +64,7 @@ from mascaramento.config import (
     SUPPORTED_TABULAR,
     TMPDIR,
     UNSUPPORTED,
+    VERSAO_REGRAS,
     _LOG_FILE,
 )
 from mascaramento.regras import (
@@ -128,11 +130,21 @@ def _novo_registro(execution_id: str, key: str) -> dict:
 def _marcar_resultado(minio: ClienteMinio, key: str, execution_id: str, rec: dict) -> None:
     """Grava no objeto a tag que libera a staging: triagem ou mascaramento já feito."""
     if rec["status"] in TRIAGEM_LIBERADA:
-        minio.marcar_triagem(key, execution_id, rec["status"])
+        minio.marcar_triagem(key, execution_id, rec["status"], VERSAO_REGRAS)
     elif rec["status"] == "skipped_already" and rec["hash_before"]:
         # conteúdo igual a um mascaramento anterior, mas sem a tag (ex.: objeto copiado
         # na reorganização do lake): regrava para a próxima execução pular na hora
         minio.marcar_mascarado(key, execution_id, rec["hash_before"])
+
+
+def _pulado_pela_tag(tags: Dict[str, str]) -> Optional[str]:
+    """Status de quem não precisa ser lido de novo, ou None para avaliar o objeto."""
+    if tags.get("masked") == "true":
+        return "skipped_already"
+    # sem PII com as mesmas regras: reavaliar baixaria o arquivo para concluir o mesmo
+    if tags.get("triagem") == "skipped_no_pii" and tags.get("regras") == VERSAO_REGRAS:
+        return "skipped_no_pii"
+    return None
 
 
 def processar_objeto(  # noqa: C901
@@ -386,7 +398,7 @@ def run(  # noqa: C901
         processados += 1
 
         try:
-            ja_mascarado = not force and minio.esta_mascarado(key)
+            tags = {} if force else minio.tags(key)
         except Exception as exc:  # tag ilegível: sem saber o estado, não mascara de novo
             rec = _novo_registro(execution_id, key)
             rec.update(status="error", error_message=f"tag ilegível: {exc}"[:500])
@@ -394,12 +406,13 @@ def run(  # noqa: C901
             contagem["error"] = contagem.get("error", 0) + 1
             log.error("✗ %s: tag ilegível: %s", key, exc)
             continue
-        if ja_mascarado:
+        pulado = _pulado_pela_tag(tags)
+        if pulado:
             rec = _novo_registro(execution_id, key)
-            rec["status"] = "skipped_already"
+            rec["status"] = pulado
             registros.append(rec)
-            contagem["skipped_already"] = contagem.get("skipped_already", 0) + 1
-            log.info("→ [%d] %s — já mascarado (tag), pulando", processados, key)
+            contagem[pulado] = contagem.get(pulado, 0) + 1
+            log.info("→ [%d] %s — %s (tag), pulando", processados, key, pulado)
             continue
 
         rec = processar_objeto(minio, conn_str, key, execution_id, apply, masked_hashes)

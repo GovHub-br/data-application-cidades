@@ -157,6 +157,13 @@ Com `--apply`, os objetos liberados sem reescrita (`skipped_no_pii`, `skipped_no
 `skipped_unsupported`) recebem a tag `triagem=<status>`. É ela, junto com `masked=true`, que
 libera o objeto para a staging.
 
+A triagem também grava `regras=<versão>`: um hash do código que decide o que é PII
+(`scripts/mascaramento/*.py` e `scripts/lake_utils.py`). Objeto com `triagem=skipped_no_pii`
+e a versão atual é pulado sem download. Qualquer mudança nesses arquivos troca a versão, e a
+execução seguinte reavalia todos os arquivos sem PII uma vez (cerca de 90 min), para uma
+regra nova não deixar coluna em claro. `skipped_no_header` e `skipped_unsupported` são
+reavaliados sempre, porque custam só a amostra.
+
 ---
 
 ## 3. Configuração (`.env`)
