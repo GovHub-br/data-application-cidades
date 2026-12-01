@@ -49,6 +49,31 @@ def _codigo_erro(exc: Exception) -> str:
     return str(resposta.get("Error", {}).get("Code", ""))
 
 
+def _sem_aspas(etag: str) -> str:
+    # o S3 devolve o ETag entre aspas; o controle guarda sem
+    return etag.strip('"')
+
+
+def _remover(*caminhos: str) -> None:
+    for caminho in caminhos:
+        if os.path.exists(caminho):
+            os.unlink(caminho)
+
+
+def _preparar_parcial(path: str, etag: str, tamanho: int) -> None:
+    """Deixa em `path` só um parcial da versão `etag`, anotada em `path.etag`."""
+    versao_path = path + ".etag"
+    versao = None
+    if os.path.exists(versao_path):
+        with open(versao_path, encoding="utf-8") as f:
+            versao = f.read().strip()
+    if os.path.exists(path) and (versao != etag or os.path.getsize(path) > tamanho):
+        os.unlink(path)
+    with open(versao_path, "w", encoding="utf-8") as f:
+        f.write(etag)
+    open(path, "ab").close()  # objeto vazio também precisa do arquivo
+
+
 def _erro_definitivo(exc: BaseException) -> bool:
     """Erro 4xx do S3 (fora SlowDown/RequestTimeout): retentar não adianta."""
     # o boto3 às vezes embrulha o ClientError em S3UploadFailedError
@@ -297,10 +322,15 @@ class ClienteMinio:
     # Leitura
     def listar_objetos(self, prefix: str) -> Iterator[Tuple[str, int]]:
         """Itera (key, size) sobre os objetos do bucket sob `prefix`."""
+        for key, size, _etag in self.listar_com_etag(prefix):
+            yield key, size
+
+    def listar_com_etag(self, prefix: str) -> Iterator[Tuple[str, int, str]]:
+        """Itera (key, size, etag) sob `prefix`. O ETag vem da listagem, sem requisição extra."""
         pag = self.s3.get_paginator("list_objects_v2")
         for page in pag.paginate(Bucket=self.bucket, Prefix=prefix):
             for obj in page.get("Contents", []):
-                yield obj["Key"], obj["Size"]
+                yield obj["Key"], obj["Size"], _sem_aspas(obj.get("ETag", ""))
 
     def sample_bytes(self, key: str, n: int = 65536, inicio: int = 0) -> bytes:
         """n bytes do objeto a partir de `inicio` (HTTP Range)."""
@@ -308,25 +338,38 @@ class ClienteMinio:
             Bucket=self.bucket, Key=key, Range=f"bytes={inicio}-{inicio + n - 1}"
         )["Body"].read()
 
-    def baixar_para_tempfile(self, key: str, suffix: str = "", tmpdir: Optional[str] = None) -> str:
+    def baixar_para_tempfile(
+        self,
+        key: str,
+        suffix: str = "",
+        tmpdir: Optional[str] = None,
+        etag: Optional[str] = None,
+    ) -> str:
         """Baixa para disco com retomada por ``Range`` em caso de queda de conexão.
 
         O nome determinístico mantém o parcial entre tentativas e execuções. Isso é
         importante para os arquivos grandes do CadÚnico, para os quais reiniciar um
         download de dezenas de GB após uma oscilação da VPN é proibitivo.
+
+        O download fica preso a uma versão: a do `etag` pedido ou, sem ele, a atual. Cada
+        pedaço vai com `IfMatch` e o `.part` de outra versão é descartado, então o arquivo
+        nunca mistura dois conteúdos. Objeto fora do `etag` pedido levanta erro.
         """
         pasta = tmpdir or tempfile.gettempdir()
         os.makedirs(pasta, exist_ok=True)
         identificador = hashlib.sha256(key.encode("utf-8")).hexdigest()[:20]
         final = os.path.join(pasta, f"minio-download-{identificador}{suffix}")
         path = final + ".part"
-        tamanho_remoto = int(self.s3.head_object(Bucket=self.bucket, Key=key)["ContentLength"])
+        versao_path = path + ".etag"
+        head = self.s3.head_object(Bucket=self.bucket, Key=key)
+        tamanho_remoto = int(head["ContentLength"])
+        atual = _sem_aspas(head["ETag"])
+        if etag is not None and _sem_aspas(etag) != atual:
+            raise RuntimeError(f"{key} mudou desde a listagem (ETag {etag} -> {atual})")
 
         if os.path.exists(final):
             os.unlink(final)
-        if os.path.exists(path) and os.path.getsize(path) > tamanho_remoto:
-            os.unlink(path)
-        open(path, "ab").close()  # objeto vazio também precisa do arquivo
+        _preparar_parcial(path, atual, tamanho_remoto)
 
         falhas = 0
         while True:
@@ -334,15 +377,25 @@ class ClienteMinio:
             if inicio == tamanho_remoto:
                 # o leitor decide o formato pela extensão: o openpyxl recusa `.part`
                 os.replace(path, final)
+                os.unlink(versao_path)
                 return final
             try:
-                resposta = self.s3.get_object(Bucket=self.bucket, Key=key, Range=f"bytes={inicio}-")
+                resposta = self.s3.get_object(
+                    Bucket=self.bucket,
+                    Key=key,
+                    Range=f"bytes={inicio}-",
+                    IfMatch=f'"{atual}"',
+                )
                 with open(path, "ab") as destino:
                     shutil.copyfileobj(resposta["Body"], destino, 8 * 1024 * 1024)
                     destino.flush()
                     os.fsync(destino.fileno())
                 falhas = 0
             except Exception as exc:
+                if _codigo_erro(exc) in ("PreconditionFailed", "412"):
+                    # objeto regravado no meio: o parcial é de uma versão que não existe mais
+                    _remover(path, versao_path)
+                    raise
                 falhas += 1
                 logging.warning(
                     "Download interrompido em %d/%d bytes (%s); retomando (%d/20)",

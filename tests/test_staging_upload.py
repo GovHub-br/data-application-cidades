@@ -99,7 +99,7 @@ class MinioFalso:
     def sample_bytes(self, key):
         return CONTEUDO[:65536]
 
-    def baixar_para_tempfile(self, key, ext, tmpdir):
+    def baixar_para_tempfile(self, key, ext, tmpdir, etag=None):
         path = self.tmp_path / f"download{ext}"
         path.write_bytes(CONTEUDO)
         return str(path)

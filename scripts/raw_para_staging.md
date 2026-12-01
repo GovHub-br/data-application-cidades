@@ -127,8 +127,11 @@ Para cada objeto em `raw/`:
 
 1. **Amostra** 64 KB (HTTP Range) → detecta encoding + dialeto (separador/quote/lineterm).
    Sem dialeto tabular → `skipped_no_header` (fixed-width, arquivos de teste).
-2. **Idempotência**: md5 do objeto; se `(raw_key, source_hash)` já `success` no controle e sem
-   `--force` → `skipped_already`.
+2. **Idempotência**: se `(raw_key, ETag)` da listagem já está `converted` no controle →
+   `skipped_already`, **sem baixar**. ETag novo ou ausente: baixa, fixando a versão listada
+   (`IfMatch`), e calcula o md5. Se `(raw_key, source_hash)` já está `converted` →
+   `skipped_already`, e o ETag é anotado nessas linhas para a próxima execução pular direto.
+   `--force` ignora os dois.
 3. **CSV/TXT** (streaming): `pandas.read_csv(dtype=str, na_filter=False, chunksize=N, ...)` com
    o separador/encoding detectados. 1º chunk define o schema (header normalizado + linhagem);
    cada chunk vira um row group via `pyarrow.parquet.ParquetWriter` → **memória constante**
@@ -221,7 +224,7 @@ Por padrão roda em **DRY-RUN**: grava em `staging_dryrun/` (não em `staging/`)
 |---|---|
 | `converted` | Convertido e gravado em `staging/` (com `--apply`). |
 | `dry_run` | Prévia gravada em `staging_dryrun/` (sem `--apply`). |
-| `skipped_already` | Já convertido (mesmo `source_hash`). |
+| `skipped_already` | Já convertido (mesmo ETag ou mesmo `source_hash`). |
 | `skipped_no_header` | Não-tabular / sem separador detectável. |
 | `skipped_unsupported` | `.xls` / `.zip` — tratar à parte. |
 | `error` | Falhou; nada gravado. Investigar e re-rodar com `--pattern`. |
@@ -233,9 +236,12 @@ Por padrão roda em **DRY-RUN**: grava em `staging_dryrun/` (não em `staging/`)
 ## 6. Controle e auditoria
 
 **Tabela de controle** `lake._staging_log` (criada automaticamente),
-`UNIQUE(raw_key, staging_key, source_hash)`: `raw_key, staging_key, source_hash, n_linhas,
-n_colunas, n_bad_lines, encoding, delimiter, column_map (JSONB), status, error_message,
-created_at`.
+`UNIQUE(raw_key, staging_key, source_hash)`: `raw_key, staging_key, source_hash, source_etag,
+n_linhas, n_colunas, n_bad_lines, encoding, delimiter, column_map (JSONB), status,
+error_message, created_at`.
+
+O `source_etag` é o ETag do objeto convertido. A primeira execução depois de trocar de storage
+baixa tudo uma vez, porque o ETag pode mudar; o conteúdo igual não é reconvertido.
 
 O `staging_key` entra na chave porque **XLSX e MDB geram N parts** (uma por aba/tabela) com o
 mesmo par `(raw_key, source_hash)`; com a chave antiga o upsert sobrescrevia e sobrava só 1

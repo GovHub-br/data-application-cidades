@@ -116,12 +116,16 @@ class S3Falso:
         self.tags.pop(Key, None)
 
     def get_paginator(self, nome):
-        objetos = self.objetos
+        s3 = self
 
         class _Paginador:
             def paginate(self, Bucket, Prefix):
-                chaves = sorted(k for k in objetos if k.startswith(Prefix))
-                yield {"Contents": [{"Key": k, "Size": len(objetos[k])} for k in chaves]}
+                chaves = sorted(k for k in s3.objetos if k.startswith(Prefix))
+                yield {
+                    "Contents": [
+                        {"Key": k, "Size": len(s3.objetos[k]), "ETag": s3._etag(k)} for k in chaves
+                    ]
+                }
 
         return _Paginador()
 
@@ -747,3 +751,82 @@ def test_outras_triagens_continuam_reavaliadas(run_isolado, avaliados, status):
     modulo.run(apply=True)
 
     assert avaliados == [KEY]
+
+
+# Download preso a uma versão (#316)
+
+
+def test_listagem_traz_o_etag_sem_aspas(minio):
+    minio.s3.objetos[KEY] = CONTEUDO
+
+    assert list(minio.listar_com_etag("snh/raw/")) == [
+        (KEY, len(CONTEUDO), hashlib.md5(CONTEUDO).hexdigest())
+    ]
+    assert list(minio.listar_objetos("snh/raw/")) == [(KEY, len(CONTEUDO))]
+
+
+def _parcial_de_outra_versao(minio, tmp_path, versao_antiga, gravar_etag):
+    """Deixa no disco o .part de uma execução anterior, como se o download tivesse caído."""
+    minio.s3.objetos[KEY] = versao_antiga
+    # a conexão cai sempre no meio do arquivo, até esgotar as 20 retomadas
+    minio.s3.quedas = [len(versao_antiga) // 2] * 20
+    with pytest.raises(_ErroDeRede):
+        minio.baixar_para_tempfile(KEY, ".txt", str(tmp_path))
+    (part,) = tmp_path.glob("*.part")
+    if not gravar_etag:
+        (tmp_path / (part.name + ".etag")).unlink()
+    return part
+
+
+@pytest.mark.parametrize("gravar_etag", [True, False], ids=["part_com_etag", "part_sem_etag"])
+def test_part_de_versao_anterior_e_descartado(minio, tmp_path, gravar_etag):
+    # muda antes do ponto da queda: o parcial antigo misturado sairia diferente do atual
+    antigo = CONTEUDO.replace(b"NU_CPF_PESSOA", b"NU_CPF_ANTIGO")
+    part = _parcial_de_outra_versao(minio, tmp_path, antigo, gravar_etag)
+    assert 0 < part.stat().st_size < len(antigo)
+
+    minio.s3.objetos[KEY] = CONTEUDO  # regravado entre as execuções, mesmo tamanho
+    minio.s3.quedas = []
+    caminho = minio.baixar_para_tempfile(KEY, ".txt", str(tmp_path))
+
+    assert Path(caminho).read_bytes() == CONTEUDO
+    assert sorted(p.name for p in tmp_path.iterdir()) == [Path(caminho).name]
+
+
+def test_download_retoma_o_part_da_mesma_versao(minio, tmp_path):
+    _parcial_de_outra_versao(minio, tmp_path, CONTEUDO, gravar_etag=True)
+    lidos = []
+    minio.s3.ao_ler = lidos.append
+    minio.s3.quedas = []
+
+    caminho = minio.baixar_para_tempfile(KEY, ".txt", str(tmp_path))
+
+    assert Path(caminho).read_bytes() == CONTEUDO
+    assert lidos == [KEY]  # um pedido só, do meio para o fim
+
+
+def test_objeto_que_muda_depois_da_listagem_nao_e_baixado(minio, tmp_path):
+    minio.s3.objetos[KEY] = CONTEUDO
+    ((_, _, etag_listado),) = minio.listar_com_etag("snh/raw/")
+    minio.s3.objetos[KEY] = CONTEUDO + b"linha nova\r\n"
+
+    with pytest.raises(RuntimeError, match="mudou desde a listagem"):
+        minio.baixar_para_tempfile(KEY, ".txt", str(tmp_path), etag=etag_listado)
+
+    # a execução seguinte lista o ETag novo e baixa o conteúdo novo
+    ((_, _, etag_novo),) = minio.listar_com_etag("snh/raw/")
+    caminho = minio.baixar_para_tempfile(KEY, ".txt", str(tmp_path), etag=etag_novo)
+    assert Path(caminho).read_bytes() == CONTEUDO + b"linha nova\r\n"
+
+
+def test_objeto_que_muda_no_meio_do_download_falha_sem_deixar_parcial(minio, tmp_path):
+    minio.s3.objetos[KEY] = CONTEUDO
+
+    def regrava(key):
+        minio.s3.objetos[key] = CONTEUDO.upper()
+
+    minio.s3.ao_ler = regrava
+
+    with pytest.raises(_Erro, match="PreconditionFailed"):
+        minio.baixar_para_tempfile(KEY, ".txt", str(tmp_path))
+    assert list(tmp_path.iterdir()) == []

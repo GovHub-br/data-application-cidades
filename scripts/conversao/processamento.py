@@ -58,6 +58,13 @@ def _staging_key(raw_key: str, sufixo_parte: str = "") -> str:
     return f"{STAGING_PREFIX}{os.path.splitext(rel)[0]}{sufixo_parte}.parquet"
 
 
+def _baixar(minio: ClienteMinio, key: str, ext: str, etag: "str | None") -> str:
+    # o Lake da ingestão nova (plugins/datalake/tasks.py) baixa sem fixar versão
+    if etag is None:
+        return minio.baixar_para_tempfile(key, ext, TMPDIR)
+    return minio.baixar_para_tempfile(key, ext, TMPDIR, etag=etag)
+
+
 # Verificação
 def _verificar_parquet(dst_path: str, n_esperado: int) -> None:
     pf = pq.ParquetFile(dst_path)
@@ -73,6 +80,7 @@ def _novo_registro(execution_id: str, raw_key: str) -> dict:
         "raw_key": raw_key,
         "staging_key": None,
         "source_hash": None,
+        "source_etag": None,
         "n_linhas": 0,
         "n_colunas": 0,
         "n_bad_lines": 0,
@@ -84,7 +92,7 @@ def _novo_registro(execution_id: str, raw_key: str) -> dict:
     }
 
 
-def processar_objeto(  # noqa: C901
+def processar_objeto(
     minio: ClienteMinio,
     key: str,
     execution_id: str,
@@ -92,8 +100,28 @@ def processar_objeto(  # noqa: C901
     convertidos: set,
     chunksize: int,
     bad_mode: str,
+    etag: "str | None" = None,
 ) -> List[dict]:
-    """Retorna lista de registros (XLSX pode gerar 1 por aba)."""
+    """Retorna lista de registros (XLSX pode gerar 1 por aba).
+
+    `etag` é o da listagem: o download fica preso a ele e é o que vai para o controle.
+    """
+    recs = _processar(minio, key, execution_id, apply, convertidos, chunksize, bad_mode, etag)
+    for rec in recs:
+        rec["source_etag"] = etag
+    return recs
+
+
+def _processar(  # noqa: C901
+    minio: ClienteMinio,
+    key: str,
+    execution_id: str,
+    apply: bool,
+    convertidos: set,
+    chunksize: int,
+    bad_mode: str,
+    etag: "str | None",
+) -> List[dict]:
     t0 = time.time()
     ext = os.path.splitext(key)[1].lower()
     load_id = load_id_of(key)  # só as cargas da ingestão nova (ADR-0005)
@@ -119,7 +147,7 @@ def processar_objeto(  # noqa: C901
             delim, _lineterm, _fq = dialeto
             rec["delimiter"] = delim
 
-            src = minio.baixar_para_tempfile(key, ext, TMPDIR)
+            src = _baixar(minio, key, ext, etag)
             source_hash = md5_file(src)
             rec["source_hash"] = source_hash
             if (key, source_hash) in convertidos:
@@ -188,7 +216,7 @@ def processar_objeto(  # noqa: C901
                     "mdbtools não encontrado no PATH — necessário para ler .mdb "
                     "(instale o pacote 'mdbtools')."
                 )
-            src = minio.baixar_para_tempfile(key, ext, TMPDIR)
+            src = _baixar(minio, key, ext, etag)
             source_hash = md5_file(src)
             if (key, source_hash) in convertidos:
                 rec = _novo_registro(execution_id, key)
@@ -279,7 +307,7 @@ def processar_objeto(  # noqa: C901
         # JSON (registros já achatados pelo cliente da fonte -> um parquet full-text)
         if ext in SUPPORTED_JSON:
             rec = _novo_registro(execution_id, key)
-            src = minio.baixar_para_tempfile(key, ext, TMPDIR)
+            src = _baixar(minio, key, ext, etag)
             source_hash = md5_file(src)
             rec["source_hash"] = source_hash
             if (key, source_hash) in convertidos:
@@ -312,7 +340,7 @@ def processar_objeto(  # noqa: C901
 
         # XLSX (uma aba por parquet)
         if ext in SUPPORTED_EXCEL:
-            src = minio.baixar_para_tempfile(key, ext, TMPDIR)
+            src = _baixar(minio, key, ext, etag)
             source_hash = md5_file(src)
             if (key, source_hash) in convertidos:
                 rec = _novo_registro(execution_id, key)
