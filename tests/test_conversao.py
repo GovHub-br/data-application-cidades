@@ -219,7 +219,7 @@ def executar(carregar, tmp_path, monkeypatch):
     controle = []
     # o que o lake._staging_log já tem: (raw_key, md5) e (raw_key, etag) convertidos
     banco = {"convertidos": set(), "etags": set(), "etags_gravados": []}
-    monkeypatch.setattr(modulo, "ClienteMinio", lambda: minio)
+    monkeypatch.setattr(modulo, "ClienteS3", lambda: minio)
     monkeypatch.setattr(modulo, "_conn_str", lambda: "teste")
     monkeypatch.setattr(modulo, "_criar_control_table", lambda _c: None)
     monkeypatch.setattr(modulo, "_carregar_convertidos", lambda _c: set(banco["convertidos"]))

@@ -45,7 +45,7 @@ models:
   - name: beneficiario_cpf
     description: >-
       CPF do beneficiário pseudonimizado: token HMAC de 16 caracteres gerado na
-      ingestão (`scripts/mascarar_minio.py`). O mesmo CPF dá o mesmo token em
+      ingestão (`scripts/mascarar_lake.py`). O mesmo CPF dá o mesmo token em
       qualquer base, então serve para contar e cruzar pessoas, nunca para exibir.
   - name: beneficiario_sexo
     description: 'Sexo declarado: F ou M.'

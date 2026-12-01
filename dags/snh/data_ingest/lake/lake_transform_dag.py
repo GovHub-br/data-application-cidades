@@ -80,7 +80,7 @@ def lake_transform_dag() -> None:
         p = get_current_context()["params"]
         comando = [
             sys.executable,
-            f"{os.environ['AIRFLOW_REPO_BASE']}/scripts/mascarar_minio.py",
+            f"{os.environ['AIRFLOW_REPO_BASE']}/scripts/mascarar_lake.py",
             "--limit", str(int(p.get("limit") or 0)),
             "--pattern", str(p.get("pattern") or ""),
             "--only-ext", str(p.get("only_ext") or ""),

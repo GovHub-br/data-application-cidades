@@ -1,6 +1,6 @@
-"""Cliente MinIO (S3-compatível) para o data lake do conjuntura contínuo.
+"""Cliente S3 do data lake (qualquer storage S3-compatível: RustFS, MinIO).
 
-A classe `ClienteMinio` atende o pipeline legado do data lake do SFTP (scripts de máscara
+A classe `ClienteS3` atende o pipeline legado do data lake do SFTP (scripts de máscara
 e conversão rodados pela lake_transform_dag), onde os arquivos chegam com nome próprio e
 o I/O precisa de streaming, multipart, hash e tags. As credenciais vêm das envs
 DL_ENDPOINT / DL_ACCESS_KEY / DL_SECRET_KEY / DL_BUCKET.
@@ -241,8 +241,8 @@ class EscritorMultipart(io.RawIOBase):
             logging.warning("Não abortou o multipart de %s: %s", self._key, exc)
 
 
-class ClienteMinio:
-    """Cliente de I/O do MinIO (S3) usado pelos estágios do pipeline do data lake.
+class ClienteS3:
+    """Cliente de I/O do S3 usado pelos estágios do pipeline do data lake.
 
     Concentra as primitivas de conexão/transferência (listar, amostrar por Range, baixar,
     subir, tags de mascaramento, multipart). A lógica de transformação (mascaramento,
@@ -270,7 +270,7 @@ class ClienteMinio:
             aws_secret_access_key=secret_key or os.environ["DL_SECRET_KEY"],
         )
         logging.info(
-            f"[cliente_minio.py] Initialized ClienteMinio endpoint={endpoint} bucket={self.bucket}"
+            f"[cliente_s3.py] Initialized ClienteS3 endpoint={endpoint} bucket={self.bucket}"
         )
 
     # Bucket / multipart
@@ -278,10 +278,10 @@ class ClienteMinio:
         """Cria o bucket se não existir. A pasta raw/ surge no primeiro upload."""
         try:
             self.s3.head_bucket(Bucket=self.bucket)
-            logging.info(f"[cliente_minio.py] Bucket '{self.bucket}' já existe.")
+            logging.info(f"[cliente_s3.py] Bucket '{self.bucket}' já existe.")
         except Exception:
             self.s3.create_bucket(Bucket=self.bucket)
-            logging.info(f"[cliente_minio.py] Bucket '{self.bucket}' criado.")
+            logging.info(f"[cliente_s3.py] Bucket '{self.bucket}' criado.")
 
     def abortar_multiparts_incompletos(self) -> None:
         """Aborta multipart uploads incompletos no bucket — evita locks no MinIO."""
@@ -295,14 +295,14 @@ class ClienteMinio:
                     )
                     abortados += 1
         except Exception as e:
-            logging.warning(f"[cliente_minio.py] Não foi possível listar multipart uploads: {e}")
+            logging.warning(f"[cliente_s3.py] Não foi possível listar multipart uploads: {e}")
             return
         if abortados:
             logging.info(
-                f"[cliente_minio.py] {abortados} multipart upload(s) incompleto(s) abortado(s)."
+                f"[cliente_s3.py] {abortados} multipart upload(s) incompleto(s) abortado(s)."
             )
         else:
-            logging.info("[cliente_minio.py] Nenhum multipart incompleto encontrado.")
+            logging.info("[cliente_s3.py] Nenhum multipart incompleto encontrado.")
 
     def abortar_multiparts_chave(self, key: str) -> None:
         """Aborta uploads incompletos de uma chave específica antes de retentar."""
@@ -493,7 +493,7 @@ class ClienteMinio:
                     raise
                 espera = min(30 * 2**tentativa, 300)
                 logging.warning(
-                    f"[cliente_minio.py] Upload falhou (tentativa {tentativa + 1}/"
+                    f"[cliente_s3.py] Upload falhou (tentativa {tentativa + 1}/"
                     f"{tentativas}): {e}. Aguardando {espera}s..."
                 )
                 self.abortar_multiparts_chave(key)
@@ -527,7 +527,7 @@ class ClienteMinio:
                     raise
                 espera = 15 * (tentativa + 1)
                 logging.warning(
-                    f"[cliente_minio.py] Upload stream falhou (tentativa {tentativa + 1}/"
+                    f"[cliente_s3.py] Upload stream falhou (tentativa {tentativa + 1}/"
                     f"{tentativas}): {e}. Aguardando {espera}s..."
                 )
                 self.abortar_multiparts_chave(key)

@@ -1,4 +1,4 @@
-# `mascarar_minio.py` — Mascaramento de PII no data lake (MinIO)
+# `mascarar_lake.py` — Mascaramento de PII no data lake
 
 Mascara dados pessoais de pessoa física (PII) na camada `raw/` do data lake no MinIO,
 **sobrescrevendo o objeto no lugar**. O objetivo é que o raw deixe de conter PII.
@@ -90,7 +90,7 @@ levou 1h40.
 
 ### Organização do código
 
-`mascarar_minio.py` percorre o `raw/`, decide o que fazer com cada objeto e registra o
+`mascarar_lake.py` percorre o `raw/`, decide o que fazer com cada objeto e registra o
 resultado. O trabalho mora em `scripts/mascaramento/`:
 
 | Módulo | O que tem |
@@ -194,7 +194,7 @@ VIRTUAL_ENV=.venv uv pip install "pyarrow>=15.0.0" boto3
 
 O script importa `lake_utils.py` (módulo compartilhado com `raw_para_staging.py`: detecção de
 encoding/dialeto, normalização de header, hash e helpers S3), então rode-o com `scripts/`
-acessível (`.venv/bin/python scripts/mascarar_minio.py`).
+acessível (`.venv/bin/python scripts/mascarar_lake.py`).
 
 ---
 
@@ -205,21 +205,21 @@ e gera auditoria. Use `--apply` para efetivar.
 
 ```bash
 # dry-run de tudo
-.venv/bin/python scripts/mascarar_minio.py
+.venv/bin/python scripts/mascarar_lake.py
 
 # dry-run fatiado por formato
-.venv/bin/python scripts/mascarar_minio.py --only-ext xlsx
-.venv/bin/python scripts/mascarar_minio.py --only-ext csv
-.venv/bin/python scripts/mascarar_minio.py --only-ext txt --max-size-mb 50
+.venv/bin/python scripts/mascarar_lake.py --only-ext xlsx
+.venv/bin/python scripts/mascarar_lake.py --only-ext csv
+.venv/bin/python scripts/mascarar_lake.py --only-ext txt --max-size-mb 50
 
 # um arquivo específico (reprocessa mesmo se já mascarado)
-.venv/bin/python scripts/mascarar_minio.py --pattern PMCMV_FAIXA3 --force
+.venv/bin/python scripts/mascarar_lake.py --pattern PMCMV_FAIXA3 --force
 
 # EFETIVAR (sobrescreve raw/) — recomendado fatiar, menores primeiro
-.venv/bin/python scripts/mascarar_minio.py --apply --only-ext xlsx
-.venv/bin/python scripts/mascarar_minio.py --apply --only-ext csv
-.venv/bin/python scripts/mascarar_minio.py --apply --only-ext txt --max-size-mb 50
-.venv/bin/python scripts/mascarar_minio.py --apply --only-ext txt   # inclui os ~2 GB
+.venv/bin/python scripts/mascarar_lake.py --apply --only-ext xlsx
+.venv/bin/python scripts/mascarar_lake.py --apply --only-ext csv
+.venv/bin/python scripts/mascarar_lake.py --apply --only-ext txt --max-size-mb 50
+.venv/bin/python scripts/mascarar_lake.py --apply --only-ext txt   # inclui os ~2 GB
 ```
 
 ### Flags

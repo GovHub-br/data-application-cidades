@@ -12,7 +12,7 @@ from tests.conftest import fresh_import
 
 # the package copies the env at import; nothing else reads it, so it can be undone
 with pytest.MonkeyPatch.context() as _mp:
-    fresh_import(_mp, "mascarar_minio", "mascaramento", MASKING_HMAC_SECRET="segredo-de-teste")
+    fresh_import(_mp, "mascarar_lake", "mascaramento", MASKING_HMAC_SECRET="segredo-de-teste")
 
 from mascaramento import regras, xlsx  # noqa: E402
 

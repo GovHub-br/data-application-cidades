@@ -1,7 +1,7 @@
-# scripts/sftp_para_minio.py
+# scripts/sftp_para_lake.py
 
 """
-Ingestão de arquivos do SFTP para o MinIO (camada raw).
+Ingestão de arquivos do SFTP para o data lake (camada raw).
 
 Percorre Analise_SNH, GEFUS e CadUnico em /home/fabrica, além de
 /home/caixa.geavo/GEAVO, baixa todos os arquivos suportados (CSV, TXT, XLSX,
@@ -43,13 +43,13 @@ import paramiko
 import psycopg2
 from dotenv import load_dotenv
 
-# plugins/ (ClienteMinio/ClienteSftp) está na PYTHONPATH dentro do container Airflow;
+# plugins/ (ClienteS3/ClienteSftp) está na PYTHONPATH dentro do container Airflow;
 # rodando standalone, adiciona plugins/ ao sys.path para o import resolver.
 _plugins = Path(__file__).resolve().parents[1] / "plugins"
 if _plugins.is_dir() and str(_plugins) not in sys.path:
     sys.path.insert(0, str(_plugins))
 
-from cliente_minio import ClienteMinio  # noqa: E402
+from cliente_s3 import ClienteS3  # noqa: E402
 from cliente_sftp import ClienteSftp  # noqa: E402
 from datalake.keys import RAW_PREFIX  # noqa: E402
 
@@ -506,7 +506,7 @@ _SFTP_TRANSFER = TransferConfig(
 )
 
 
-def subir_para_minio(minio: ClienteMinio, tmp_path: str, nome_destino: str) -> str:
+def subir_para_minio(minio: ClienteS3, tmp_path: str, nome_destino: str) -> str:
     key: str = minio.upload_arquivo(
         tmp_path, f"{RAW_PREFIX}{nome_destino}", transfer_config=_SFTP_TRANSFER
     )
@@ -535,7 +535,7 @@ def _progresso_upload(rotulo: str, total: int) -> Callable[[int], None]:
 
 
 def _subir_stream_com_hash(
-    minio: ClienteMinio,
+    minio: ClienteS3,
     nome_destino: str,
     stream_factory: Callable[..., Any],
     progress_cb: Optional[Callable[[int], None]] = None,
@@ -577,7 +577,7 @@ def _exibir_preview(sftp_cli: ClienteSftp, pastas: list) -> None:
 
 def processar_arquivo_simples(
     sftp: paramiko.SFTPClient,
-    minio: ClienteMinio,
+    minio: ClienteS3,
     conn_str: str,
     caminho_sftp: str,
     tamanho: int,
@@ -762,7 +762,7 @@ def _zip_pulavel_sem_download(
 # em funções menores esconderia a ordem em que os fallbacks se aplicam.
 def processar_zip(  # noqa: C901
     sftp: paramiko.SFTPClient,
-    minio: ClienteMinio,
+    minio: ClienteS3,
     conn_str: str,
     caminho_zip: str,
     tamanho: int,
@@ -1075,7 +1075,7 @@ def processar_zip(  # noqa: C901
 
 def _processar_entry(
     sftp: paramiko.SFTPClient,
-    minio: ClienteMinio,
+    minio: ClienteS3,
     conn_str: str,
     caminho: str,
     tamanho: int,
@@ -1179,7 +1179,7 @@ def run(  # noqa: C901 — orquestração linear dos modos de execução
     conn_str = _conn_str()
     _criar_schema_e_log(conn_str)
 
-    minio = ClienteMinio()
+    minio = ClienteS3()
     minio.garantir_bucket()
     minio.abortar_multiparts_incompletos()
 

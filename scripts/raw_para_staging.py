@@ -13,7 +13,7 @@ Decisões do projeto:
   - Colunas em snake_case ASCII (dedup); header original nos metadados do parquet.
   - Linhagem `_source_file`, `_ingested_at`, `_source_hash` em cada parquet.
 
-Rode DEPOIS do `mascarar_minio.py --apply`: a staging lê o snh/raw/ como está, e fora de ordem
+Rode DEPOIS do `mascarar_lake.py --apply`: a staging lê o snh/raw/ como está, e fora de ordem
 o parquet sai com PII.
 
 Idempotência: lake._staging_log com UNIQUE(raw_key, staging_key, source_hash). O
@@ -52,7 +52,7 @@ from conversao.gemeos import _descartar_gemeos
 from conversao.processamento import _novo_registro, processar_objeto
 
 # depois do pacote: conversao/__init__.py põe plugins/ no sys.path
-from cliente_minio import ClienteMinio  # noqa: E402
+from cliente_s3 import ClienteS3  # noqa: E402
 from datalake.keys import LEGACY_PREFIXES, load_id_of  # noqa: E402
 
 log = logging.getLogger(__name__)
@@ -96,7 +96,7 @@ def run(  # noqa: C901
     convertidos = set() if force else _carregar_convertidos(conn_str)
     etags_convertidos = set() if force else _carregar_etags_convertidos(conn_str)
 
-    minio = ClienteMinio()
+    minio = ClienteS3()
 
     registros: List[dict] = []
     contagem: Dict[str, int] = {}

@@ -4,7 +4,7 @@ Terceira etapa do pipeline do data lake (MinIO). Lê cada objeto de `raw/` (CSV/
 detecta separador e encoding, e grava a versão colunar em **Parquet** em `staging/`, para a
 etapa seguinte (Staging → DB via dbt/DuckDB) consumir dados uniformes e eficientes.
 
-> **Ordem importa:** rode **depois** do `mascarar_minio.py --apply`. Staging lê `raw/`
+> **Ordem importa:** rode **depois** do `mascarar_lake.py --apply`. Staging lê `raw/`
 > como está. Por isso ela só converte o objeto que tem a tag `masked=true` ou a tag
 > `triagem` (sem PII, sem cabeçalho ou formato não suportado), gravadas pelo mascaramento.
 > O resto sai como `skipped_sem_mascara`: objeto com erro no mascaramento, reingerido
@@ -47,7 +47,7 @@ vencedor.
 parquet, mesmo com `--pattern`/`--only-ext` vazios. Hoje só `dados_historicos/`: já tem
 tratamento próprio de um membro da equipe para ciência de dados, e gerar parquet full-text por
 cima duplicaria o trabalho e criaria uma segunda versão divergente do mesmo dado. A pasta
-continua sendo mascarada normalmente pelo `mascarar_minio.py` — a exclusão é só da conversão
+continua sendo mascarada normalmente pelo `mascarar_lake.py` — a exclusão é só da conversão
 para staging/.
 
 O filtro roda antes do descarte de gêmeos: se um objeto da pasta ignorada entrasse na lista,
@@ -104,7 +104,7 @@ Efeito no arquivo acima: 16.385 → 38 colunas, 5,1 MB → 99 KB, mesmas 1.288 l
 **`.mdb`**: lidos via **`mdbtools`** (binário do sistema, não é lib Python). O `mdb-export`
 já entrega CSV vírgula em **UTF-8**, então esse caminho não usa a detecção de encoding/dialeto
 — vai direto para o mesmo conversor streaming do CSV. Antes da conversão, o CSV de cada
-tabela passa por `mascarar_csv()` do `mascarar_minio.py`: o `.mdb` é o único formato que o
+tabela passa por `mascarar_csv()` do `mascarar_lake.py`: o `.mdb` é o único formato que o
 mascaramento não consegue reescrever no `raw/`, então a PII dele (ex.: o
 `IM_CEP` do `CCI_CCA`) é mascarada aqui, com o mesmo HMAC. Sem `MASKING_HMAC_SECRET`, uma
 tabela com CPF/NIS falha em vez de gravar. Uma falha numa tabela não derruba as

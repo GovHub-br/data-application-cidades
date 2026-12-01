@@ -23,7 +23,7 @@ from lake_utils import (
     norm_header,
 )
 
-from cliente_minio import ClienteMinio
+from cliente_s3 import ClienteS3
 
 from .config import (
     RAW_PREFIX,
@@ -58,7 +58,7 @@ def _staging_key(raw_key: str, sufixo_parte: str = "") -> str:
     return f"{STAGING_PREFIX}{os.path.splitext(rel)[0]}{sufixo_parte}.parquet"
 
 
-def _baixar(minio: ClienteMinio, key: str, ext: str, etag: "str | None") -> str:
+def _baixar(minio: ClienteS3, key: str, ext: str, etag: "str | None") -> str:
     # o Lake da ingestão nova (plugins/datalake/tasks.py) baixa sem fixar versão
     if etag is None:
         return minio.baixar_para_tempfile(key, ext, TMPDIR)
@@ -93,7 +93,7 @@ def _novo_registro(execution_id: str, raw_key: str) -> dict:
 
 
 def processar_objeto(
-    minio: ClienteMinio,
+    minio: ClienteS3,
     key: str,
     execution_id: str,
     apply: bool,
@@ -113,7 +113,7 @@ def processar_objeto(
 
 
 def _processar(  # noqa: C901
-    minio: ClienteMinio,
+    minio: ClienteS3,
     key: str,
     execution_id: str,
     apply: bool,
@@ -244,7 +244,7 @@ def _processar(  # noqa: C901
                         recs.append(rec)
                         continue
                     # O .mdb é o único formato que chega à staging com PII: o
-                    # mascarar_minio não reescreve Access no snh/raw/ (mdbtools é
+                    # mascarar_lake não reescreve Access no snh/raw/ (mdbtools é
                     # read-only), só acusa. Mascara aqui o CSV exportado, com as
                     # mesmas regras e o mesmo HMAC, antes de virar parquet.
                     from mascaramento.tabular import mascarar_csv

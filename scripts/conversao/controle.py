@@ -8,7 +8,7 @@ import pandas as pd
 import psycopg2
 from psycopg2.extras import Json
 
-from cliente_minio import ClienteMinio
+from cliente_s3 import ClienteS3
 
 from .config import (
     AUDIT_PREFIX,
@@ -162,7 +162,7 @@ def _registrar_control(conn_str: str, rec: dict) -> None:
 
 
 # Auditoria (parquet)
-def _gravar_auditoria(minio: ClienteMinio, execution_id: str, registros: List[dict]) -> None:
+def _gravar_auditoria(minio: ClienteS3, execution_id: str, registros: List[dict]) -> None:
     df = pd.DataFrame(registros)
     if "column_map" in df.columns:
         df["column_map"] = df["column_map"].apply(lambda v: json.dumps(v, ensure_ascii=False))

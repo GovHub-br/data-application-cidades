@@ -420,44 +420,6 @@
       "descricao": ""
     },
     {
-      "sistema": "minio",
-      "arquivo": "plugins/cliente_minio.py",
-      "classes": [
-        "_HashingReader",
-        "LeitorObjeto",
-        "EscritorMultipart",
-        "ClienteMinio"
-      ],
-      "metodos": [
-        "read",
-        "hexdigest",
-        "readable",
-        "readinto",
-        "writable",
-        "write",
-        "concluir",
-        "abortar",
-        "garantir_bucket",
-        "abortar_multiparts_incompletos",
-        "abortar_multiparts_chave",
-        "listar_objetos",
-        "sample_bytes",
-        "baixar_para_tempfile",
-        "abrir_leitura",
-        "abrir_escrita",
-        "juntar_objetos",
-        "apagar_prefixo",
-        "upload_arquivo",
-        "subir_stream_com_hash",
-        "put_object",
-        "get_tagging",
-        "esta_mascarado",
-        "marcar_mascarado"
-      ],
-      "total_metodos": 24,
-      "descricao": "Cliente MinIO (S3-compatível) para o data lake do conjuntura contínuo."
-    },
-    {
       "sistema": "mrv",
       "arquivo": "plugins/cliente_mrv.py",
       "classes": [
@@ -513,6 +475,49 @@
       ],
       "total_metodos": 20,
       "descricao": ""
+    },
+    {
+      "sistema": "s3",
+      "arquivo": "plugins/cliente_s3.py",
+      "classes": [
+        "_HashingReader",
+        "LeitorObjeto",
+        "EscritorMultipart",
+        "ClienteS3"
+      ],
+      "metodos": [
+        "read",
+        "hexdigest",
+        "readable",
+        "readinto",
+        "writable",
+        "write",
+        "concluir",
+        "abortar",
+        "garantir_bucket",
+        "abortar_multiparts_incompletos",
+        "abortar_multiparts_chave",
+        "listar_objetos",
+        "listar_com_etag",
+        "sample_bytes",
+        "baixar_para_tempfile",
+        "abrir_leitura",
+        "md5_objeto",
+        "abrir_escrita",
+        "juntar_objetos",
+        "apagar_prefixo",
+        "upload_arquivo",
+        "subir_stream_com_hash",
+        "put_object",
+        "get_tagging",
+        "tags",
+        "esta_mascarado",
+        "marcar_mascarado",
+        "marcar_triagem",
+        "pronto_para_staging"
+      ],
+      "total_metodos": 29,
+      "descricao": "Cliente S3 do data lake (qualquer storage S3-compatível: RustFS, MinIO)."
     },
     {
       "sistema": "sftp",

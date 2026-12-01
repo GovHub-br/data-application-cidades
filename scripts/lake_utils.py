@@ -5,9 +5,9 @@ Utilitários compartilhados dos scripts do data lake (MinIO).
 
 Reúne o que mais de uma etapa do pipeline usa: detecção de encoding/dialeto dos arquivos
 heterogêneos do snh/raw/, normalização de nome de coluna, hash de arquivo e leitura de bases
-Access (.mdb). O I/O de S3/MinIO fica em plugins/cliente_minio.py (ClienteMinio).
+Access (.mdb). O I/O de S3/MinIO fica em plugins/cliente_s3.py (ClienteS3).
 
-Usado por `mascarar_minio.py` e `raw_para_staging.py`. Cada script mantém o que é próprio
+Usado por `mascarar_lake.py` e `raw_para_staging.py`. Cada script mantém o que é próprio
 dele (conexão Postgres, tabela de controle, regras de negócio).
 """
 
@@ -272,7 +272,7 @@ def md5_file(path: str) -> str:
 
 
 # NOTA: os helpers de S3/MinIO (cliente, amostra por Range, download) foram movidos para
-# plugins/cliente_minio.py (classe ClienteMinio), usada pelos scripts e pela DAG.
+# plugins/cliente_s3.py (classe ClienteS3), usada pelos scripts e pela DAG.
 
 
 def format_size(size_bytes: float) -> str:

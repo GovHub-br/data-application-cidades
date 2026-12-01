@@ -6,7 +6,7 @@ import logging
 import shutil
 from typing import IO, Any, List, Optional, Tuple
 
-from cliente_minio import ClienteMinio
+from cliente_s3 import ClienteS3
 
 from .config import HMAC_SECRET
 from .regras import (
@@ -146,7 +146,7 @@ def _mascarar_fluxo(
 
 
 def _mascarar_tabular_stream(
-    minio: ClienteMinio,
+    minio: ClienteS3,
     key: str,
     dest_key: str,
     delim: str,

@@ -20,9 +20,9 @@ _SEGREDO = "segredo-de-teste"
 
 # the package copies the env at import; nothing else reads it, so it can be undone
 with pytest.MonkeyPatch.context() as _mp:
-    modulo = fresh_import(_mp, "mascarar_minio", "mascaramento", MASKING_HMAC_SECRET=_SEGREDO)
+    modulo = fresh_import(_mp, "mascarar_lake", "mascaramento", MASKING_HMAC_SECRET=_SEGREDO)
 
-import cliente_minio  # noqa: E402
+import cliente_s3  # noqa: E402
 from mascaramento import paralelo as mod_paralelo, regras, tabular  # noqa: E402
 
 
@@ -148,8 +148,8 @@ class S3Falso:
 
 @pytest.fixture
 def minio(monkeypatch):
-    monkeypatch.setattr(cliente_minio.time, "sleep", lambda _: None)
-    cliente = cliente_minio.ClienteMinio.__new__(cliente_minio.ClienteMinio)
+    monkeypatch.setattr(cliente_s3.time, "sleep", lambda _: None)
+    cliente = cliente_s3.ClienteS3.__new__(cliente_s3.ClienteS3)
     cliente.s3 = S3Falso()
     cliente.bucket = "teste"
     return cliente
@@ -323,7 +323,7 @@ def test_arquivo_sem_cabecalho_mascara_a_primeira_linha(minio, monkeypatch):
 
 def test_escritor_divide_em_partes_e_so_publica_no_fim(minio):
     minio.s3.objetos["k"] = b"antigo"
-    escritor = cliente_minio.EscritorMultipart(minio.s3, "teste", "k", tamanho_parte=4)
+    escritor = cliente_s3.EscritorMultipart(minio.s3, "teste", "k", tamanho_parte=4)
 
     escritor.write(b"0123456789")
     assert minio.s3.objetos["k"] == b"antigo"
@@ -371,7 +371,7 @@ def test_upload_abortado_por_fora_falha_sem_retentar(minio):
 
 
 def test_escritor_abortado_recusa_novas_escritas(minio):
-    escritor = cliente_minio.EscritorMultipart(minio.s3, "teste", "k", tamanho_parte=4)
+    escritor = cliente_s3.EscritorMultipart(minio.s3, "teste", "k", tamanho_parte=4)
     escritor.abortar()
 
     with pytest.raises(IOError):
@@ -599,8 +599,8 @@ def test_dag_mascara_em_processo_proprio():
     dag = (Path(__file__).parents[1] / "dags/snh/data_ingest/lake/lake_transform_dag.py").read_text(
         "utf-8"
     )
-    assert "from mascarar_minio import" not in dag
-    assert "scripts/mascarar_minio.py" in dag
+    assert "from mascarar_lake import" not in dag
+    assert "scripts/mascarar_lake.py" in dag
     assert "check=True" in dag
 
 
@@ -638,7 +638,7 @@ def test_mascara_so_varre_os_canais_do_legado(monkeypatch):
             listados.append(prefix)
             return iter(())
 
-    monkeypatch.setattr(modulo, "ClienteMinio", _Minio)
+    monkeypatch.setattr(modulo, "ClienteS3", _Minio)
     for nome in ("_conn_str", "_criar_control_table", "_carregar_masked_hashes"):
         if hasattr(modulo, nome):
             monkeypatch.setattr(modulo, nome, lambda *_a: set())
@@ -657,7 +657,7 @@ def run_isolado(minio, monkeypatch):
         monkeypatch.setattr(modulo, nome, lambda *a, **k: None)
     monkeypatch.setattr(modulo, "_conn_str", lambda: "")
     monkeypatch.setattr(modulo, "_carregar_masked_hashes", lambda conn: set())
-    monkeypatch.setattr(modulo, "ClienteMinio", lambda: minio)
+    monkeypatch.setattr(modulo, "ClienteS3", lambda: minio)
     return minio
 
 

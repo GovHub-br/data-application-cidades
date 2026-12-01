@@ -1,7 +1,7 @@
-# scripts/mascarar_minio.py
+# scripts/mascarar_lake.py
 
 """
-Mascaramento de PII (dados de pessoa física) na camada snh/raw/ do data lake (MinIO).
+Mascaramento de PII (dados de pessoa física) na camada snh/raw/ do data lake.
 
 Percorre os objetos de snh/raw/, detecta colunas sensíveis pelo header e mascara os valores,
 sobrescrevendo o objeto no lugar — o raw deixa de conter PII.
@@ -91,7 +91,7 @@ from mascaramento.xlsx import (
 from mascaramento.mdb import _analisar_mdb
 
 # depois do pacote: mascaramento/__init__.py põe plugins/ no sys.path
-from cliente_minio import TRIAGEM_LIBERADA, ClienteMinio
+from cliente_s3 import TRIAGEM_LIBERADA, ClienteS3
 from datalake.keys import LEGACY_PREFIXES, load_id_of
 
 log = logging.getLogger(__name__)
@@ -127,7 +127,7 @@ def _novo_registro(execution_id: str, key: str) -> dict:
     }
 
 
-def _marcar_resultado(minio: ClienteMinio, key: str, execution_id: str, rec: dict) -> None:
+def _marcar_resultado(minio: ClienteS3, key: str, execution_id: str, rec: dict) -> None:
     """Grava no objeto a tag que libera a staging: triagem ou mascaramento já feito."""
     if rec["status"] in TRIAGEM_LIBERADA:
         minio.marcar_triagem(key, execution_id, rec["status"], VERSAO_REGRAS)
@@ -148,7 +148,7 @@ def _pulado_pela_tag(tags: Dict[str, str]) -> Optional[str]:
 
 
 def processar_objeto(  # noqa: C901
-    minio: ClienteMinio,
+    minio: ClienteS3,
     conn_str: str,
     key: str,
     execution_id: str,
@@ -371,7 +371,7 @@ def run(  # noqa: C901
     _criar_control_table(conn_str)
     masked_hashes = set() if force else _carregar_masked_hashes(conn_str)
 
-    minio = ClienteMinio()
+    minio = ClienteS3()
 
     registros: List[dict] = []
     contagem: Dict[str, int] = {}

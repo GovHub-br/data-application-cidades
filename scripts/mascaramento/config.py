@@ -15,7 +15,7 @@ from lake_utils import MDB_EXT
 
 load_dotenv()
 
-# logs e cópias locais ficam ao lado de mascarar_minio.py, como antes do pacote
+# logs e cópias locais ficam ao lado de mascarar_lake.py, como antes do pacote
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 
 DL_ENDPOINT = os.environ["DL_ENDPOINT"]
@@ -82,7 +82,7 @@ _LOCAL_ARTIFACTS = os.environ.get("LAKE_LOCAL_ARTIFACTS", "1").lower() not in (
     "false",
     "no",
 )
-_LOG_FILE = SCRIPTS_DIR / f"mascarar_minio_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
+_LOG_FILE = SCRIPTS_DIR / f"mascarar_lake_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
 _formatter = logging.Formatter("%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
 log = logging.getLogger(__name__)
 if not logging.root.handlers:

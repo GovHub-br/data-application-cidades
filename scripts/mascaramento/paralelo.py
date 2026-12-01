@@ -12,7 +12,7 @@ import threading
 from concurrent.futures import Executor, ProcessPoolExecutor
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
-from cliente_minio import ClienteMinio
+from cliente_s3 import ClienteS3
 
 from .config import (
     PARALELO_MIN,
@@ -51,8 +51,8 @@ class _ComAspas(Exception):
     pass
 
 
-def _cliente() -> ClienteMinio:
-    return ClienteMinio()
+def _cliente() -> ClienteS3:
+    return ClienteS3()
 
 
 @contextlib.contextmanager
@@ -78,7 +78,7 @@ def _pode_paralelizar(sample: bytes, fully_quoted: bool) -> bool:
     return PROCESSOS > 1 and not fully_quoted and b'"' not in sample
 
 
-def _cortes(minio: ClienteMinio, key: str, tamanho: int, n: int) -> Optional[List[int]]:
+def _cortes(minio: ClienteS3, key: str, tamanho: int, n: int) -> Optional[List[int]]:
     """Offsets logo após um "\\n", dividindo o objeto em até n pedaços."""
     cortes = [0]
     for i in range(1, n):
@@ -148,7 +148,7 @@ def _mascarar_pedaco(
     return "ok", total, alterados
 
 
-def _md5_objeto(minio: ClienteMinio, key: str, etag: Optional[str] = None) -> str:
+def _md5_objeto(minio: ClienteS3, key: str, etag: Optional[str] = None) -> str:
     leitor = minio.abrir_leitura(key, etag=etag)
     bruto = io.BufferedReader(leitor, 8 * 1024 * 1024)
     while bruto.read(8 * 1024 * 1024):
@@ -173,7 +173,7 @@ def _targets_do_sample(
 
 
 def _esperar_pedacos(
-    minio: ClienteMinio,
+    minio: ClienteS3,
     futuros: list,
     pedacos: List[Tuple[int, int, str]],
     tamanho: int,
@@ -204,7 +204,7 @@ def _esperar_pedacos(
 
 
 def _mascarar_tabular_paralelo(
-    minio: ClienteMinio,
+    minio: ClienteS3,
     key: str,
     dest_key: str,
     delim: str,

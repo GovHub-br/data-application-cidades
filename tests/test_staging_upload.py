@@ -26,9 +26,9 @@ def staging(monkeypatch, tmp_path):
 
 @pytest.fixture
 def cliente(staging, monkeypatch):
-    cliente_minio = sys.modules["cliente_minio"]
+    cliente_s3 = sys.modules["cliente_s3"]
     esperas = []
-    monkeypatch.setattr(cliente_minio.time, "sleep", esperas.append)
+    monkeypatch.setattr(cliente_s3.time, "sleep", esperas.append)
 
     class S3:
         def __init__(self):
@@ -42,7 +42,7 @@ def cliente(staging, monkeypatch):
         def get_paginator(self, _nome):
             raise EndpointConnectionError(endpoint_url="http://minio:9000")
 
-    c = cliente_minio.ClienteMinio.__new__(cliente_minio.ClienteMinio)
+    c = cliente_s3.ClienteS3.__new__(cliente_s3.ClienteS3)
     c.s3, c.bucket, c.esperas = S3(), "teste", esperas
     return c
 
