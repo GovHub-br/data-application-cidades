@@ -127,6 +127,27 @@ def _novo_registro(execution_id: str, key: str) -> dict:
     }
 
 
+_ASSINATURAS = {
+    b"%PDF": "PDF",
+    b"\xd0\xcf\x11\xe0": "Excel antigo/OLE2",
+    b"<": "HTML/XML",
+    b"{": "JSON",
+    b"[": "JSON",
+}
+
+
+def _conteudo_invalido(ext: str, sample: bytes) -> Optional[str]:
+    """Motivo de o objeto nunca poder ser lido como a extensão diz, ou None."""
+    if not sample:
+        return "objeto vazio"
+    # xlsx é um zip: sem a assinatura, o openpyxl recusa ("File is not a zip file")
+    if ext in SUPPORTED_EXCEL and not sample.startswith(b"PK\x03\x04"):
+        inicio = sample.lstrip()
+        tipo = next((t for a, t in _ASSINATURAS.items() if inicio.startswith(a)), None)
+        return f"conteúdo não é xlsx ({tipo or 'assinatura ' + sample[:4].hex()})"
+    return None
+
+
 def _marcar_resultado(minio: ClienteS3, key: str, execution_id: str, rec: dict) -> None:
     """Grava no objeto a tag que libera a staging: triagem ou mascaramento já feito."""
     if rec["status"] in TRIAGEM_LIBERADA:
@@ -167,6 +188,12 @@ def processar_objeto(  # noqa: C901
     src = dst = None
     try:
         sample = minio.sample_bytes(key)
+        # sem a tag da triagem, a staging não converte: fica no raw até a origem corrigir
+        invalido = _conteudo_invalido(ext, sample)
+        if invalido:
+            rec.update(status="skipped_invalid", error_message=invalido)
+            log.warning("%s: %s, pulando", key, invalido)
+            return rec
         real_encoding = detectar_encoding(sample)
         rec["encoding"] = real_encoding
 

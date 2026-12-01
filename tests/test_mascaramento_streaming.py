@@ -76,6 +76,8 @@ class S3Falso:
     def get_object(self, Bucket, Key, Range=None, IfMatch=None):
         dados = self.objetos[Key]
         inicio, fim = Range.split("=")[1].split("-") if Range else ("0", "")
+        if Range and int(inicio) >= len(dados):  # como o S3: Range fora do objeto
+            raise _Erro("InvalidRange")
         if IfMatch is None:  # amostra do cabeçalho
             return {"Body": _Corpo(dados[int(inicio) : int(fim or len(dados)) + 1])}
         if self.ao_ler:
@@ -568,7 +570,9 @@ def test_ja_mascarado_sem_tag_ganha_a_tag_de_volta(minio):
     assert {"Key": "masked_hash", "Value": "abc"} in minio.get_tagging(KEY)
 
 
-@pytest.mark.parametrize("status", ["error", "dry_run", "mdb_mascara_na_staging"])
+@pytest.mark.parametrize(
+    "status", ["error", "dry_run", "mdb_mascara_na_staging", "skipped_invalid"]
+)
 def test_sem_mascara_nao_libera_a_staging(minio, status):
     minio.s3.objetos[KEY] = CONTEUDO
 
@@ -682,6 +686,66 @@ def test_tag_ilegivel_nao_remascara_e_falha(run_isolado, monkeypatch):
     with pytest.raises(RuntimeError):
         modulo.run(apply=True)
     assert not chamado  # sem saber se já foi mascarado, não mascara de novo
+
+
+# Conteúdo que não é o que a extensão diz
+
+
+KEY_XLSX = "snh/raw/sharepoint/Canal/planilha.xlsx"
+
+
+def test_amostra_de_objeto_vazio_vem_vazia(minio):
+    minio.s3.objetos[KEY] = b""
+
+    assert minio.sample_bytes(KEY) == b""
+
+
+def test_amostra_propaga_outros_erros(minio):
+    with pytest.raises(KeyError):  # objeto inexistente no S3 falso
+        minio.sample_bytes(KEY)
+
+
+def test_objeto_vazio_e_invalido_sem_erro(minio):
+    minio.s3.objetos[KEY] = b""
+
+    rec = _processar(minio)
+
+    assert rec["status"] == "skipped_invalid"
+    assert rec["error_message"] == "objeto vazio"
+
+
+@pytest.mark.parametrize(
+    "conteudo, tipo",
+    [
+        (b"%PDF-1.4\n%\xe2\xe3", "PDF"),
+        (b'[{"@odata.etag": "x"}]', "JSON"),
+        (b"\n<html><body>erro</body></html>", "HTML/XML"),
+        (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", "Excel antigo/OLE2"),
+        (b"\x01\x02\x03\x04", "assinatura 01020304"),
+    ],
+)
+def test_xlsx_que_nao_e_zip_e_invalido_sem_baixar(minio, conteudo, tipo):
+    minio.s3.objetos[KEY_XLSX] = conteudo
+    minio.baixar_para_tempfile = lambda *a, **k: pytest.fail("não devia baixar")
+
+    rec = modulo.processar_objeto(minio, "", KEY_XLSX, "exec-teste", True, set())
+
+    assert rec["status"] == "skipped_invalid"
+    assert rec["error_message"] == f"conteúdo não é xlsx ({tipo})"
+    assert not minio.pronto_para_staging(KEY_XLSX)
+
+
+@pytest.mark.parametrize(
+    "ext, amostra", [(".xlsx", b"PK\x03\x04resto"), (".csv", b"%PDF;b\n1;2\n"), (".txt", b"[a]")]
+)
+def test_conteudo_coerente_segue_para_a_avaliacao(ext, amostra):
+    assert modulo._conteudo_invalido(ext, amostra) is None
+
+
+def test_invalido_nao_falha_a_execucao(run_isolado):
+    run_isolado.s3.objetos[KEY] = b""
+
+    assert modulo.run(apply=True) == {"skipped_invalid": 1}
 
 
 # Pulo pela triagem (#313)

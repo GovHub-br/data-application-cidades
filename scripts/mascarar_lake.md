@@ -161,8 +161,9 @@ A triagem também grava `regras=<versão>`: um hash do código que decide o que 
 (`scripts/mascaramento/*.py` e `scripts/lake_utils.py`). Objeto com `triagem=skipped_no_pii`
 e a versão atual é pulado sem download. Qualquer mudança nesses arquivos troca a versão, e a
 execução seguinte reavalia todos os arquivos sem PII uma vez (cerca de 90 min), para uma
-regra nova não deixar coluna em claro. `skipped_no_header` e `skipped_unsupported` são
-reavaliados sempre, porque custam só a amostra.
+regra nova não deixar coluna em claro. `skipped_no_header`, `skipped_unsupported` e
+`skipped_invalid` são reavaliados sempre, porque custam só a amostra. `skipped_invalid` não
+recebe tag: o objeto fica no `raw/` sem chegar à staging, mas não derruba a execução.
 
 ---
 
@@ -247,6 +248,7 @@ e gera auditoria. Use `--apply` para efetivar.
 | `skipped_already` | Já mascarado (tag `masked=true`, ou conteúdo igual a um mascaramento anterior). |
 | `mdb_mascara_na_staging` | `.mdb` com PII: fica como está no `raw/` e é mascarado na conversão. |
 | `skipped_unsupported` | Formato não suportado (`.xls`, `.zip`) — **tratar à parte**. |
+| `skipped_invalid` | O conteúdo não pode ser o que a extensão diz: objeto vazio, ou `.xlsx` que é PDF, JSON etc. O motivo vai em `error_message`. Não libera a staging e é reavaliado a cada execução: **corrigir na origem**. |
 | `error` | Falhou; **o objeto NÃO foi sobrescrito**. Investigar e re-rodar com `--pattern`. |
 
 Ao final, o log imprime a contagem por status. **`error` deve ser 0.**
