@@ -508,7 +508,7 @@ models:
     tags:
     - silver
   data_tests:
-  - chave_composta_unica:
+  - unique_combinacao:
       arguments:
         colunas:
         - apf
@@ -569,7 +569,7 @@ models:
     tags:
     - silver
   data_tests:
-  - chave_composta_unica:
+  - unique_combinacao:
       arguments:
         colunas:
         - apf

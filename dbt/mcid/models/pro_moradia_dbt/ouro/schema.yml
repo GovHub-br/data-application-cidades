@@ -626,7 +626,7 @@ models:
         periodicidade: mensal
         consumo: ["Matriz de perguntas do MCID (cobertura pergunta × dado), Pró-Moradia"]
     data_tests:
-    - chave_composta_unica:
+    - unique_combinacao:
         arguments:
           colunas:
           - mes

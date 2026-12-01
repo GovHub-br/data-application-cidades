@@ -278,7 +278,7 @@ models:
         periodicidade: eventual
         consumo: ["Matriz de perguntas do MCID (cobertura pergunta × dado), FNHIS Sub-50"]
     data_tests:
-    - chave_composta_unica:
+    - unique_combinacao:
         arguments:
           colunas:
           - numero_proposta
@@ -496,7 +496,7 @@ models:
         periodicidade: mensal
         consumo: ["Matriz de perguntas do MCID (cobertura pergunta × dado), FNHIS Sub-50"]
     data_tests:
-    - chave_composta_unica:
+    - unique_combinacao:
         arguments:
           colunas:
           - dt_retrato
@@ -533,7 +533,7 @@ models:
         periodicidade: eventual
         consumo: ["Superset, aba Rural do painel Perguntas do MCID"]
     data_tests:
-    - chave_composta_unica:
+    - unique_combinacao:
         arguments:
           colunas:
           - programa

@@ -882,7 +882,7 @@ models:
       periodicidade: mensal
       consumo: ["Superset, aba Rural do painel Perguntas do MCID", "Matriz de perguntas do MCID (cobertura pergunta × dado), Rural"]
   data_tests:
-  - chave_composta_unica:
+  - unique_combinacao:
       arguments:
         colunas:
         - fonte
