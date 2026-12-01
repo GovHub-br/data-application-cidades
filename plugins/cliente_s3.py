@@ -333,10 +333,17 @@ class ClienteS3:
                 yield obj["Key"], obj["Size"], _sem_aspas(obj.get("ETag", ""))
 
     def sample_bytes(self, key: str, n: int = 65536, inicio: int = 0) -> bytes:
-        """n bytes do objeto a partir de `inicio` (HTTP Range)."""
-        return self.s3.get_object(
-            Bucket=self.bucket, Key=key, Range=f"bytes={inicio}-{inicio + n - 1}"
-        )["Body"].read()
+        """n bytes do objeto a partir de `inicio` (HTTP Range); vazio se não houver nenhum."""
+        try:
+            resposta = self.s3.get_object(
+                Bucket=self.bucket, Key=key, Range=f"bytes={inicio}-{inicio + n - 1}"
+            )
+        except Exception as exc:
+            # o S3 recusa o Range que começa no fim do objeto, como em todo objeto vazio
+            if _codigo_erro(exc) == "InvalidRange":
+                return b""
+            raise
+        return resposta["Body"].read()
 
     def baixar_para_tempfile(
         self,
