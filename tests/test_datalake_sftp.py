@@ -199,37 +199,38 @@ def test_access_lands_one_csv_per_table(sftp_mod, monkeypatch, tmp_path):
     assert result["keys"] == [f"snh/raw/sftp/fabrica/GEFUS/load_id={LOAD}/MC.mdb/CCI_Analitico.csv"]
 
 
-class FakePg:
-    def __init__(self):
-        self.calls = []
+def test_control_lives_in_the_lake(sftp_mod):
+    from tests.test_api_ingestion_fgv import FakeS3
 
-    def run(self, sql, parameters=None):
-        self.calls.append(("run", sql, parameters))
-
-    def insert_rows(self, table, rows, target_fields, **kwargs):
-        self.calls.append(("insert", table, dict(zip(target_fields, rows[0])), kwargs))
-
-
-def test_control_writes_through_the_postgres_hook(sftp_mod):
-    pg = FakePg()
-    ctl = sftp_mod.Control(pg, "run")
+    s3 = FakeS3()
+    ctl = sftp_mod.Control(s3, "bucket", "manual__run")
     rec = {"status": "masked", "masked_columns": [], "registros_total": 1, "registros_alterados": 1}
     ctl.mask("snh/raw/k.csv", rec, "h1", "h2")
+    ctl.mask("snh/raw/k.csv", rec, "h1", "h2")  # retry: o mesmo arquivo
     ctl.ingest("/home/fabrica/GEFUS/k.csv", "snh/raw/k.csv", 10, 100, "h1", "success")
-    (_, table, row, kw), (_, delete, params), (_, table2, row2, kw2) = pg.calls
-    assert table == "lake._masking_log" and row["masked_hash"] == "h2"
-    assert kw["replace_index"] == ["minio_key", "source_hash"] and kw["replace_target"] == []
-    assert "file_hash IS NULL" in delete and params == ("/home/fabrica/GEFUS/k.csv",)
-    assert table2 == "lake._ingest_minio_log" and row2["file_mtime"].timestamp() == 100
-    assert kw2["replace_index"] == ["sftp_path", "file_hash"]
+    ctl.ingest("/home/fabrica/GEFUS/x.xls", None, 5, 200, None, "unsupported")
+    ctl.ingest("/home/fabrica/GEFUS/e.csv", None, 5, 300, None, "error", "boom")
+    [mask] = [k for k in s3.objects if k.startswith(sftp_mod.MASKING_PREFIX)]
+    assert "/manual__run/" in mask
+    [row] = pq.read_table(io.BytesIO(s3.objects[mask][0])).to_pylist()
+    assert row["masked_hash"] == "h2" and row["minio_key"] == "snh/raw/k.csv"
+    fresh = sftp_mod.Control(s3, "bucket", "outro")
+    assert fresh.ingested() == {
+        ("/home/fabrica/GEFUS/k.csv", 100),
+        ("/home/fabrica/GEFUS/x.xls", 200),
+    }
+    assert fresh.hashes() == {"h1"}
 
 
 def test_dry_run_reads_the_control_but_writes_nothing(sftp_mod):
-    pg = FakePg()
-    ctl = sftp_mod.Control(pg, "run", write=False)
-    ctl.ingest("p", None, 1, 1, None, "error")
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    s3 = FakeS3()
+    sftp_mod.Control(s3, "bucket", "run").ingest("p", None, 1, 1, "h", "success")
+    ctl = sftp_mod.Control(s3, "bucket", "run2", write=False)
+    ctl.ingest("q", None, 1, 1, "h2", "success")
     ctl.mask("k", {}, "h", "h")
-    assert not pg.calls
+    assert len(s3.objects) == 1 and ctl.ingested() == {("p", 1)}
 
 
 # transform and report

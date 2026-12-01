@@ -1,6 +1,6 @@
 """`extract` of the SFTP of the MCid (ADR-0004): download, mask, land in raw with load_id.
 
-The DAG builds the hooks (SFTPHook, S3Hook, PostgresHook) and this module calls their
+The DAG builds the hooks (SFTPHook, S3Hook) and this module calls their
 methods, so it is tested with in-memory fakes of them. A file whose masking fails is not uploaded: the other files go
 on, and the run fails at the end (the `report` task).
 """
@@ -13,17 +13,21 @@ import stat
 import tempfile
 import zipfile
 from datetime import datetime, timezone
+from functools import cached_property
 from pathlib import Path
 from typing import Callable, Iterator, Optional
 
-from plugins.datalake.keys import raw_key
+from plugins.datalake.keys import LAKE_ROOT, raw_key
 from plugins.datalake.masking import ACCESS, EXCEL, TABULAR, export_access, mask_file
+from plugins.datalake.tasks import read_rows, write_rows
 
 SUPPORTED = TABULAR | EXCEL | ACCESS | {".zip"}
 UNSUPPORTED = {".xls"}  # neither the masking nor the conversion reads it (no xlrd)
 MAX_DEPTH = 10
 INGEST_FIELDS = ["sftp_path", "file_name", "file_size", "file_mtime", "file_hash", "minio_key",
                  "status", "error_message", "started_at", "finished_at"]  # fmt: skip
+INGEST_PREFIX = f"{LAKE_ROOT}_controle/ingest_log/"
+MASKING_PREFIX = f"{LAKE_ROOT}_controle/masking_log/"
 MASKING_FIELDS = ["execution_id", "minio_key", "file_name", "source_hash", "masked_hash",
                   "masked_columns", "registros_total", "registros_alterados", "status"]  # fmt: skip
 
@@ -50,13 +54,21 @@ def mirror(sftp_path: str) -> str:
 
 
 class Control:
-    """lake._ingest_minio_log and lake._masking_log, through the PostgresHook.
+    """Ingest and masking control of the SFTP in the lake, one Parquet per row:
+    snh/_controle/ingest_log/<run>/ and snh/_controle/masking_log/<run>/ (same columns as the
+    old lake._ingest_minio_log and lake._masking_log; the hmg database cannot create `lake`).
 
-    `write=False` is the dry run: it still skips what was landed, and records nothing.
+    `write=False` is the dry run: it still reads the real control (skips what was landed),
+    and records nothing.
     """
 
-    def __init__(self, pg, execution_id: str, write: bool = True):
-        self.pg, self.execution_id, self.write = pg, execution_id, write
+    def __init__(self, hook, bucket: str, execution_id: str, write: bool = True):
+        self.hook, self.bucket, self.execution_id, self.write = hook, bucket, execution_id, write
+
+    @cached_property
+    def _log(self) -> list[dict]:
+        # append-only: the old upsert only mattered for error rows, which no read counts
+        return read_rows(self.hook, self.bucket, INGEST_PREFIX)
 
     def ingested(self) -> set:
         """(path, mtime) already landed or refused: skipped without download.
@@ -64,73 +76,33 @@ class Control:
         The legacy ingestion logged ZIP members as `<zip>@<member>` with the ZIP mtime, so
         the part before `@` keys the ZIP itself; size is left out for the same reason.
         """
-        rows = self.pg.get_records(
-            "SELECT split_part(sftp_path, '@', 1), EXTRACT(EPOCH FROM file_mtime)::bigint "
-            "FROM lake._ingest_minio_log WHERE file_hash IS NOT NULL OR status = 'unsupported'"
-        )
-        return {(p, m) for p, m in rows}
+        return {
+            (r["sftp_path"].split("@")[0], int(r["file_mtime"].timestamp()))
+            for r in self._log
+            if r["file_hash"] is not None or r["status"] == "unsupported"
+        }
 
     def hashes(self) -> set:
-        rows = self.pg.get_records(
-            "SELECT DISTINCT file_hash FROM lake._ingest_minio_log WHERE file_hash IS NOT NULL"
-        )
-        return {r[0] for r in rows}
+        return {r["file_hash"] for r in self._log if r["file_hash"] is not None}
 
     def ingest(self, path, key, size, mtime, file_hash, status, error=None) -> None:
         if not self.write:
             return
-        # the rows without hash (error, unsupported) sit on a partial unique index that
-        # ON CONFLICT cannot name: the new row of the path replaces them
-        self.pg.run(
-            "DELETE FROM lake._ingest_minio_log WHERE sftp_path = %s AND file_hash IS NULL",
-            parameters=(path,),
-        )
         now = datetime.now(timezone.utc)
-        self.pg.insert_rows(
-            "lake._ingest_minio_log",
-            [
-                (
-                    path,
-                    Path(path).name,
-                    size,
-                    datetime.fromtimestamp(mtime, timezone.utc),
-                    file_hash,
-                    key,
-                    status,
-                    error,
-                    now,
-                    now,
-                )
-            ],  # fmt: skip
-            INGEST_FIELDS,
-            replace=True,
-            replace_index=["sftp_path", "file_hash"],
-        )
+        row = (path, Path(path).name, size, datetime.fromtimestamp(mtime, timezone.utc),
+               file_hash, key, status, error, now, now)  # fmt: skip
+        write_rows(self.hook, self.bucket, INGEST_PREFIX, self.execution_id, path,
+                   [dict(zip(INGEST_FIELDS, row))])  # fmt: skip
 
     def mask(self, key: str, rec: dict, source_hash: str, landed_hash: str) -> None:
         """Written BEFORE the upload: no object reaches raw without a masking record."""
         if not self.write:
             return
-        self.pg.insert_rows(
-            "lake._masking_log",
-            [
-                (
-                    self.execution_id,
-                    key,
-                    Path(key).name,
-                    source_hash,
-                    landed_hash,
-                    json.dumps(rec["masked_columns"]),
-                    rec["registros_total"],
-                    rec["registros_alterados"],
-                    rec["status"],
-                )
-            ],  # fmt: skip
-            MASKING_FIELDS,
-            replace=True,
-            replace_index=["minio_key", "source_hash"],
-            replace_target=[],  # a retry masks to the same bytes: keep the first record
-        )
+        row = (self.execution_id, key, Path(key).name, source_hash, landed_hash,
+               json.dumps(rec["masked_columns"]), rec["registros_total"],
+               rec["registros_alterados"], rec["status"])  # fmt: skip
+        write_rows(self.hook, self.bucket, MASKING_PREFIX, self.execution_id, key,
+                   [dict(zip(MASKING_FIELDS, row))])  # fmt: skip
 
 
 def _land(
