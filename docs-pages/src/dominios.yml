@@ -36,7 +36,7 @@ escopo:
   ingestoes_script:
     - rotulo: SFTP da Caixa Econômica Federal
       arquivos:
-        - scripts/sftp_para_minio.py
+        - scripts/sftp_para_lake.py
         - scripts/sftp_snapshot.py
         - scripts/sftp_minio_diff.py
       descricao: |

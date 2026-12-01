@@ -27,7 +27,7 @@ schema:
   - property: load_type
     value: full
   - property: dag
-    value: minio_transform_dag
+    value: lake_transform_dag
   - property: dbt_tables
     value:
     - far_contratos_pf_bb
@@ -124,7 +124,7 @@ schema:
   - property: load_type
     value: full
   - property: dag
-    value: minio_transform_dag
+    value: lake_transform_dag
   - property: dbt_tables
     value:
     - far_contratos_pf_caixa
@@ -223,7 +223,7 @@ schema:
   - property: load_type
     value: full
   - property: dag
-    value: minio_transform_dag
+    value: lake_transform_dag
   - property: dbt_tables
     value:
     - far_contratos_pf_novo

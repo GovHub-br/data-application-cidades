@@ -17,7 +17,7 @@ Uso (na raiz do repo, com o .env do MinIO, na VPN):
     poetry run python scripts/governance/inspecionar_layout_bronze.py INT042_MinisterioCidades_FDS_CAIXA_PF
     poetry run python scripts/governance/inspecionar_layout_bronze.py <trecho> --todas   # compara remessas
 
-Credenciais: lidas do ambiente pelo `plugins/cliente_minio.py`. Nenhuma é impressa.
+Credenciais: lidas do ambiente pelo `plugins/cliente_s3.py`. Nenhuma é impressa.
 """
 
 import argparse
@@ -36,7 +36,7 @@ _plugins = Path(__file__).resolve().parents[2] / "plugins"
 if _plugins.is_dir() and str(_plugins) not in sys.path:
     sys.path.insert(0, str(_plugins))
 
-from cliente_minio import BUCKET, get_s3_client  # noqa: E402
+from cliente_s3 import BUCKET, get_s3_client  # noqa: E402
 from datalake.keys import LAKE_ROOT  # noqa: E402
 
 load_dotenv()

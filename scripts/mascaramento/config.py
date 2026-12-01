@@ -1,6 +1,7 @@
 """Configuração do mascaramento: variáveis de ambiente, limites e log."""
 
 import csv
+import hashlib
 import logging
 import os
 import sys
@@ -14,7 +15,7 @@ from lake_utils import MDB_EXT
 
 load_dotenv()
 
-# logs e cópias locais ficam ao lado de mascarar_minio.py, como antes do pacote
+# logs e cópias locais ficam ao lado de mascarar_lake.py, como antes do pacote
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 
 DL_ENDPOINT = os.environ["DL_ENDPOINT"]
@@ -52,6 +53,18 @@ PARALELO_MIN = int(os.environ.get("MASKING_PARALELO_MIN_MB", 1024)) * 1024 * 102
 PEDACO = int(os.environ.get("MASKING_PEDACO_MB", 2048)) * 1024 * 1024
 PEDACOS_PREFIX = "tmp/masking/"
 
+
+def _versao_regras() -> str:
+    """Hash do código que decide o que é PII: muda com qualquer alteração nas regras."""
+    h = hashlib.sha256()
+    for arquivo in [*sorted(Path(__file__).parent.glob("*.py")), SCRIPTS_DIR / "lake_utils.py"]:
+        h.update(arquivo.name.encode("utf-8") + b"\0" + arquivo.read_bytes())
+    return h.hexdigest()[:16]
+
+
+# Gravada na tag da triagem: objeto já triado sem PII só é pulado com as mesmas regras.
+VERSAO_REGRAS = _versao_regras()
+
 SUPPORTED_TABULAR = {".csv", ".txt"}
 SUPPORTED_EXCEL = {".xlsx"}
 SUPPORTED_MDB = MDB_EXT  # .mdb/.accdb — só LEITURA (ver _analisar_mdb)
@@ -69,7 +82,7 @@ _LOCAL_ARTIFACTS = os.environ.get("LAKE_LOCAL_ARTIFACTS", "1").lower() not in (
     "false",
     "no",
 )
-_LOG_FILE = SCRIPTS_DIR / f"mascarar_minio_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
+_LOG_FILE = SCRIPTS_DIR / f"mascarar_lake_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
 _formatter = logging.Formatter("%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
 log = logging.getLogger(__name__)
 if not logging.root.handlers:

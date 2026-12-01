@@ -9,7 +9,7 @@ import pandas as pd
 import psycopg2
 from psycopg2.extras import Json
 
-from cliente_minio import ClienteMinio
+from cliente_s3 import ClienteS3
 
 from .config import (
     SCRIPTS_DIR,
@@ -115,7 +115,7 @@ def _registrar_control(conn_str: str, row: dict) -> None:
 
 
 # Auditoria (parquet)
-def _gravar_auditoria(minio: ClienteMinio, execution_id: str, registros: List[dict]) -> str:
+def _gravar_auditoria(minio: ClienteS3, execution_id: str, registros: List[dict]) -> str:
     df = pd.DataFrame(registros)
     if "masked_columns" in df.columns:
         df["masked_columns"] = df["masked_columns"].apply(

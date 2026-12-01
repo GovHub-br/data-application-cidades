@@ -27,7 +27,7 @@ schema:
   - property: load_type
     value: full
   - property: dag
-    value: minio_transform_dag
+    value: lake_transform_dag
   - property: dbt_tables
     value:
     - reforma_contratos

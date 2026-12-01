@@ -57,7 +57,7 @@ class ClienteSftp:
 
     Encapsula conexão paramiko com keepalive/timeout, reconexão, listagem recursiva e
     download para disco. A lógica de ingestão (zip/multivolume, nomeação, controle) mora
-    no script `sftp_para_minio.py`, que chama este cliente.
+    no script `sftp_para_lake.py`, que chama este cliente.
     """
 
     KEEPALIVE_S = 30

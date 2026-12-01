@@ -1,7 +1,7 @@
-"""Cliente MinIO (S3-compatível) para o data lake do conjuntura contínuo.
+"""Cliente S3 do data lake (qualquer storage S3-compatível: RustFS, MinIO).
 
-A classe `ClienteMinio` atende o pipeline legado do data lake do SFTP (scripts de máscara
-e conversão rodados pela minio_transform_dag), onde os arquivos chegam com nome próprio e
+A classe `ClienteS3` atende o pipeline legado do data lake do SFTP (scripts de máscara
+e conversão rodados pela lake_transform_dag), onde os arquivos chegam com nome próprio e
 o I/O precisa de streaming, multipart, hash e tags. As credenciais vêm das envs
 DL_ENDPOINT / DL_ACCESS_KEY / DL_SECRET_KEY / DL_BUCKET.
 
@@ -15,7 +15,7 @@ import os
 import shutil
 import tempfile
 import time
-from typing import Any, Callable, Iterator, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 import boto3
 from boto3.s3.transfer import TransferConfig
@@ -47,6 +47,31 @@ def _codigo_erro(exc: Exception) -> str:
     # erros de rede do botocore têm `response = None`
     resposta = getattr(exc, "response", None) or {}
     return str(resposta.get("Error", {}).get("Code", ""))
+
+
+def _sem_aspas(etag: str) -> str:
+    # o S3 devolve o ETag entre aspas; o controle guarda sem
+    return etag.strip('"')
+
+
+def _remover(*caminhos: str) -> None:
+    for caminho in caminhos:
+        if os.path.exists(caminho):
+            os.unlink(caminho)
+
+
+def _preparar_parcial(path: str, etag: str, tamanho: int) -> None:
+    """Deixa em `path` só um parcial da versão `etag`, anotada em `path.etag`."""
+    versao_path = path + ".etag"
+    versao = None
+    if os.path.exists(versao_path):
+        with open(versao_path, encoding="utf-8") as f:
+            versao = f.read().strip()
+    if os.path.exists(path) and (versao != etag or os.path.getsize(path) > tamanho):
+        os.unlink(path)
+    with open(versao_path, "w", encoding="utf-8") as f:
+        f.write(etag)
+    open(path, "ab").close()  # objeto vazio também precisa do arquivo
 
 
 def _erro_definitivo(exc: BaseException) -> bool:
@@ -216,8 +241,8 @@ class EscritorMultipart(io.RawIOBase):
             logging.warning("Não abortou o multipart de %s: %s", self._key, exc)
 
 
-class ClienteMinio:
-    """Cliente de I/O do MinIO (S3) usado pelos estágios do pipeline do data lake.
+class ClienteS3:
+    """Cliente de I/O do S3 usado pelos estágios do pipeline do data lake.
 
     Concentra as primitivas de conexão/transferência (listar, amostrar por Range, baixar,
     subir, tags de mascaramento, multipart). A lógica de transformação (mascaramento,
@@ -245,7 +270,7 @@ class ClienteMinio:
             aws_secret_access_key=secret_key or os.environ["DL_SECRET_KEY"],
         )
         logging.info(
-            f"[cliente_minio.py] Initialized ClienteMinio endpoint={endpoint} bucket={self.bucket}"
+            f"[cliente_s3.py] Initialized ClienteS3 endpoint={endpoint} bucket={self.bucket}"
         )
 
     # Bucket / multipart
@@ -253,10 +278,10 @@ class ClienteMinio:
         """Cria o bucket se não existir. A pasta raw/ surge no primeiro upload."""
         try:
             self.s3.head_bucket(Bucket=self.bucket)
-            logging.info(f"[cliente_minio.py] Bucket '{self.bucket}' já existe.")
+            logging.info(f"[cliente_s3.py] Bucket '{self.bucket}' já existe.")
         except Exception:
             self.s3.create_bucket(Bucket=self.bucket)
-            logging.info(f"[cliente_minio.py] Bucket '{self.bucket}' criado.")
+            logging.info(f"[cliente_s3.py] Bucket '{self.bucket}' criado.")
 
     def abortar_multiparts_incompletos(self) -> None:
         """Aborta multipart uploads incompletos no bucket — evita locks no MinIO."""
@@ -270,14 +295,14 @@ class ClienteMinio:
                     )
                     abortados += 1
         except Exception as e:
-            logging.warning(f"[cliente_minio.py] Não foi possível listar multipart uploads: {e}")
+            logging.warning(f"[cliente_s3.py] Não foi possível listar multipart uploads: {e}")
             return
         if abortados:
             logging.info(
-                f"[cliente_minio.py] {abortados} multipart upload(s) incompleto(s) abortado(s)."
+                f"[cliente_s3.py] {abortados} multipart upload(s) incompleto(s) abortado(s)."
             )
         else:
-            logging.info("[cliente_minio.py] Nenhum multipart incompleto encontrado.")
+            logging.info("[cliente_s3.py] Nenhum multipart incompleto encontrado.")
 
     def abortar_multiparts_chave(self, key: str) -> None:
         """Aborta uploads incompletos de uma chave específica antes de retentar."""
@@ -297,10 +322,15 @@ class ClienteMinio:
     # Leitura
     def listar_objetos(self, prefix: str) -> Iterator[Tuple[str, int]]:
         """Itera (key, size) sobre os objetos do bucket sob `prefix`."""
+        for key, size, _etag in self.listar_com_etag(prefix):
+            yield key, size
+
+    def listar_com_etag(self, prefix: str) -> Iterator[Tuple[str, int, str]]:
+        """Itera (key, size, etag) sob `prefix`. O ETag vem da listagem, sem requisição extra."""
         pag = self.s3.get_paginator("list_objects_v2")
         for page in pag.paginate(Bucket=self.bucket, Prefix=prefix):
             for obj in page.get("Contents", []):
-                yield obj["Key"], obj["Size"]
+                yield obj["Key"], obj["Size"], _sem_aspas(obj.get("ETag", ""))
 
     def sample_bytes(self, key: str, n: int = 65536, inicio: int = 0) -> bytes:
         """n bytes do objeto a partir de `inicio` (HTTP Range)."""
@@ -308,25 +338,38 @@ class ClienteMinio:
             Bucket=self.bucket, Key=key, Range=f"bytes={inicio}-{inicio + n - 1}"
         )["Body"].read()
 
-    def baixar_para_tempfile(self, key: str, suffix: str = "", tmpdir: Optional[str] = None) -> str:
+    def baixar_para_tempfile(
+        self,
+        key: str,
+        suffix: str = "",
+        tmpdir: Optional[str] = None,
+        etag: Optional[str] = None,
+    ) -> str:
         """Baixa para disco com retomada por ``Range`` em caso de queda de conexão.
 
         O nome determinístico mantém o parcial entre tentativas e execuções. Isso é
         importante para os arquivos grandes do CadÚnico, para os quais reiniciar um
         download de dezenas de GB após uma oscilação da VPN é proibitivo.
+
+        O download fica preso a uma versão: a do `etag` pedido ou, sem ele, a atual. Cada
+        pedaço vai com `IfMatch` e o `.part` de outra versão é descartado, então o arquivo
+        nunca mistura dois conteúdos. Objeto fora do `etag` pedido levanta erro.
         """
         pasta = tmpdir or tempfile.gettempdir()
         os.makedirs(pasta, exist_ok=True)
         identificador = hashlib.sha256(key.encode("utf-8")).hexdigest()[:20]
         final = os.path.join(pasta, f"minio-download-{identificador}{suffix}")
         path = final + ".part"
-        tamanho_remoto = int(self.s3.head_object(Bucket=self.bucket, Key=key)["ContentLength"])
+        versao_path = path + ".etag"
+        head = self.s3.head_object(Bucket=self.bucket, Key=key)
+        tamanho_remoto = int(head["ContentLength"])
+        atual = _sem_aspas(head["ETag"])
+        if etag is not None and _sem_aspas(etag) != atual:
+            raise RuntimeError(f"{key} mudou desde a listagem (ETag {etag} -> {atual})")
 
         if os.path.exists(final):
             os.unlink(final)
-        if os.path.exists(path) and os.path.getsize(path) > tamanho_remoto:
-            os.unlink(path)
-        open(path, "ab").close()  # objeto vazio também precisa do arquivo
+        _preparar_parcial(path, atual, tamanho_remoto)
 
         falhas = 0
         while True:
@@ -334,15 +377,25 @@ class ClienteMinio:
             if inicio == tamanho_remoto:
                 # o leitor decide o formato pela extensão: o openpyxl recusa `.part`
                 os.replace(path, final)
+                os.unlink(versao_path)
                 return final
             try:
-                resposta = self.s3.get_object(Bucket=self.bucket, Key=key, Range=f"bytes={inicio}-")
+                resposta = self.s3.get_object(
+                    Bucket=self.bucket,
+                    Key=key,
+                    Range=f"bytes={inicio}-",
+                    IfMatch=f'"{atual}"',
+                )
                 with open(path, "ab") as destino:
                     shutil.copyfileobj(resposta["Body"], destino, 8 * 1024 * 1024)
                     destino.flush()
                     os.fsync(destino.fileno())
                 falhas = 0
             except Exception as exc:
+                if _codigo_erro(exc) in ("PreconditionFailed", "412"):
+                    # objeto regravado no meio: o parcial é de uma versão que não existe mais
+                    _remover(path, versao_path)
+                    raise
                 falhas += 1
                 logging.warning(
                     "Download interrompido em %d/%d bytes (%s); retomando (%d/20)",
@@ -440,7 +493,7 @@ class ClienteMinio:
                     raise
                 espera = min(30 * 2**tentativa, 300)
                 logging.warning(
-                    f"[cliente_minio.py] Upload falhou (tentativa {tentativa + 1}/"
+                    f"[cliente_s3.py] Upload falhou (tentativa {tentativa + 1}/"
                     f"{tentativas}): {e}. Aguardando {espera}s..."
                 )
                 self.abortar_multiparts_chave(key)
@@ -474,7 +527,7 @@ class ClienteMinio:
                     raise
                 espera = 15 * (tentativa + 1)
                 logging.warning(
-                    f"[cliente_minio.py] Upload stream falhou (tentativa {tentativa + 1}/"
+                    f"[cliente_s3.py] Upload stream falhou (tentativa {tentativa + 1}/"
                     f"{tentativas}): {e}. Aguardando {espera}s..."
                 )
                 self.abortar_multiparts_chave(key)
@@ -490,8 +543,11 @@ class ClienteMinio:
         # o erro sobe: tratado como "sem tag", um objeto já mascarado seria mascarado de novo
         return self.s3.get_object_tagging(Bucket=self.bucket, Key=key).get("TagSet", [])
 
+    def tags(self, key: str) -> Dict[str, str]:
+        return {t["Key"]: t["Value"] for t in self.get_tagging(key)}
+
     def esta_mascarado(self, key: str) -> bool:
-        return any(t["Key"] == "masked" and t["Value"] == "true" for t in self.get_tagging(key))
+        return self.tags(key).get("masked") == "true"
 
     def marcar_mascarado(self, key: str, execution_id: str, masked_hash: str) -> None:
         self.s3.put_object_tagging(
@@ -506,14 +562,19 @@ class ClienteMinio:
             },
         )
 
-    def marcar_triagem(self, key: str, execution_id: str, status: str) -> None:
-        """Objeto que o mascaramento liberou sem reescrever (ex.: sem PII)."""
+    def marcar_triagem(self, key: str, execution_id: str, status: str, regras: str) -> None:
+        """Objeto que o mascaramento liberou sem reescrever (ex.: sem PII).
+
+        `regras` é a versão das regras de máscara que fez a triagem: com outra versão, o
+        objeto volta a ser avaliado.
+        """
         self.s3.put_object_tagging(
             Bucket=self.bucket,
             Key=key,
             Tagging={
                 "TagSet": [
                     {"Key": "triagem", "Value": status},
+                    {"Key": "regras", "Value": regras},
                     {"Key": "execution_id", "Value": execution_id},
                 ]
             },
@@ -521,5 +582,5 @@ class ClienteMinio:
 
     def pronto_para_staging(self, key: str) -> bool:
         # regravar o objeto apaga as tags: reingerido, ele volta a esperar o mascaramento
-        tags = {t["Key"]: t["Value"] for t in self.get_tagging(key)}
+        tags = self.tags(key)
         return tags.get("masked") == "true" or tags.get("triagem") in TRIAGEM_LIBERADA

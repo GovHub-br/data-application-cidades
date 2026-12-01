@@ -19,7 +19,7 @@ sources:
       caminho: snh/staging/**/ARQ_FAMILIA_PBF_*_SB8.parquet
       file_pattern: ARQ_FAMILIA_PBF_\d{8}_SB8\.TXT
       load_type: full
-      dag: minio_transform_dag
+      dag: lake_transform_dag
     columns:
     - name: cd_ibge_cadastro
     - name: co_familiar_fam
@@ -117,7 +117,7 @@ sources:
       caminho: snh/staging/sftp/fabrica/GEFUS/CadUnico/ARQ_PESSOA_PBF_*_SB8.parquet
       file_pattern: ARQ_PESSOA_PBF_\d{8}_SB8\.TXT
       load_type: full
-      dag: minio_transform_dag
+      dag: lake_transform_dag
     columns:
     - name: cd_ibge_cadastro
     - name: co_familiar_fam

@@ -13,12 +13,14 @@ Decisões do projeto:
   - Colunas em snake_case ASCII (dedup); header original nos metadados do parquet.
   - Linhagem `_source_file`, `_ingested_at`, `_source_hash` em cada parquet.
 
-Rode DEPOIS do `mascarar_minio.py --apply`: a staging lê o snh/raw/ como está, e fora de ordem
+Rode DEPOIS do `mascarar_lake.py --apply`: a staging lê o snh/raw/ como está, e fora de ordem
 o parquet sai com PII.
 
 Idempotência: lake._staging_log com UNIQUE(raw_key, staging_key, source_hash). O
 staging_key entra na chave porque XLSX/MDB geram N parts com o mesmo (raw_key,
-source_hash). Use --force para reprocessar.
+source_hash). O ETag da listagem fica na mesma linha (`source_etag`): objeto com ETag já
+convertido é pulado sem download. ETag novo baixa e compara o md5, e conteúdo já conhecido
+só ganha o ETag no controle. Use --force para reprocessar.
 
 Organização: este arquivo lista o snh/raw/, escolhe o que converter e registra o resultado;
 o trabalho fica em conversao/:
@@ -39,16 +41,18 @@ from typing import Dict, List, Optional, Tuple
 from conversao.config import PASTAS_IGNORADAS, SUPPORTED_MDB, _LOG_FILE
 from conversao.controle import (
     _carregar_convertidos,
+    _carregar_etags_convertidos,
     _conn_str,
     _criar_control_table,
     _gravar_auditoria,
+    _gravar_etag,
     _registrar_control,
 )
 from conversao.gemeos import _descartar_gemeos
 from conversao.processamento import _novo_registro, processar_objeto
 
 # depois do pacote: conversao/__init__.py põe plugins/ no sys.path
-from cliente_minio import ClienteMinio  # noqa: E402
+from cliente_s3 import ClienteS3  # noqa: E402
 from datalake.keys import LEGACY_PREFIXES, load_id_of  # noqa: E402
 
 log = logging.getLogger(__name__)
@@ -90,8 +94,9 @@ def run(  # noqa: C901
     conn_str = _conn_str()
     _criar_control_table(conn_str)
     convertidos = set() if force else _carregar_convertidos(conn_str)
+    etags_convertidos = set() if force else _carregar_etags_convertidos(conn_str)
 
-    minio = ClienteMinio()
+    minio = ClienteS3()
 
     registros: List[dict] = []
     contagem: Dict[str, int] = {}
@@ -102,7 +107,8 @@ def run(  # noqa: C901
     # `--only-ext txt` faria os dois formatos escreverem no mesmo parquet. Assim a staging
     # final independe de como a execução foi fatiada.
     todos: List[Tuple[str, int]] = []
-    for prefix, (key, size) in ((p, o) for p in prefixos for o in minio.listar_objetos(p)):
+    etags: Dict[str, str] = {}
+    for prefix, (key, size, etag) in ((p, o) for p in prefixos for o in minio.listar_com_etag(p)):
         # marcador de pasta (0 byte, key terminando em "/"): não é arquivo
         if key.endswith("/"):
             continue
@@ -116,6 +122,7 @@ def run(  # noqa: C901
         if load_id_of(key):  # carga da ingestão nova: já chega mascarada e tem DAG própria
             continue
         todos.append((key, size))
+        etags[key] = etag
 
     vencedores, gemeos = _descartar_gemeos(todos)
 
@@ -175,14 +182,27 @@ def run(  # noqa: C901
             )
             continue
 
-        recs = processar_objeto(minio, key, execution_id, apply, convertidos, chunksize, bad_lines)
+        if (key, etags[key]) in etags_convertidos:
+            rec = _novo_registro(execution_id, key)
+            rec.update(status="skipped_already", source_etag=etags[key])
+            registros.append(rec)
+            contagem["skipped_already"] = contagem.get("skipped_already", 0) + 1
+            log.info("· [%d] %s — já convertido (ETag), pulando", processados, key)
+            continue
+
+        recs = processar_objeto(
+            minio, key, execution_id, apply, convertidos, chunksize, bad_lines, etag=etags[key]
+        )
         registros.extend(recs)
         for rec in recs:
             contagem[rec["status"]] = contagem.get(rec["status"], 0) + 1
             if rec["source_hash"] is not None and rec["status"] != "skipped_already":
                 _registrar_control(conn_str, rec)
-
         r0 = recs[0]
+        if apply and r0["status"] == "skipped_already":
+            # md5 já convertido, mas sem este ETag no controle: a próxima execução nem baixa
+            _gravar_etag(conn_str, key, r0["source_hash"], etags[key])
+
         icone = {"converted": "✓", "dry_run": "◐", "error": "✗"}.get(r0["status"], "·")
         log.info(
             "%s [%d] %s — %s | abas/parts=%d | linhas=%d | cols=%d",

@@ -1,0 +1,17 @@
+# Pipeline do repositório snh-dags (GitLab do MCid). A VPN impede o GitHub de
+# alcançar o GitLab, então o próprio GitLab busca a main do GitHub (repo público)
+# e força o push para a branch hmg. Roda só pelo schedule (CI/CD → Schedules).
+
+mirror-github:
+  image:
+    name: alpine/git:latest
+    entrypoint: [""]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+  variables:
+    GIT_STRATEGY: none
+  script:
+    - git clone --bare --single-branch --branch main https://github.com/GovHub-br/data-application-cidades.git repo.git
+    - cd repo.git
+    # MIRROR_TOKEN: project access token com write_repository, em CI/CD → Variables
+    - git push --force "https://oauth2:${MIRROR_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git" main:hmg

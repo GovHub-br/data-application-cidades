@@ -20,9 +20,9 @@ _SEGREDO = "segredo-de-teste"
 
 # the package copies the env at import; nothing else reads it, so it can be undone
 with pytest.MonkeyPatch.context() as _mp:
-    modulo = fresh_import(_mp, "mascarar_minio", "mascaramento", MASKING_HMAC_SECRET=_SEGREDO)
+    modulo = fresh_import(_mp, "mascarar_lake", "mascaramento", MASKING_HMAC_SECRET=_SEGREDO)
 
-import cliente_minio  # noqa: E402
+import cliente_s3  # noqa: E402
 from mascaramento import paralelo as mod_paralelo, regras, tabular  # noqa: E402
 
 
@@ -116,12 +116,16 @@ class S3Falso:
         self.tags.pop(Key, None)
 
     def get_paginator(self, nome):
-        objetos = self.objetos
+        s3 = self
 
         class _Paginador:
             def paginate(self, Bucket, Prefix):
-                chaves = sorted(k for k in objetos if k.startswith(Prefix))
-                yield {"Contents": [{"Key": k, "Size": len(objetos[k])} for k in chaves]}
+                chaves = sorted(k for k in s3.objetos if k.startswith(Prefix))
+                yield {
+                    "Contents": [
+                        {"Key": k, "Size": len(s3.objetos[k]), "ETag": s3._etag(k)} for k in chaves
+                    ]
+                }
 
         return _Paginador()
 
@@ -144,8 +148,8 @@ class S3Falso:
 
 @pytest.fixture
 def minio(monkeypatch):
-    monkeypatch.setattr(cliente_minio.time, "sleep", lambda _: None)
-    cliente = cliente_minio.ClienteMinio.__new__(cliente_minio.ClienteMinio)
+    monkeypatch.setattr(cliente_s3.time, "sleep", lambda _: None)
+    cliente = cliente_s3.ClienteS3.__new__(cliente_s3.ClienteS3)
     cliente.s3 = S3Falso()
     cliente.bucket = "teste"
     return cliente
@@ -319,7 +323,7 @@ def test_arquivo_sem_cabecalho_mascara_a_primeira_linha(minio, monkeypatch):
 
 def test_escritor_divide_em_partes_e_so_publica_no_fim(minio):
     minio.s3.objetos["k"] = b"antigo"
-    escritor = cliente_minio.EscritorMultipart(minio.s3, "teste", "k", tamanho_parte=4)
+    escritor = cliente_s3.EscritorMultipart(minio.s3, "teste", "k", tamanho_parte=4)
 
     escritor.write(b"0123456789")
     assert minio.s3.objetos["k"] == b"antigo"
@@ -367,7 +371,7 @@ def test_upload_abortado_por_fora_falha_sem_retentar(minio):
 
 
 def test_escritor_abortado_recusa_novas_escritas(minio):
-    escritor = cliente_minio.EscritorMultipart(minio.s3, "teste", "k", tamanho_parte=4)
+    escritor = cliente_s3.EscritorMultipart(minio.s3, "teste", "k", tamanho_parte=4)
     escritor.abortar()
 
     with pytest.raises(IOError):
@@ -573,6 +577,14 @@ def test_sem_mascara_nao_libera_a_staging(minio, status):
     assert not minio.pronto_para_staging(KEY)
 
 
+def test_triagem_grava_a_versao_das_regras(minio):
+    minio.s3.objetos[KEY] = CONTEUDO
+
+    modulo._marcar_resultado(minio, KEY, "exec-teste", _rec("skipped_no_pii"))
+
+    assert minio.tags(KEY)["regras"] == modulo.VERSAO_REGRAS
+
+
 def test_regravar_o_objeto_volta_a_bloquear_a_staging(minio):
     minio.s3.objetos[KEY] = CONTEUDO
     modulo._marcar_resultado(minio, KEY, "exec-teste", _rec("skipped_no_pii"))
@@ -584,11 +596,11 @@ def test_regravar_o_objeto_volta_a_bloquear_a_staging(minio):
 
 def test_dag_mascara_em_processo_proprio():
     # importado na task, o spawn do modo paralelo reexecuta o binário do Airflow
-    dag = (
-        Path(__file__).parents[1] / "dags/snh/data_ingest/minio/minio_transform_dag.py"
-    ).read_text("utf-8")
-    assert "from mascarar_minio import" not in dag
-    assert "scripts/mascarar_minio.py" in dag
+    dag = (Path(__file__).parents[1] / "dags/snh/data_ingest/lake/lake_transform_dag.py").read_text(
+        "utf-8"
+    )
+    assert "from mascarar_lake import" not in dag
+    assert "scripts/mascarar_lake.py" in dag
     assert "check=True" in dag
 
 
@@ -626,7 +638,7 @@ def test_mascara_so_varre_os_canais_do_legado(monkeypatch):
             listados.append(prefix)
             return iter(())
 
-    monkeypatch.setattr(modulo, "ClienteMinio", _Minio)
+    monkeypatch.setattr(modulo, "ClienteS3", _Minio)
     for nome in ("_conn_str", "_criar_control_table", "_carregar_masked_hashes"):
         if hasattr(modulo, nome):
             monkeypatch.setattr(modulo, nome, lambda *_a: set())
@@ -645,7 +657,7 @@ def run_isolado(minio, monkeypatch):
         monkeypatch.setattr(modulo, nome, lambda *a, **k: None)
     monkeypatch.setattr(modulo, "_conn_str", lambda: "")
     monkeypatch.setattr(modulo, "_carregar_masked_hashes", lambda conn: set())
-    monkeypatch.setattr(modulo, "ClienteMinio", lambda: minio)
+    monkeypatch.setattr(modulo, "ClienteS3", lambda: minio)
     return minio
 
 
@@ -665,8 +677,156 @@ def test_tag_ilegivel_nao_remascara_e_falha(run_isolado, monkeypatch):
         raise _Erro("InternalError")
 
     chamado = []
-    monkeypatch.setattr(run_isolado, "esta_mascarado", ilegivel)
+    monkeypatch.setattr(run_isolado, "get_tagging", ilegivel)
     monkeypatch.setattr(modulo, "processar_objeto", lambda *a: chamado.append(a))
     with pytest.raises(RuntimeError):
         modulo.run(apply=True)
     assert not chamado  # sem saber se já foi mascarado, não mascara de novo
+
+
+# Pulo pela triagem (#313)
+
+
+def _triagem(regras):
+    tags = [{"Key": "triagem", "Value": "skipped_no_pii"}, {"Key": "execution_id", "Value": "x"}]
+    if regras is not None:
+        tags.append({"Key": "regras", "Value": regras})
+    return tags
+
+
+@pytest.fixture
+def avaliados(run_isolado, monkeypatch):
+    """Keys que o `run` mandou avaliar de novo (baixar e procurar PII)."""
+    chaves = []
+
+    def avaliar(minio, conn, key, execution_id, apply, hashes):
+        chaves.append(key)
+        rec = modulo._novo_registro(execution_id, key)
+        rec["status"] = "skipped_no_pii"
+        return rec
+
+    monkeypatch.setattr(modulo, "processar_objeto", avaliar)
+    return chaves
+
+
+def test_sem_pii_com_as_mesmas_regras_nao_e_reavaliado(run_isolado, avaliados):
+    run_isolado.s3.tags[KEY] = _triagem(modulo.VERSAO_REGRAS)
+
+    assert modulo.run(apply=True) == {"skipped_no_pii": 1}
+    assert avaliados == []
+
+
+@pytest.mark.parametrize("regras", ["versao-antiga", None], ids=["regras_novas", "sem_tag_regras"])
+def test_sem_pii_com_outras_regras_e_reavaliado(run_isolado, avaliados, regras):
+    run_isolado.s3.tags[KEY] = _triagem(regras)
+
+    modulo.run(apply=True)
+
+    assert avaliados == [KEY]
+
+
+def test_sem_pii_regravado_e_reavaliado(run_isolado, avaliados):
+    run_isolado.s3.tags[KEY] = _triagem(modulo.VERSAO_REGRAS)
+    run_isolado.s3.put_object(Bucket="teste", Key=KEY, Body=CONTEUDO)
+
+    modulo.run(apply=True)
+
+    assert avaliados == [KEY]
+
+
+def test_force_reavalia_o_ja_triado(run_isolado, avaliados):
+    run_isolado.s3.tags[KEY] = _triagem(modulo.VERSAO_REGRAS)
+
+    modulo.run(apply=True, force=True)
+
+    assert avaliados == [KEY]
+
+
+@pytest.mark.parametrize("status", ["skipped_no_header", "skipped_unsupported"])
+def test_outras_triagens_continuam_reavaliadas(run_isolado, avaliados, status):
+    tags = _triagem(modulo.VERSAO_REGRAS)
+    tags[0]["Value"] = status
+    run_isolado.s3.tags[KEY] = tags
+
+    modulo.run(apply=True)
+
+    assert avaliados == [KEY]
+
+
+# Download preso a uma versão (#316)
+
+
+def test_listagem_traz_o_etag_sem_aspas(minio):
+    minio.s3.objetos[KEY] = CONTEUDO
+
+    assert list(minio.listar_com_etag("snh/raw/")) == [
+        (KEY, len(CONTEUDO), hashlib.md5(CONTEUDO).hexdigest())
+    ]
+    assert list(minio.listar_objetos("snh/raw/")) == [(KEY, len(CONTEUDO))]
+
+
+def _parcial_de_outra_versao(minio, tmp_path, versao_antiga, gravar_etag):
+    """Deixa no disco o .part de uma execução anterior, como se o download tivesse caído."""
+    minio.s3.objetos[KEY] = versao_antiga
+    # a conexão cai sempre no meio do arquivo, até esgotar as 20 retomadas
+    minio.s3.quedas = [len(versao_antiga) // 2] * 20
+    with pytest.raises(_ErroDeRede):
+        minio.baixar_para_tempfile(KEY, ".txt", str(tmp_path))
+    (part,) = tmp_path.glob("*.part")
+    if not gravar_etag:
+        (tmp_path / (part.name + ".etag")).unlink()
+    return part
+
+
+@pytest.mark.parametrize("gravar_etag", [True, False], ids=["part_com_etag", "part_sem_etag"])
+def test_part_de_versao_anterior_e_descartado(minio, tmp_path, gravar_etag):
+    # muda antes do ponto da queda: o parcial antigo misturado sairia diferente do atual
+    antigo = CONTEUDO.replace(b"NU_CPF_PESSOA", b"NU_CPF_ANTIGO")
+    part = _parcial_de_outra_versao(minio, tmp_path, antigo, gravar_etag)
+    assert 0 < part.stat().st_size < len(antigo)
+
+    minio.s3.objetos[KEY] = CONTEUDO  # regravado entre as execuções, mesmo tamanho
+    minio.s3.quedas = []
+    caminho = minio.baixar_para_tempfile(KEY, ".txt", str(tmp_path))
+
+    assert Path(caminho).read_bytes() == CONTEUDO
+    assert sorted(p.name for p in tmp_path.iterdir()) == [Path(caminho).name]
+
+
+def test_download_retoma_o_part_da_mesma_versao(minio, tmp_path):
+    _parcial_de_outra_versao(minio, tmp_path, CONTEUDO, gravar_etag=True)
+    lidos = []
+    minio.s3.ao_ler = lidos.append
+    minio.s3.quedas = []
+
+    caminho = minio.baixar_para_tempfile(KEY, ".txt", str(tmp_path))
+
+    assert Path(caminho).read_bytes() == CONTEUDO
+    assert lidos == [KEY]  # um pedido só, do meio para o fim
+
+
+def test_objeto_que_muda_depois_da_listagem_nao_e_baixado(minio, tmp_path):
+    minio.s3.objetos[KEY] = CONTEUDO
+    ((_, _, etag_listado),) = minio.listar_com_etag("snh/raw/")
+    minio.s3.objetos[KEY] = CONTEUDO + b"linha nova\r\n"
+
+    with pytest.raises(RuntimeError, match="mudou desde a listagem"):
+        minio.baixar_para_tempfile(KEY, ".txt", str(tmp_path), etag=etag_listado)
+
+    # a execução seguinte lista o ETag novo e baixa o conteúdo novo
+    ((_, _, etag_novo),) = minio.listar_com_etag("snh/raw/")
+    caminho = minio.baixar_para_tempfile(KEY, ".txt", str(tmp_path), etag=etag_novo)
+    assert Path(caminho).read_bytes() == CONTEUDO + b"linha nova\r\n"
+
+
+def test_objeto_que_muda_no_meio_do_download_falha_sem_deixar_parcial(minio, tmp_path):
+    minio.s3.objetos[KEY] = CONTEUDO
+
+    def regrava(key):
+        minio.s3.objetos[key] = CONTEUDO.upper()
+
+    minio.s3.ao_ler = regrava
+
+    with pytest.raises(_Erro, match="PreconditionFailed"):
+        minio.baixar_para_tempfile(KEY, ".txt", str(tmp_path))
+    assert list(tmp_path.iterdir()) == []

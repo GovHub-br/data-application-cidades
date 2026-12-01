@@ -8,7 +8,7 @@ import pandas as pd
 import psycopg2
 from psycopg2.extras import Json
 
-from cliente_minio import ClienteMinio
+from cliente_s3 import ClienteS3
 
 from .config import (
     AUDIT_PREFIX,
@@ -62,6 +62,10 @@ def _criar_control_table(conn_str: str) -> None:
                 ON {SCHEMA}.{CONTROL_TABLE} (status);
             """
             )
+            # ETag do objeto convertido: deixa pular o já convertido sem baixá-lo
+            cur.execute(
+                f"ALTER TABLE {SCHEMA}.{CONTROL_TABLE} ADD COLUMN IF NOT EXISTS source_etag TEXT;"
+            )
             conn.commit()
     log.info("Tabela de controle %s.%s garantida.", SCHEMA, CONTROL_TABLE)
 
@@ -83,18 +87,51 @@ def _carregar_convertidos(conn_str: str) -> set:
             return {(r[0], r[1]) for r in cur.fetchall()}
 
 
+def _carregar_etags_convertidos(conn_str: str) -> set:
+    """(raw_key, source_etag) já convertidos: o objeto com o mesmo ETag não é baixado."""
+    with psycopg2.connect(conn_str) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"""
+                SELECT raw_key, source_etag FROM {SCHEMA}.{CONTROL_TABLE}
+                WHERE status = 'converted' AND source_etag IS NOT NULL
+            """
+            )
+            return {(r[0], r[1]) for r in cur.fetchall()}
+
+
+def _gravar_etag(conn_str: str, raw_key: str, source_hash: str, source_etag: str) -> None:
+    """Anota o ETag nas linhas convertidas do mesmo conteúdo, para a próxima execução pular.
+
+    UPDATE, não INSERT: o `staging_key` nulo do skipped não conflitaria e criaria linhas
+    repetidas.
+    """
+    with psycopg2.connect(conn_str) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"""
+                UPDATE {SCHEMA}.{CONTROL_TABLE} SET source_etag = %s
+                WHERE raw_key = %s AND source_hash = %s AND status = 'converted'
+                """,
+                (source_etag, raw_key, source_hash),
+            )
+            conn.commit()
+
+
 def _registrar_control(conn_str: str, rec: dict) -> None:
     with psycopg2.connect(conn_str) as conn:
         with conn.cursor() as cur:
             cur.execute(
                 f"""
                 INSERT INTO {SCHEMA}.{CONTROL_TABLE}
-                    (execution_id, raw_key, staging_key, source_hash, n_linhas, n_colunas,
-                     n_bad_lines, encoding, delimiter, column_map, status, error_message)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    (execution_id, raw_key, staging_key, source_hash, source_etag, n_linhas,
+                     n_colunas, n_bad_lines, encoding, delimiter, column_map, status,
+                     error_message)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (raw_key, staging_key, source_hash) DO UPDATE SET
                     execution_id  = EXCLUDED.execution_id,
                     staging_key   = EXCLUDED.staging_key,
+                    source_etag   = EXCLUDED.source_etag,
                     n_linhas      = EXCLUDED.n_linhas,
                     n_colunas     = EXCLUDED.n_colunas,
                     n_bad_lines   = EXCLUDED.n_bad_lines,
@@ -110,6 +147,7 @@ def _registrar_control(conn_str: str, rec: dict) -> None:
                     rec["raw_key"],
                     rec["staging_key"],
                     rec["source_hash"],
+                    rec["source_etag"],
                     rec["n_linhas"],
                     rec["n_colunas"],
                     rec["n_bad_lines"],
@@ -124,7 +162,7 @@ def _registrar_control(conn_str: str, rec: dict) -> None:
 
 
 # Auditoria (parquet)
-def _gravar_auditoria(minio: ClienteMinio, execution_id: str, registros: List[dict]) -> None:
+def _gravar_auditoria(minio: ClienteS3, execution_id: str, registros: List[dict]) -> None:
     df = pd.DataFrame(registros)
     if "column_map" in df.columns:
         df["column_map"] = df["column_map"].apply(lambda v: json.dumps(v, ensure_ascii=False))
