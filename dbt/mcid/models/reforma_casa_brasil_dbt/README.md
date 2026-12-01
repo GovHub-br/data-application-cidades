@@ -8,7 +8,7 @@ lacuna, e não como resultado igual a zero.
 
 ## Fluxo automatizado
 
-1. `minio_transform_dag` protege PII na `raw/`, converte os arquivos para Parquet na
+1. `lake_transform_dag` protege PII na `raw/`, converte os arquivos para Parquet na
    `staging/` e dispara `mcid_cosmos_dag`.
 2. `mcid_cosmos_dag` materializa Bronze, Prata e Ouro pelo dbt e, ao terminar, dispara
    `openmetadata_ingestion_dag`.

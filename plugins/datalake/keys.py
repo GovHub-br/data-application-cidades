@@ -13,7 +13,7 @@ from typing import Optional
 LAKE_ROOT = "snh/"
 RAW_PREFIX = f"{LAKE_ROOT}raw/"
 STAGING_PREFIX = f"{LAKE_ROOT}staging/"
-# Legacy channels (minio_transform_dag): the only ones masking and conversion sweep (B1,
+# Legacy channels (lake_transform_dag): the only ones masking and conversion sweep (B1,
 # #248). The API DAGs write their own staging, and sweeping all of raw/ overwrote it.
 LEGACY_PREFIXES = (f"{RAW_PREFIX}sftp/", f"{RAW_PREFIX}sharepoint/")
 

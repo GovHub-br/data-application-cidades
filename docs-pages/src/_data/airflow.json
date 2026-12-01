@@ -162,18 +162,17 @@
       "descricao": "DAG para extração de séries temporais do índice IMOB.SA"
     },
     {
-      "arquivo": "dags/snh/data_ingest/minio/minio_transform_dag.py",
-      "grupo": "data_ingest/minio",
-      "dag_id": "minio_transform_dag",
-      "schedule": "dinamico",
+      "arquivo": "dags/snh/data_ingest/lake/lake_transform_dag.py",
+      "grupo": "snh/data_ingest/lake",
+      "dag_id": "lake_transform_dag",
+      "schedule": "@daily",
       "tags": [
-        "minio",
         "mcid",
         "cidades",
         "data-lake",
         "transform"
       ],
-      "descricao": "Pipeline de transformação do data lake: raw/ -> mascaramento PII -> staging/."
+      "descricao": "Pipeline de transformação do data lake: snh/raw/ -> mascaramento PII -> snh/staging/."
     },
     {
       "arquivo": "dags/snh/data_ingest/mrv/lancamentos_ingest_dag.py",

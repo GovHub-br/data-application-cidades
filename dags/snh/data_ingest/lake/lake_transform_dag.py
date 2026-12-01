@@ -1,9 +1,8 @@
 import logging
 from datetime import datetime, timedelta
 
-from airflow.decorators import dag, task
-from airflow.operators.python import get_current_context
-from airflow.operators.trigger_dagrun import TriggerDagRunOperator
+from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
+from airflow.sdk import dag, get_current_context, task
 
 
 @dag(
@@ -23,9 +22,9 @@ from airflow.operators.trigger_dagrun import TriggerDagRunOperator
         "only_ext": "",
         "max_size_mb": 0,
     },
-    tags=["minio", "mcid", "cidades", "data-lake", "transform"],
+    tags=["mcid", "cidades", "data-lake", "transform"],
 )
-def minio_transform_dag() -> None:
+def lake_transform_dag() -> None:
     """Pipeline de transformação do data lake: snh/raw/ -> mascaramento PII -> snh/staging/.
 
     Roda só sobre snh/raw/sftp/ e snh/raw/sharepoint/ (`LEGACY_PREFIXES`, em plugins/datalake/keys.py), os
@@ -33,8 +32,14 @@ def minio_transform_dag() -> None:
     inteira regravava por cima dela (B1, #248). Desacoplada da ingestão: schedule próprio,
     sem referência às DAGs de fonte.
 
-    Duas etapas encadeadas, cada uma idempotente/incremental (tabelas de controle no
-    schema `lake` do Postgres), então execuções agendadas só processam o que é novo.
+    Duas etapas encadeadas, cada uma incremental, então execuções agendadas só leem o que é
+    novo:
+
+    - o mascaramento pula pelas tags do objeto: `masked=true`, ou `triagem=skipped_no_pii`
+      com a mesma versão das regras de máscara (`regras=`). Regra nova reavalia tudo uma vez;
+    - a staging pula pelo ETag da listagem, guardado em `lake._staging_log.source_etag`. ETag
+      novo baixa e compara o md5, e só converte conteúdo novo.
+
     `max_active_runs=1` porque o mascaramento sobrescreve snh/raw/ in-place — duas execuções
     concorrentes seriam corrida destrutiva. O I/O usa os clientes de plugins/.
 
@@ -52,8 +57,8 @@ def minio_transform_dag() -> None:
     - `only_ext` só estas extensões, separadas por vírgula (ex.: "csv,txt").
     - `max_size_mb` pula objetos maiores que N MB (0 = sem limite). Serve para adiar os
                  poucos arquivos gigantes do lake (os dois do CadÚnico somam 54 GB) e
-                 carregar primeiro a cauda leve; como as duas etapas são idempotentes por
-                 hash, a execução seguinte sem o limite só processa o que ficou de fora.
+                 carregar primeiro a cauda leve; como as duas etapas são incrementais, a
+                 execução seguinte sem o limite só processa o que ficou de fora.
 
     O default é execução real porque é o que o schedule precisa. Vale lembrar que o
     mascaramento sobrescreve o objeto no lugar e é irreversível na prática: depois da tag
@@ -104,7 +109,7 @@ def minio_transform_dag() -> None:
             only_ext=str(p.get("only_ext") or ""),
             max_size_mb=int(p.get("max_size_mb") or 0),
         )
-        logging.info("[minio_transform_dag] raw->staging concluído: %s", contagem)
+        logging.info("[lake_transform_dag] raw->staging concluído: %s", contagem)
 
     # A ordem é obrigatória, não uma preferência: a staging lê snh/raw/ como está, então
     # converter antes de mascarar publicaria PII em parquet.
@@ -120,4 +125,4 @@ def minio_transform_dag() -> None:
     mascaramento >> staging >> executar_dbt
 
 
-dag_instance = minio_transform_dag()
+dag_instance = lake_transform_dag()

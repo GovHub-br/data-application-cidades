@@ -1,7 +1,7 @@
 """Cliente MinIO (S3-compatível) para o data lake do conjuntura contínuo.
 
 A classe `ClienteMinio` atende o pipeline legado do data lake do SFTP (scripts de máscara
-e conversão rodados pela minio_transform_dag), onde os arquivos chegam com nome próprio e
+e conversão rodados pela lake_transform_dag), onde os arquivos chegam com nome próprio e
 o I/O precisa de streaming, multipart, hash e tags. As credenciais vêm das envs
 DL_ENDPOINT / DL_ACCESS_KEY / DL_SECRET_KEY / DL_BUCKET.
 

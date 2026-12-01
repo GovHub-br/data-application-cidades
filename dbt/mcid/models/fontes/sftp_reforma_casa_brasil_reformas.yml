@@ -18,7 +18,7 @@ sources:
       caminho: snh/staging/sftp/fabrica/GEFUS/PMCMV_REFORMAS_MCID_*.parquet
       file_pattern: PMCMV_REFORMAS_MCID_\d{4}_\d{2}_\d{2}\.csv
       load_type: full
-      dag: minio_transform_dag
+      dag: lake_transform_dag
     columns:
     - name: dt_referencia
     - name: dt_remessa
