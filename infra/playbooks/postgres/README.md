@@ -36,7 +36,10 @@ infra/playbooks/postgres/
    versão fica em `/usr/local/src/pg_duckdb-<commit>/`, então rodar de novo não
    recompila.
 3. Configura `conf.d/90-cidades.conf` (`shared_preload_libraries`, `duckdb.*`,
-   `listen_addresses`) e libera as redes autorizadas no `pg_hba.conf`.
+   `listen_addresses`, log de conexões com o IP, timeouts de conexões abandonadas) e
+   libera as redes autorizadas no `pg_hba.conf`. O superusuário `postgres` fica de fora:
+   só entra pelo socket local (`sudo -u postgres psql`). Para liberar, use
+   `postgres_superuser_remote_login: true`.
 4. Cria os usuários e os bancos (tabela abaixo), inclusive o do OpenMetadata.
 5. Cria a extensão `pg_duckdb` no banco `cidades`, baixa o `httpfs` do DuckDB e grava
    o secret S3 do lake.
@@ -46,6 +49,11 @@ infra/playbooks/postgres/
 ---
 
 ## Como rodar
+
+> **Não rode contra um Postgres que não foi criado por este playbook.** Sem os arquivos
+> de senha em `~/.clusterlab/credentials/`, ele sorteia senhas novas e as aplica: o
+> `cidades` perde a senha que o Airflow e o Superset usam. Ele também cria bancos e
+> usuários e reescreve a configuração. Num servidor existente, aplique as mudanças à mão.
 
 Antes da primeira vez:
 
