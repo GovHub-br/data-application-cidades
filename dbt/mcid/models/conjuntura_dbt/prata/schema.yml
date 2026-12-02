@@ -884,43 +884,44 @@ models:
           name: silver_contract_prata_conjuntura_ibge_sinapi
           config:
             severity: warn
-          expected_columns:
-            - periodo
-            - data_referencia
-            - variavel_id
-            - variavel
-            - unidade
-            - localidade_id
-            - localidade
-            - classificacao_id
-            - classificacao
-            - categoria_id
-            - categoria
-            - valor
-            - dt_ingest
-          allow_additional_columns: false
-          required_columns: [periodo, data_referencia, variavel, unidade, valor]
-          not_null_columns: [periodo, data_referencia, variavel, valor]
-          freshness_column: data_referencia
-          freshness_days: 90
-          min_completeness:
-            periodo: 1.0
-            data_referencia: 1.0
-          expected_data_types:
-            periodo: text
-            data_referencia: date
-            variavel_id: bigint
-            variavel: text
-            unidade: text
-            localidade_id: bigint
-            localidade: text
-            classificacao_id: bigint
-            classificacao: text
-            categoria_id: bigint
-            categoria: text
-            valor: double precision
-            dt_ingest: timestamp without time zone
-          trimmed_text_columns: [periodo, variavel, unidade]
+          arguments:
+            expected_columns:
+              - periodo
+              - data_referencia
+              - variavel_id
+              - variavel
+              - unidade
+              - localidade_id
+              - localidade
+              - classificacao_id
+              - classificacao
+              - categoria_id
+              - categoria
+              - valor
+              - dt_ingest
+            allow_additional_columns: false
+            required_columns: [periodo, data_referencia, variavel, unidade, valor]
+            not_null_columns: [periodo, data_referencia, variavel, valor]
+            freshness_column: data_referencia
+            freshness_days: 90
+            min_completeness:
+              periodo: 1.0
+              data_referencia: 1.0
+            expected_data_types:
+              periodo: text
+              data_referencia: date
+              variavel_id: bigint
+              variavel: text
+              unidade: text
+              localidade_id: bigint
+              localidade: text
+              classificacao_id: bigint
+              classificacao: text
+              categoria_id: bigint
+              categoria: text
+              valor: double precision
+              dt_ingest: timestamp without time zone
+            trimmed_text_columns: [periodo, variavel, unidade]
     columns:
       - name: periodo
         description: >
