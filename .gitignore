@@ -54,6 +54,7 @@ docs-pages/site/
 target/
 dbt_packages/
 logs/
+.user.yml
 
 # Jupyter
 **/*.ipynb_checkpoints/
