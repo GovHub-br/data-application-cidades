@@ -32,10 +32,11 @@ models:
         - MCID.ProgramasHabitacionais.MCMV
     tests:
     - accepted_values:
-        values:
-        - FAR
-        - FDS
-        - RURAL
+        arguments:
+          values:
+          - FAR
+          - FDS
+          - RURAL
   - name: agente_financeiro
     description: 'Agente financeiro que informou o acompanhamento: CAIXA ou BB.'
     meta:
@@ -44,9 +45,10 @@ models:
         - MCID.Atores.AgenteFinanceiro
     tests:
     - accepted_values:
-        values:
-        - CAIXA
-        - BB
+        arguments:
+          values:
+          - CAIXA
+          - BB
   - name: apf
     description: APF (número do contrato do empreendimento) normalizado, sem pontuação.
     meta:
@@ -166,12 +168,13 @@ models:
         - MCID.ExecucaoDeEmpreendimentos.TrabalhoSocial.PortariaTrabalhoSocial
     tests:
     - accepted_values:
-        values:
-        - anterior à 168/2013
-        - 168/2013
-        - 21/2014
-        - 464/2018
-        - 75/2025
+        arguments:
+          values:
+          - anterior à 168/2013
+          - 168/2013
+          - 21/2014
+          - 464/2018
+          - 75/2025
   - name: portaria_ts_vigente_contratacao
     description: 'Portaria de TS em vigor na data de contratação (seed ts_portarias). Só referência: contratos antigos
       migram para normas mais novas, então ela não preenche a portaria do contrato.'
@@ -393,11 +396,12 @@ models:
     description: 'Confiança do vínculo: Exata (APF ou número da proposta), Alta, Média ou Baixa (CNPJ da EO + município).'
     tests:
     - accepted_values:
-        values:
-        - Exata
-        - Alta
-        - Média
-        - Baixa
+        arguments:
+          values:
+          - Exata
+          - Alta
+          - Média
+          - Baixa
   - name: qt_selecoes_mesmo_contrato
     description: Quantas linhas do anexo de seleção caíram no mesmo contrato (só Rural; nulo enquanto o Rural não entra).
   - name: qt_selecoes_candidatas
@@ -526,12 +530,13 @@ models:
         glossary: *id018
     tests:
     - accepted_values:
-        values:
-        - anterior à 168/2013
-        - 168/2013
-        - 21/2014
-        - 464/2018
-        - 75/2025
+        arguments:
+          values:
+          - anterior à 168/2013
+          - 168/2013
+          - 21/2014
+          - 464/2018
+          - 75/2025
   - name: origem_portaria_ts
     description: 'De onde veio portaria_ts: informada (jul/2026), remessa anterior ou sem portaria.'
     meta:
@@ -541,10 +546,11 @@ models:
     tests:
     - not_null
     - accepted_values:
-        values:
-        - informada
-        - remessa anterior
-        - sem portaria
+        arguments:
+          values:
+          - informada
+          - remessa anterior
+          - sem portaria
   - name: dt_referencia
     description: Competência da planilha (último dia do mês), lida do nome do arquivo.
   - name: ic_informada_difere_da_vigente
@@ -616,9 +622,10 @@ models:
         glossary: *id018
     tests:
     - accepted_values:
-        values:
-        - 464/2018
-        - 75/2025
+        arguments:
+          values:
+          - 464/2018
+          - 75/2025
   - name: linha
     description: 'Linha do MCMV: FAR, FDS (Entidades) ou RURAL (PNHR).'
     meta:
@@ -771,12 +778,13 @@ models:
         - MCID.ExecucaoDeEmpreendimentos.EmpreendimentoHabitacional
     tests:
     - accepted_values:
-        values:
-        - Casa
-        - Apartamento
-        - Casa sobreposta
-        - Misto
-        - Não informado
+        arguments:
+          values:
+          - Casa
+          - Apartamento
+          - Casa sobreposta
+          - Misto
+          - Não informado
   - name: origem_tipo_edificacao
     description: 'De onde veio o tipo de edificação: INT040 (FAR), INT059 (FDS) ou regra do PNHR (Rural).'
   - name: tipologia_origem

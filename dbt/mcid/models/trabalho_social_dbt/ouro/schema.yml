@@ -508,11 +508,12 @@ models:
         - MCID.ExecucaoDeEmpreendimentos.TrabalhoSocial.MarcoTemporalTS
     tests:
     - accepted_values:
-        values:
-        - Fora do marco
-        - Dentro do marco
-        - Sem régua de marcos
-        - TS encerrado
+        arguments:
+          values:
+          - Fora do marco
+          - Dentro do marco
+          - Sem régua de marcos
+          - TS encerrado
   - name: dt_referencia
     description: Competência da remessa do agente financeiro (último dia do mês).
 - name: ouro_ts_demanda_dossie

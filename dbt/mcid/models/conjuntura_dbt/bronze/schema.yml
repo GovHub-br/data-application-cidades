@@ -21,18 +21,19 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_abecip_financiamentos
-          colunas:
-            - data_referencia
-            - unidades_construcao
-            - unidades_aquisicao
-            - unidades_total
-            - valor_construcao_milhoes
-            - valor_aquisicao_milhoes
-            - valor_total_milhoes
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - data_referencia
+              - unidades_construcao
+              - unidades_aquisicao
+              - unidades_total
+              - valor_construcao_milhoes
+              - valor_aquisicao_milhoes
+              - valor_total_milhoes
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_abecip_instituicoes
     description: >
       Financiamento imobiliário com recursos da poupança aberto por
@@ -41,25 +42,26 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_abecip_instituicoes
-          colunas:
-            - competencia_referencia
-            - document_id
-            - execution_id
-            - source_object_key
-            - entidade
-            - exportado_em
-            - periodo_rotulo
-            - tipo_periodo
-            - modalidade
-            - instituicao_financeira
-            - volume_mensal_milhoes
-            - unidades_mensais
-            - volume_acumulado_ano_milhoes
-            - unidades_acumuladas_ano
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - competencia_referencia
+              - document_id
+              - execution_id
+              - source_object_key
+              - entidade
+              - exportado_em
+              - periodo_rotulo
+              - tipo_periodo
+              - modalidade
+              - instituicao_financeira
+              - volume_mensal_milhoes
+              - unidades_mensais
+              - volume_acumulado_ano_milhoes
+              - unidades_acumuladas_ano
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_abecip_poupanca_sbpe
     description: >
       Movimento das cadernetas de poupança do sistema habitacional, com
@@ -67,18 +69,19 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_abecip_poupanca_sbpe
-          colunas:
-            - data_referencia
-            - deposito
-            - retirada
-            - captacao_liquida_valor
-            - captacao_liquida_pct
-            - rendimento
-            - saldo
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - data_referencia
+              - deposito
+              - retirada
+              - captacao_liquida_valor
+              - captacao_liquida_pct
+              - rendimento
+              - saldo
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_bacen_credito_pib
     description: >
       Saldo da carteira de crédito imobiliário expresso como percentual do
@@ -86,14 +89,15 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_bacen_credito_pib
-          colunas:
-            - info
-            - data
-            - valor
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - info
+              - data
+              - valor
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_bacen_financiamentos_imobiliarios
     description: >
       Crédito imobiliário concedido a pessoa física e jurídica, com volume,
@@ -101,14 +105,15 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_bacen_financiamentos_imobiliarios
-          colunas:
-            - tipo
-            - data
-            - valor
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - tipo
+              - data
+              - valor
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_fgv_icst
     description: >
       Índice de confiança do empresariado da construção, nas séries com e sem
@@ -116,14 +121,15 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_fgv_icst
-          colunas:
-            - mes
-            - icst_com_ajuste_sazonal
-            - icst_sem_ajuste_sazonal
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - mes
+              - icst_com_ajuste_sazonal
+              - icst_sem_ajuste_sazonal
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_fgv_incc_m
     description: >
       Índice de custo da construção habitacional, com número índice e
@@ -131,16 +137,17 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_fgv_incc_m
-          colunas:
-            - mes
-            - indice
-            - var_mes
-            - var_ano
-            - var_12_meses
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - mes
+              - indice
+              - var_mes
+              - var_ano
+              - var_12_meses
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_fipezap_locacao
     description: >
       Índice de preços de locação residencial anunciados, com número índice e
@@ -148,15 +155,16 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_fipezap_locacao
-          colunas:
-            - data_referencia
-            - imoveis_residenciais_locacao_numero_indice_total
-            - imoveis_residenciais_locacao_var_mensal_total
-            - imoveis_residenciais_locacao_var_ano_total
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - data_referencia
+              - imoveis_residenciais_locacao_numero_indice_total
+              - imoveis_residenciais_locacao_var_mensal_total
+              - imoveis_residenciais_locacao_var_ano_total
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_geavo_cca_analitico
     description: >
       Contratos de financiamento habitacional a pessoa física originados de
@@ -164,58 +172,59 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_geavo_cca_analitico
-          colunas:
-            - vlrdofinanciamento
-            - vlrdodescontofgts
-            - vlrdodescontoogu
-            - vlrdoequilibriofgts
-            - vlrdoequilibrioogu
-            - vlrdegarantiadoimovel
-            - txjrsinicial
-            - area_codigo
-            - linha_codigo
-            - agentefinanceiro_codigo
-            - municipio_codigo
-            - uor_codigo
-            - faixaderenda_codigo
-            - datadacontratacao
-            - vlrdarenda
-            - vlrdecompra
-            - areaimovel
-            - vlrcontrapartidaparceria
-            - dtterminoobra
-            - data_entrega_para_pf
-            - vlrredutor
-            - tx_passivo
-            - datadaremessa
-            - operacao
-            - numerodocontrato
-            - sistemacodigo
-            - dt_nascimento
-            - im_cep
-            - anomescontratacao
-            - genero
-            - linhadecredito
-            - tipo
-            - cod_programa
-            - nome_programa
-            - sub_programa
-            - modalidade_codigo
-            - modalidade
-            - regiao_desconto
-            - prazo
-            - cotista
-            - fatorsocial
-            - classificacaoimovel
-            - regiaoimovel
-            - caracteristica
-            - pmcmv
-            - compatibilidade_faixa_novo_mcmv
-            - pf_pj
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - vlrdofinanciamento
+              - vlrdodescontofgts
+              - vlrdodescontoogu
+              - vlrdoequilibriofgts
+              - vlrdoequilibrioogu
+              - vlrdegarantiadoimovel
+              - txjrsinicial
+              - area_codigo
+              - linha_codigo
+              - agentefinanceiro_codigo
+              - municipio_codigo
+              - uor_codigo
+              - faixaderenda_codigo
+              - datadacontratacao
+              - vlrdarenda
+              - vlrdecompra
+              - areaimovel
+              - vlrcontrapartidaparceria
+              - dtterminoobra
+              - data_entrega_para_pf
+              - vlrredutor
+              - tx_passivo
+              - datadaremessa
+              - operacao
+              - numerodocontrato
+              - sistemacodigo
+              - dt_nascimento
+              - im_cep
+              - anomescontratacao
+              - genero
+              - linhadecredito
+              - tipo
+              - cod_programa
+              - nome_programa
+              - sub_programa
+              - modalidade_codigo
+              - modalidade
+              - regiao_desconto
+              - prazo
+              - cotista
+              - fatorsocial
+              - classificacaoimovel
+              - regiaoimovel
+              - caracteristica
+              - pmcmv
+              - compatibilidade_faixa_novo_mcmv
+              - pf_pj
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_geavo_cci_analitico
     description: >
       Contratos de financiamento habitacional a pessoa física originados de
@@ -223,55 +232,56 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_geavo_cci_analitico
-          colunas:
-            - vlrdofinanciamento
-            - vlrdodescontofgts
-            - vlrdodescontoogu
-            - vlrdoequilibriofgts
-            - vlrdoequilibrioogu
-            - vlrdegarantiadoimovel
-            - txjrsinicial
-            - area_codigo
-            - linha_codigo
-            - agentefinanceiro_codigo
-            - municipio_codigo
-            - uor_codigo
-            - faixaderenda_codigo
-            - datadacontratacao
-            - vlrdarenda
-            - vlrdecompra
-            - areaimovel
-            - vlrcontrapartidaparceria
-            - dtterminoobra
-            - data_entrega_para_pf
-            - tx_passivo
-            - numerodocontrato
-            - sistemacodigo
-            - datadaremessa
-            - dt_nascimento
-            - im_cep
-            - anomescontratacao
-            - genero
-            - linhadecredito
-            - tipo
-            - cod_programa
-            - nome_programa
-            - sub_programa
-            - modalidade_codigo
-            - modalidade
-            - regiao_desconto
-            - prazo
-            - cotista
-            - fatorsocial
-            - classificacaoimovel
-            - regiaoimovel
-            - caracteristica
-            - pmcmv
-            - compatibilidade_faixa_novo_mcmv
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - vlrdofinanciamento
+              - vlrdodescontofgts
+              - vlrdodescontoogu
+              - vlrdoequilibriofgts
+              - vlrdoequilibrioogu
+              - vlrdegarantiadoimovel
+              - txjrsinicial
+              - area_codigo
+              - linha_codigo
+              - agentefinanceiro_codigo
+              - municipio_codigo
+              - uor_codigo
+              - faixaderenda_codigo
+              - datadacontratacao
+              - vlrdarenda
+              - vlrdecompra
+              - areaimovel
+              - vlrcontrapartidaparceria
+              - dtterminoobra
+              - data_entrega_para_pf
+              - tx_passivo
+              - numerodocontrato
+              - sistemacodigo
+              - datadaremessa
+              - dt_nascimento
+              - im_cep
+              - anomescontratacao
+              - genero
+              - linhadecredito
+              - tipo
+              - cod_programa
+              - nome_programa
+              - sub_programa
+              - modalidade_codigo
+              - modalidade
+              - regiao_desconto
+              - prazo
+              - cotista
+              - fatorsocial
+              - classificacaoimovel
+              - regiaoimovel
+              - caracteristica
+              - pmcmv
+              - compatibilidade_faixa_novo_mcmv
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_geavo_fgts_pf
     description: >
       Financiamento habitacional a pessoa física com recursos do fundo de
@@ -279,12 +289,13 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_geavo_fgts_pf
-          colunas:
-            - dt_assinatura
-            - faixa
-            - tp_orcamento
-            - tpimovel
-            - vlr_emprestimo
+          arguments:
+            colunas:
+              - dt_assinatura
+              - faixa
+              - tp_orcamento
+              - tpimovel
+              - vlr_emprestimo
   - name: bronze_geavo_fgts_pj
     description: >
       Financiamento à produção habitacional com recursos do fundo de garantia,
@@ -292,35 +303,36 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_geavo_fgts_pj
-          colunas:
-            - origem
-            - dt_movimento
-            - nu_apf
-            - no_empreendimento
-            - cod_agente_financeiro
-            - cod_municipio_ibge
-            - dt_assinatura
-            - ano_orc
-            - vi
-            - ve
-            - percentual_obra_realizado
-            - qt_unidades_financiadas
-            - qt_unidades_concluidas
-            - qt_unidades_entregues
-            - dt_inicio_obra
-            - dt_termino_obra
-            - situacao_obra
-            - situacao_contrato
-            - cgc
-            - rz_social
-            - no_logradouro
-            - cep_logradouro
-            - latitude
-            - longitude
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - origem
+              - dt_movimento
+              - nu_apf
+              - no_empreendimento
+              - cod_agente_financeiro
+              - cod_municipio_ibge
+              - dt_assinatura
+              - ano_orc
+              - vi
+              - ve
+              - percentual_obra_realizado
+              - qt_unidades_financiadas
+              - qt_unidades_concluidas
+              - qt_unidades_entregues
+              - dt_inicio_obra
+              - dt_termino_obra
+              - situacao_obra
+              - situacao_contrato
+              - cgc
+              - rz_social
+              - no_logradouro
+              - cep_logradouro
+              - latitude
+              - longitude
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_gefus_fundo_social
     description: >
       Financiamento habitacional custeado pelo fundo social, em unidades
@@ -328,56 +340,57 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_gefus_fundo_social
-          colunas:
-            - dt_referencia
-            - dt_remessa
-            - nu_contrato_repasse
-            - nu_contrato_passivo
-            - nu_contrato
-            - no_mutuario
-            - dt_nascimento_mutuario
-            - sg_sexo
-            - nu_cpf_cnpj_mutuario
-            - nu_pis
-            - vr_renda_familiar_comprovada
-            - pc_renda_informal
-            - ed_bairro_imovel_garantia
-            - sg_uf_imovel
-            - no_municipio_imovel
-            - ed_cep_imovel_garantia
-            - linha_apf
-            - modalidade
-            - dt_evento
-            - ano_orcamento
-            - vr_avaliacao_terreno
-            - vr_evento
-            - vr_desconto_resolucao_460
-            - vr_recurso_proprio
-            - vr_fgts_utilizado
-            - tipo_desemblso
-            - pc_taxa_juros_nominal_inicial
-            - nu_tipo_garantia
-            - vr_garantia
-            - situacao_garantia
-            - pz_financiamento
-            - no_sistema_amortizacao
-            - vr_prestacao_inicial
-            - vr_pagamento_amortizacao
-            - vr_pagamento_juros
-            - nu_unidade_operacional
-            - nu_codigo_atu
-            - nu_produto
-            - tipo_imovel
-            - faixa_renda
-            - ic_cotista
-            - nu_legislacao
-            - vr_investimento
-            - co_municipio_ibge
-            - co_classificacao_imovel
-            - nu_area_imovel
-            - _source_file
-            - _ingested_at
-            - _source_hash
+          arguments:
+            colunas:
+              - dt_referencia
+              - dt_remessa
+              - nu_contrato_repasse
+              - nu_contrato_passivo
+              - nu_contrato
+              - no_mutuario
+              - dt_nascimento_mutuario
+              - sg_sexo
+              - nu_cpf_cnpj_mutuario
+              - nu_pis
+              - vr_renda_familiar_comprovada
+              - pc_renda_informal
+              - ed_bairro_imovel_garantia
+              - sg_uf_imovel
+              - no_municipio_imovel
+              - ed_cep_imovel_garantia
+              - linha_apf
+              - modalidade
+              - dt_evento
+              - ano_orcamento
+              - vr_avaliacao_terreno
+              - vr_evento
+              - vr_desconto_resolucao_460
+              - vr_recurso_proprio
+              - vr_fgts_utilizado
+              - tipo_desemblso
+              - pc_taxa_juros_nominal_inicial
+              - nu_tipo_garantia
+              - vr_garantia
+              - situacao_garantia
+              - pz_financiamento
+              - no_sistema_amortizacao
+              - vr_prestacao_inicial
+              - vr_pagamento_amortizacao
+              - vr_pagamento_juros
+              - nu_unidade_operacional
+              - nu_codigo_atu
+              - nu_produto
+              - tipo_imovel
+              - faixa_renda
+              - ic_cotista
+              - nu_legislacao
+              - vr_investimento
+              - co_municipio_ibge
+              - co_classificacao_imovel
+              - nu_area_imovel
+              - _source_file
+              - _ingested_at
+              - _source_hash
   - name: bronze_ibge_paic_obras
     description: >
       Valor anual das obras e serviços executados pelas empresas de
@@ -385,44 +398,46 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_ibge_paic_obras
-          colunas:
-            - variavel_id
-            - variavel_nome
-            - localidade_id
-            - localidade_nome
-            - classificacao_id
-            - classificacao_nome
-            - categoria_id
-            - categoria_nome
-            - unidade
-            - periodo
-            - valor
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - variavel_id
+              - variavel_nome
+              - localidade_id
+              - localidade_nome
+              - classificacao_id
+              - classificacao_nome
+              - categoria_id
+              - categoria_nome
+              - unidade
+              - periodo
+              - valor
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_ibge_paic_pessoal_salarial
     description: >
       Pessoal ocupado e massa salarial anual das empresas de construção.
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_ibge_paic_pessoal_salarial
-          colunas:
-            - variavel_id
-            - variavel_nome
-            - localidade_id
-            - localidade_nome
-            - classificacao_id
-            - classificacao_nome
-            - categoria_id
-            - categoria_nome
-            - unidade
-            - periodo
-            - valor
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - variavel_id
+              - variavel_nome
+              - localidade_id
+              - localidade_nome
+              - classificacao_id
+              - classificacao_nome
+              - categoria_id
+              - categoria_nome
+              - unidade
+              - periodo
+              - valor
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_ibge_paic_resultados
     description: >
       Resultados econômicos anuais das empresas de construção, com receita,
@@ -430,44 +445,46 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_ibge_paic_resultados
-          colunas:
-            - variavel_id
-            - variavel_nome
-            - localidade_id
-            - localidade_nome
-            - classificacao_id
-            - classificacao_nome
-            - categoria_id
-            - categoria_nome
-            - unidade
-            - periodo
-            - valor
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - variavel_id
+              - variavel_nome
+              - localidade_id
+              - localidade_nome
+              - classificacao_id
+              - classificacao_nome
+              - categoria_id
+              - categoria_nome
+              - unidade
+              - periodo
+              - valor
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_ibge_pib_consolidado_trimestral
     description: >
       Produto Interno Bruto consolidado do país em série trimestral.
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_ibge_pib_consolidado_trimestral
-          colunas:
-            - variavel_id
-            - variavel_nome
-            - localidade_id
-            - localidade_nome
-            - classificacao_id
-            - classificacao_nome
-            - categoria_id
-            - categoria_nome
-            - unidade
-            - periodo
-            - valor
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - variavel_id
+              - variavel_nome
+              - localidade_id
+              - localidade_nome
+              - classificacao_id
+              - classificacao_nome
+              - categoria_id
+              - categoria_nome
+              - unidade
+              - periodo
+              - valor
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_ibge_pib_construcao_civil
     description: >
       Produto Interno Bruto da construção civil brasileira em série
@@ -475,22 +492,23 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_ibge_pib_construcao_civil
-          colunas:
-            - variavel_id
-            - variavel_nome
-            - localidade_id
-            - localidade_nome
-            - classificacao_id
-            - classificacao_nome
-            - categoria_id
-            - categoria_nome
-            - unidade
-            - periodo
-            - valor
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - variavel_id
+              - variavel_nome
+              - localidade_id
+              - localidade_nome
+              - classificacao_id
+              - classificacao_nome
+              - categoria_id
+              - categoria_nome
+              - unidade
+              - periodo
+              - valor
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_ibge_pib_corrente
     description: >
       Produto Interno Bruto a preços correntes, em milhões de reais, por
@@ -498,22 +516,23 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_ibge_pib_corrente
-          colunas:
-            - variavel_id
-            - variavel_nome
-            - localidade_id
-            - localidade_nome
-            - classificacao_id
-            - classificacao_nome
-            - categoria_id
-            - categoria_nome
-            - unidade
-            - periodo
-            - valor
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - variavel_id
+              - variavel_nome
+              - localidade_id
+              - localidade_nome
+              - classificacao_id
+              - classificacao_nome
+              - categoria_id
+              - categoria_nome
+              - unidade
+              - periodo
+              - valor
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_ibge_pim_pf_brasil
     description: >
       Produção física dos insumos típicos da construção civil, em variações
@@ -521,22 +540,23 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_ibge_pim_pf_brasil
-          colunas:
-            - variavel_id
-            - variavel_nome
-            - localidade_id
-            - localidade_nome
-            - classificacao_id
-            - classificacao_nome
-            - categoria_id
-            - categoria_nome
-            - unidade
-            - periodo
-            - valor
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - variavel_id
+              - variavel_nome
+              - localidade_id
+              - localidade_nome
+              - classificacao_id
+              - classificacao_nome
+              - categoria_id
+              - categoria_nome
+              - unidade
+              - periodo
+              - valor
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_ibge_pmc_construcao
     description: >
       Volume de vendas no varejo de material de construção, em variações
@@ -544,22 +564,23 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_ibge_pmc_construcao
-          colunas:
-            - variavel_id
-            - variavel_nome
-            - localidade_id
-            - localidade_nome
-            - classificacao_id
-            - classificacao_nome
-            - categoria_id
-            - categoria_nome
-            - unidade
-            - periodo
-            - valor
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - variavel_id
+              - variavel_nome
+              - localidade_id
+              - localidade_nome
+              - classificacao_id
+              - classificacao_nome
+              - categoria_id
+              - categoria_nome
+              - unidade
+              - periodo
+              - valor
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_ibge_pnad_construcao_ocupados
     description: >
       População ocupada na construção civil e no conjunto da economia, em
@@ -567,22 +588,23 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_ibge_pnad_construcao_ocupados
-          colunas:
-            - variavel_id
-            - variavel_nome
-            - localidade_id
-            - localidade_nome
-            - classificacao_id
-            - classificacao_nome
-            - categoria_id
-            - categoria_nome
-            - unidade
-            - periodo
-            - valor
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - variavel_id
+              - variavel_nome
+              - localidade_id
+              - localidade_nome
+              - classificacao_id
+              - classificacao_nome
+              - categoria_id
+              - categoria_nome
+              - unidade
+              - periodo
+              - valor
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_ibge_pnad_construcao_rendimento
     description: >
       Rendimento médio real de quem trabalha na construção civil e do conjunto
@@ -590,22 +612,23 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_ibge_pnad_construcao_rendimento
-          colunas:
-            - variavel_id
-            - variavel_nome
-            - localidade_id
-            - localidade_nome
-            - classificacao_id
-            - classificacao_nome
-            - categoria_id
-            - categoria_nome
-            - unidade
-            - periodo
-            - valor
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - variavel_id
+              - variavel_nome
+              - localidade_id
+              - localidade_nome
+              - classificacao_id
+              - classificacao_nome
+              - categoria_id
+              - categoria_nome
+              - unidade
+              - periodo
+              - valor
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_ibge_pnadc_populacao_decis_renda
     description: >
       Distribuição da população brasileira por décimo de renda, por trimestre
@@ -613,44 +636,46 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_ibge_pnadc_populacao_decis_renda
-          colunas:
-            - variavel_id
-            - variavel_nome
-            - localidade_id
-            - localidade_nome
-            - classificacao_id
-            - classificacao_nome
-            - categoria_id
-            - categoria_nome
-            - unidade
-            - periodo
-            - valor
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - variavel_id
+              - variavel_nome
+              - localidade_id
+              - localidade_nome
+              - classificacao_id
+              - classificacao_nome
+              - categoria_id
+              - categoria_nome
+              - unidade
+              - periodo
+              - valor
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_ibge_pnadc_rendimento_domiciliar
     description: >
       Rendimento domiciliar real por trimestre móvel.
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_ibge_pnadc_rendimento_domiciliar
-          colunas:
-            - variavel_id
-            - variavel_nome
-            - localidade_id
-            - localidade_nome
-            - classificacao_id
-            - classificacao_nome
-            - categoria_id
-            - categoria_nome
-            - unidade
-            - periodo
-            - valor
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - variavel_id
+              - variavel_nome
+              - localidade_id
+              - localidade_nome
+              - classificacao_id
+              - classificacao_nome
+              - categoria_id
+              - categoria_nome
+              - unidade
+              - periodo
+              - valor
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_ibge_sinapi
     description: >
       Custo de referência da construção habitacional por metro quadrado,
@@ -658,22 +683,23 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_ibge_sinapi
-          colunas:
-            - variavel_id
-            - variavel_nome
-            - localidade_id
-            - localidade_nome
-            - classificacao_id
-            - classificacao_nome
-            - categoria_id
-            - categoria_nome
-            - unidade
-            - periodo
-            - valor
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - variavel_id
+              - variavel_nome
+              - localidade_id
+              - localidade_nome
+              - classificacao_id
+              - classificacao_nome
+              - categoria_id
+              - categoria_nome
+              - unidade
+              - periodo
+              - valor
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_infomoney_imob
     description: >
       Índice de ações das empresas do setor imobiliário listadas na bolsa
@@ -681,18 +707,19 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_infomoney_imob
-          colunas:
-            - symbol
-            - data_pregao
-            - open
-            - high
-            - low
-            - close
-            - volume
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - symbol
+              - data_pregao
+              - open
+              - high
+              - low
+              - close
+              - volume
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_novo_caged
     description: >
       Movimentação de emprego formal na construção de edifícios, com
@@ -700,18 +727,19 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_novo_caged
-          colunas:
-            - ano
-            - mes
-            - admitidos
-            - desligados
-            - saldo
-            - estoque
-            - variacao
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - ano
+              - mes
+              - admitidos
+              - desligados
+              - saldo
+              - estoque
+              - variacao
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_novo_caged_servicos_especializados
     description: >
       Movimentação de emprego formal em serviços especializados para
@@ -719,21 +747,22 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_novo_caged_servicos_especializados
-          colunas:
-            - ano
-            - mes
-            - admitidos
-            - desligados
-            - saldo
-            - estoque
-            - variacao
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - ano
+              - mes
+              - admitidos
+              - desligados
+              - saldo
+              - estoque
+              - variacao
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_novo_caged_total
     description: >
       Movimentação de emprego formal no conjunto da construção civil, com
@@ -741,21 +770,22 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_novo_caged_total
-          colunas:
-            - ano
-            - mes
-            - admitidos
-            - desligados
-            - saldo
-            - estoque
-            - variacao
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - ano
+              - mes
+              - admitidos
+              - desligados
+              - saldo
+              - estoque
+              - variacao
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
   - name: bronze_siafi_dotacao_execucao
     description: >
       Execução orçamentária federal em habitação, com dotação, empenho,
@@ -763,38 +793,39 @@ models:
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_siafi_dotacao_execucao
-          colunas:
-            - unidade_orcamentaria_codigo
-            - unidade_orcamentaria_nome
-            - acao_governo_codigo
-            - acao_governo_nome
-            - programa_governo_codigo
-            - programa_governo_nome
-            - plano_orcamentario_codigo
-            - plano_orcamentario_funcao
-            - plano_orcamentario_subfuncao
-            - plano_orcamentario_programa
-            - plano_orcamentario_acao
-            - plano_orcamentario_medida
-            - plano_orcamentario_descricao
-            - elemento_despesa_codigo
-            - elemento_despesa_nome
-            - orgao_uge_codigo
-            - orgao_uge_nome
-            - uge_matriz_filial
-            - ug_executora_codigo
-            - ug_executora_nome
-            - fixacao_despesa_loa
-            - dotacao_inicial
-            - dotacao_atualizada
-            - credito_disponivel
-            - despesas_empenhadas
-            - despesas_empenhadas_a_liquidar
-            - despesas_liquidadas_a_pagar
-            - despesas_pagas
-            - restos_a_pagar_inscritos
-            - restos_a_pagar_pagos
-            - _source_file
-            - _ingested_at
-            - _source_hash
-            - _load_id
+          arguments:
+            colunas:
+              - unidade_orcamentaria_codigo
+              - unidade_orcamentaria_nome
+              - acao_governo_codigo
+              - acao_governo_nome
+              - programa_governo_codigo
+              - programa_governo_nome
+              - plano_orcamentario_codigo
+              - plano_orcamentario_funcao
+              - plano_orcamentario_subfuncao
+              - plano_orcamentario_programa
+              - plano_orcamentario_acao
+              - plano_orcamentario_medida
+              - plano_orcamentario_descricao
+              - elemento_despesa_codigo
+              - elemento_despesa_nome
+              - orgao_uge_codigo
+              - orgao_uge_nome
+              - uge_matriz_filial
+              - ug_executora_codigo
+              - ug_executora_nome
+              - fixacao_despesa_loa
+              - dotacao_inicial
+              - dotacao_atualizada
+              - credito_disponivel
+              - despesas_empenhadas
+              - despesas_empenhadas_a_liquidar
+              - despesas_liquidadas_a_pagar
+              - despesas_pagas
+              - restos_a_pagar_inscritos
+              - restos_a_pagar_pagos
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id

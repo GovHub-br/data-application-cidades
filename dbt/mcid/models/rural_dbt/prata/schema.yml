@@ -104,7 +104,8 @@ models:
       ambígua (mais de um candidato); APF sem DV não encontrada em obra/Cad PJ; Sem APF na origem.
     tests:
     - accepted_values:
-        values: ['APF com DV na origem', 'APF sem DV resolvida pelos 6 primeiros dígitos', 'APF sem DV ambígua (mais de um candidato)', 'APF sem DV não encontrada em obra/Cad PJ', 'Sem APF na origem']
+        arguments:
+          values: ['APF com DV na origem', 'APF sem DV resolvida pelos 6 primeiros dígitos', 'APF sem DV ambígua (mais de um candidato)', 'APF sem DV não encontrada em obra/Cad PJ', 'Sem APF na origem']
 - name: prata_rural_prioritarios_snh
   description: 'Dados prioritários disponibilizados pela SNH, filtrados para `modalidade = ''RURAL''`.
     É a espinha dorsal da prata_rural_empreendimento: todos os outros insumos entram por left join sobre
@@ -442,8 +443,9 @@ models:
       como conferir de onde veio.
     tests:
       - accepted_values:
-          values: [prioritarios_snh, prioritarios_caixa, prioritarios_bb, obra_mensal,
-                   pnhr_caixa, pnhr_bb, cadastro_pj]
+          arguments:
+            values: [prioritarios_snh, prioritarios_caixa, prioritarios_bb, obra_mensal,
+                     pnhr_caixa, pnhr_bb, cadastro_pj]
           config:
             severity: warn
   - name: dt_referencia_execucao_fisica
@@ -508,7 +510,7 @@ models:
     tags:
     - silver
   data_tests:
-  - chave_composta_unica:
+  - unique_combinacao:
       arguments:
         colunas:
         - apf
@@ -569,7 +571,7 @@ models:
     tags:
     - silver
   data_tests:
-  - chave_composta_unica:
+  - unique_combinacao:
       arguments:
         colunas:
         - apf
@@ -1069,7 +1071,8 @@ models:
       planilha de TS, não deste catálogo.
     tests:
     - accepted_values:
-        values: ['Seleção', 'Autorização de contratação', 'Abertura do ciclo', 'A confirmar']
+        arguments:
+          values: ['Seleção', 'Autorização de contratação', 'Abertura do ciclo', 'A confirmar']
   - name: ciclo_selecao
     description: Ciclo de seleção a que a portaria pertence (Seleção PNHR 2017-2018, Seleção 2023, Seleção 2025).
 - name: prata_rural_selecao_portarias
@@ -1227,8 +1230,9 @@ models:
     tests:
     - not_null
     - relationships:
-        to: ref('prata_rural_portarias_selecao')
-        field: portaria_codigo
+        arguments:
+          to: ref('prata_rural_portarias_selecao')
+          field: portaria_codigo
   - name: ato_autorizacao
     description: Nome por extenso da portaria (do catálogo).
   - name: dt_autorizacao
@@ -1389,7 +1393,8 @@ models:
     description: Etapa mais avançada com evidência (1. Selecionada, 2. Autorizada, 3. Contratada).
     tests:
     - accepted_values:
-        values: ['1. Selecionada', '2. Autorizada', '3. Contratada']
+        arguments:
+          values: ['1. Selecionada', '2. Autorizada', '3. Contratada']
   - name: situacao_funil
     description: >
       Contratada com autorização carregada; Contratada sem autorização carregada; Autorizada, sem contrato
