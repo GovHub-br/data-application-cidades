@@ -17,17 +17,19 @@ models:
     - not_null
     - unique
     - relationships:
-        to: ref('prata_rural_empreendimento')
-        field: apf
+        arguments:
+          to: ref('prata_rural_empreendimento')
+          field: apf
   - name: programa
     description: 'Regra de negócio: NOVO MCMV RURAL quando ic_novo_mcmv, senão PNHR (HISTÓRICO).
 
       '
     tests:
     - accepted_values:
-        values:
-        - NOVO MCMV RURAL
-        - PNHR (HISTÓRICO)
+        arguments:
+          values:
+          - NOVO MCMV RURAL
+          - PNHR (HISTÓRICO)
         config:
           severity: warn
   - name: pessoas_atendidas
@@ -49,11 +51,12 @@ models:
       '
     tests:
     - accepted_values:
-        values:
-        - Concluído
-        - Não Iniciado
-        - Em Andamento
-        - Sem Informação
+        arguments:
+          values:
+          - Concluído
+          - Não Iniciado
+          - Em Andamento
+          - Sem Informação
         config:
           severity: warn
   - name: status_prazo
@@ -63,11 +66,12 @@ models:
       '
     tests:
     - accepted_values:
-        values:
-        - Entregue
-        - Em Atraso
-        - Dentro do Prazo
-        - Sem Previsão
+        arguments:
+          values:
+          - Entregue
+          - Em Atraso
+          - Dentro do Prazo
+          - Sem Previsão
         config:
           severity: warn
   - name: percentual_execucao_financeira
@@ -79,20 +83,22 @@ models:
       '
     tests:
     - accepted_values:
-        values:
-        - Desembolso Adiantado
-        - Desembolso Atrasado
-        - Ritmo Equilibrado
-        - Sem Informação
+        arguments:
+          values:
+          - Desembolso Adiantado
+          - Desembolso Atrasado
+          - Ritmo Equilibrado
+          - Sem Informação
         config:
           severity: warn
   - name: tipologia
     description: "Novo MCMV Rural ou PNHR (Rural)."
     tests:
     - accepted_values:
-        values:
-        - Novo MCMV Rural
-        - PNHR (Rural)
+        arguments:
+          values:
+          - Novo MCMV Rural
+          - PNHR (Rural)
         config:
           severity: warn
   - name: nome_empreendimento
@@ -197,7 +203,8 @@ models:
       em vez de limitado: um `least(pct, 100)` esconderia justamente o caso a olhar.
     tests:
       - accepted_values:
-          values: [Dentro do Contratado, Desembolso Acima do Contratado, Sem Informação]
+          arguments:
+            values: [Dentro do Contratado, Desembolso Acima do Contratado, Sem Informação]
           config:
             severity: warn
 
@@ -269,12 +276,13 @@ models:
       '
     tests:
     - accepted_values:
-        values:
-        - header
-        - agente_financeiro
-        - programa
-        - situacao
-        - execucao_fisica
+        arguments:
+          values:
+          - header
+          - agente_financeiro
+          - programa
+          - situacao
+          - execucao_fisica
         config:
           severity: warn
   - name: ordem
@@ -287,10 +295,11 @@ models:
           severity: warn
   tests:
   - unique_combinacao:
-      colunas:
-      - uf
-      - secao
-      - dimensao
+      arguments:
+        colunas:
+        - uf
+        - secao
+        - dimensao
 - name: ouro_rural_mapa_nacional
   description: 'Visão Gold geográfica para o mapa coroplético e os gráficos por região. Traz duas visões
     no mesmo formato, distinguidas pela coluna `nivel`: por UF (com código ISO 3166-2) e por região. Enriquecida
@@ -305,9 +314,10 @@ models:
     description: uf ou regiao — indica a granularidade da linha.
     tests:
     - accepted_values:
-        values:
-        - uf
-        - regiao
+        arguments:
+          values:
+          - uf
+          - regiao
         config:
           severity: warn
   - name: iso_3166_2
@@ -332,9 +342,10 @@ models:
           severity: warn
   tests:
   - unique_combinacao:
-      colunas:
-      - uf
-      - nivel
+      arguments:
+        colunas:
+        - uf
+        - nivel
 - name: ouro_rural_evolucao_financeira
   description: 'Série temporal Gold de liberações por APF × mês, com acumulado progressivo e percentual
     executado sobre o valor contratado. Une o financeiro mensal do Novo MCMV Rural (decomposto por componente)
@@ -351,8 +362,9 @@ models:
     tests:
     - not_null
     - relationships:
-        to: ref('prata_rural_empreendimento')
-        field: apf
+        arguments:
+          to: ref('prata_rural_empreendimento')
+          field: apf
   - name: mes
     description: Primeiro dia do mês da(s) liberação(ões), truncado.
     tests:
@@ -379,9 +391,10 @@ models:
           severity: warn
   tests:
   - unique_combinacao:
-      colunas:
-      - apf
-      - mes
+      arguments:
+        colunas:
+        - apf
+        - mes
 - name: ouro_rural_execucao_fisica_financeira
   description: 'Série temporal Gold comparando execução física e financeira por APF × mês, pronta para
     o gráfico de linhas. Faz full outer join entre as duas séries e preenche os buracos com o último valor
@@ -397,8 +410,9 @@ models:
     tests:
     - not_null
     - relationships:
-        to: ref('prata_rural_empreendimento')
-        field: apf
+        arguments:
+          to: ref('prata_rural_empreendimento')
+          field: apf
   - name: apf_municipio_empreendimento
     description: Rótulo concatenado com APF, município, UF e nome do empreendimento.
   - name: mes
@@ -411,9 +425,10 @@ models:
     description: Percentual de execução financeira acumulada.
   tests:
   - unique_combinacao:
-      colunas:
-      - apf
-      - mes
+      arguments:
+        colunas:
+        - apf
+        - mes
 - name: ouro_rural_ficha_trabalho_social
   description: 'Modelo Gold de acompanhamento do Plano de Trabalho Social (PTS). Empilha as bases de trabalho
     social da CAIXA e do BB e cruza com a ficha do empreendimento, permitindo comparar o ritmo do trabalho
@@ -429,8 +444,9 @@ models:
     tests:
     - not_null
     - relationships:
-        to: ref('prata_rural_empreendimento')
-        field: apf
+        arguments:
+          to: ref('prata_rural_empreendimento')
+          field: apf
   - name: situacao_trabalho_social
     description: Situação do PTS em maiúsculo; NÃO INFORMADO quando ausente.
   - name: portaria_ts
@@ -442,20 +458,22 @@ models:
       '
     tests:
     - accepted_values:
-        values:
-        - Trabalho Social Atrasado
-        - Trabalho Social Adiantado
-        - Ritmo Alinhado
-        - Sem Informação
+        arguments:
+          values:
+          - Trabalho Social Atrasado
+          - Trabalho Social Adiantado
+          - Ritmo Alinhado
+          - Sem Informação
         config:
           severity: warn
   - name: agente_financeiro
     description: "Agente financeiro (CAIXA ou BB)."
     tests:
     - accepted_values:
-        values:
-        - CAIXA
-        - BB
+        arguments:
+          values:
+          - CAIXA
+          - BB
         config:
           severity: warn
   - name: valor_global_ts
@@ -484,9 +502,10 @@ models:
           severity: warn
   tests:
   - unique_combinacao:
-      colunas:
-      - apf
-      - agente_financeiro
+      arguments:
+        colunas:
+        - apf
+        - agente_financeiro
 - name: ouro_rural_perfil_beneficiarios
   description: 'Modelo Gold com o perfil socioeconômico agregado dos beneficiários por empreendimento:
     total de beneficiários, média de pessoas por família e proporção de mulheres, Bolsa Família e BPC.
@@ -503,8 +522,9 @@ models:
     tests:
     - not_null
     - relationships:
-        to: ref('prata_rural_empreendimento')
-        field: apf
+        arguments:
+          to: ref('prata_rural_empreendimento')
+          field: apf
   - name: percentual_mulheres
     description: Proporção de beneficiárias mulheres sobre o total cadastrado, em %.
   - name: renda_familiar_media
@@ -554,8 +574,9 @@ models:
     tests:
     - not_null
     - relationships:
-        to: ref('prata_rural_empreendimento')
-        field: apf
+        arguments:
+          to: ref('prata_rural_empreendimento')
+          field: apf
   - name: valor_investimento_saneamento_total
     description: Soma do investimento em cisternas e efluentes em R$.
     tests:
@@ -1063,7 +1084,8 @@ models:
     tests:
     - not_null
     - accepted_values:
-        values: ['R01', 'R02', 'R03', 'R04', 'R05', 'R06', 'R07', 'R08', 'R09', 'R10', 'R11', 'R12']
+        arguments:
+          values: ['R01', 'R02', 'R03', 'R04', 'R05', 'R06', 'R07', 'R08', 'R09', 'R10', 'R11', 'R12']
   - name: regra
     description: 'Descrição curta da regra.'
   - name: classificacao
@@ -1212,7 +1234,8 @@ models:
     description: Etapa mais avançada com evidência (1. Selecionada, 2. Autorizada, 3. Contratada).
     tests:
     - accepted_values:
-        values: ['1. Selecionada', '2. Autorizada', '3. Contratada']
+        arguments:
+          values: ['1. Selecionada', '2. Autorizada', '3. Contratada']
   - name: situacao_funil
     description: >
       Contratada com autorização carregada; Contratada sem autorização carregada; Autorizada, sem contrato
@@ -1317,7 +1340,8 @@ models:
     tests:
     - not_null
     - accepted_values:
-        values: ['Seleção', 'Autorização de contratação', 'Trabalho Social']
+        arguments:
+          values: ['Seleção', 'Autorização de contratação', 'Trabalho Social']
   - name: portaria
     description: >
       Portaria do tipo, no formato número/ano (como 354/2024, 1133/2024 ou 75/2025), ou o motivo de não haver
@@ -1482,7 +1506,8 @@ models:
     description: Seleção, Autorização de contratação ou Trabalho Social.
     tests:
     - accepted_values:
-        values: ['Seleção', 'Autorização de contratação', 'Trabalho Social']
+        arguments:
+          values: ['Seleção', 'Autorização de contratação', 'Trabalho Social']
   - name: portaria
     description: Portaria do tipo (número/ano) ou o motivo de não haver.
   - name: uf
@@ -1637,7 +1662,8 @@ models:
     description: "Muito abaixo da curva (≤ p10 ou 20 p.p. abaixo da mediana), Abaixo da curva (< p25), Na curva (p25 a p75), Acima da curva (> p75) ou Sem referência."
     tests:
     - accepted_values:
-        values: ['Muito abaixo da curva', 'Abaixo da curva', 'Na curva', 'Acima da curva', 'Sem referência']
+        arguments:
+          values: ['Muito abaixo da curva', 'Abaixo da curva', 'Na curva', 'Acima da curva', 'Sem referência']
   - name: ordem_faixa
     description: "Ordem da faixa para os gráficos (do 1, muito abaixo, ao 5, sem referência)."
   - name: nome_empreendimento
