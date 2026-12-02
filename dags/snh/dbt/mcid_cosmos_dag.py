@@ -13,9 +13,9 @@ upstream_failed, e os testes que ligavam um seed a um model do outro grupo rodav
 tabela existir. Num grupo só, o Cosmos liga as tasks pelo grafo do dbt: uma falha para só o
 que depende dela.
 
-Os models da Reforma Casa Brasil rodam um por vez, no pool `pg_duckdb`, que o
-`dbt_project.yml` passa às tasks pelo `meta.cosmos.operator_kwargs`. O resto segue em
-paralelo.
+Os models que rodam DuckDB dentro do Postgres (dados históricos, Reforma Casa Brasil e as
+bronzes do Trabalho Social) rodam um por vez, no pool `pg_duckdb`, que o `dbt_project.yml`
+passa às tasks pelo `meta.cosmos.operator_kwargs`. O resto segue em paralelo.
 """
 
 import os
