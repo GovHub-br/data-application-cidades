@@ -47,7 +47,8 @@ seeds:
           Reaproveitamento, Alteração, Autorização de contratação ou A confirmar.
         tests:
           - accepted_values:
-              values: ['Abertura do ciclo', 'Resultado da seleção', 'Enquadramento (Calamidade)', 'Reaproveitamento', 'Alteração', 'Autorização de contratação', 'A confirmar']
+              arguments:
+                values: ['Abertura do ciclo', 'Resultado da seleção', 'Enquadramento (Calamidade)', 'Reaproveitamento', 'Alteração', 'Autorização de contratação', 'A confirmar']
       - name: tem_lista_nominal
         description: Se a portaria publica lista de propostas (sim, não, a confirmar).
       - name: fonte_lista
