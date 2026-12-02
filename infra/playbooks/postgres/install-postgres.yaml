@@ -164,13 +164,35 @@
           duckdb.postgres_role = '{{ pg_duckdb_role }}'
           duckdb.max_memory = {{ pg_duckdb_max_memory_mb }}
           duckdb.max_temp_directory_size = '{{ pg_duckdb_max_temp_directory_size }}'
+          duckdb.threads = {{ pg_duckdb_threads }}
+          duckdb.max_workers_per_postgres_scan = {{ pg_duckdb_max_workers_per_postgres_scan }}
+
+          # Quem conectou e de onde. Sem isto, logins bem-sucedidos não aparecem no log e
+          # as falhas de senha saem sem o IP.
+          log_connections = on
+          log_disconnections = on
+          log_line_prefix = '%m [%p] %q%u@%d %h '
+
+          # Conexões abandonadas fecham sozinhas (ver group_vars).
+          client_connection_check_interval = '{{ postgres_client_connection_check_interval }}'
+          idle_in_transaction_session_timeout = '{{ postgres_idle_in_transaction_session_timeout }}'
+          idle_session_timeout = '{{ postgres_idle_session_timeout }}'
+          tcp_keepalives_idle = {{ postgres_tcp_keepalives_idle }}
+          tcp_keepalives_interval = {{ postgres_tcp_keepalives_interval }}
+          tcp_keepalives_count = {{ postgres_tcp_keepalives_count }}
       notify: Restart postgresql
 
+    # A primeira regra que casa vale: o reject do `postgres` vem antes das redes. O
+    # playbook não perde acesso, porque fala com o banco pelo socket (become_user: postgres).
     - name: Allow the authorized networks in pg_hba.conf
       ansible.builtin.blockinfile:
         path: "{{ pg_conf_dir }}/pg_hba.conf"
         marker: "# {mark} ANSIBLE - redes autorizadas"
         block: |
+          {% if not postgres_superuser_remote_login %}
+          host    all    postgres    0.0.0.0/0    reject
+          host    all    postgres    ::/0         reject
+          {% endif %}
           {% for network in postgres_allowed_networks %}
           host    all    all    {{ network }}    scram-sha-256
           {% endfor %}

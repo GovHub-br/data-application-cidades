@@ -6,7 +6,7 @@
     },
     "pg_duckdb": {
         "slots": 1,
-        "description": "Models pesados do pg_duckdb no mcid_cosmos_dag (Reforma Casa Brasil): um por vez",
+        "description": "Models do mcid_cosmos_dag que rodam DuckDB dentro do Postgres (dados históricos, Reforma Casa Brasil, bronzes do Trabalho Social): um por vez",
         "include_deferred": false
     }
 }
