@@ -153,7 +153,8 @@ models:
       seed perguntas_mcid/portarias_fnhis_sub50. Uma linha por ato. Sem transformação.
     tests:
       - sem_drift_de_colunas:
-          colunas: [portaria_codigo, ato, especie_ato, numero, ano, dt_portaria, papel, ciclo_selecao, tem_lista_nominal, fonte_lista, observacao]
+          arguments:
+            colunas: [portaria_codigo, ato, especie_ato, numero, ano, dt_portaria, papel, ciclo_selecao, tem_lista_nominal, fonte_lista, observacao]
     meta:
       tags:
         - bronze
