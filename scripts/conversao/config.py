@@ -70,8 +70,9 @@ _LOCAL_ARTIFACTS = os.environ.get("LAKE_LOCAL_ARTIFACTS", "1").lower() not in (
 _LOG_FILE = SCRIPTS_DIR / f"raw_para_staging_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
 _formatter = logging.Formatter("%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
 log = logging.getLogger(__name__)
-if _LOCAL_ARTIFACTS:
-    # Standalone: o script gerencia os próprios handlers (stderr + arquivo de log).
+if _LOCAL_ARTIFACTS and not logging.root.handlers:
+    # Standalone: o script gerencia os próprios handlers (stderr + arquivo de log). Sob o
+    # Airflow o log já está configurado e o repo do git-sync é só leitura: não grava nada.
     logging.root.setLevel(logging.INFO)
     for _h in (
         logging.StreamHandler(sys.stderr),
