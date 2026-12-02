@@ -18,16 +18,17 @@ load_dotenv()
 # logs e cópias locais ficam ao lado de mascarar_lake.py, como antes do pacote
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 
-DL_ENDPOINT = os.environ["DL_ENDPOINT"]
-DL_ACCESS_KEY = os.environ["DL_ACCESS_KEY"]
-DL_SECRET_KEY = os.environ["DL_SECRET_KEY"]
-DL_BUCKET = os.environ["DL_BUCKET"]
+# a DAG usa a Connection aws_default; só os scripts CLI legados leem estas variáveis
+DL_ENDPOINT = os.environ.get("DL_ENDPOINT")
+DL_ACCESS_KEY = os.environ.get("DL_ACCESS_KEY")
+DL_SECRET_KEY = os.environ.get("DL_SECRET_KEY")
+DL_BUCKET = os.environ.get("DL_BUCKET")
 
-PG_HOST = os.environ["DB_DW_HOST_MCID"]
+PG_HOST = os.environ.get("DB_DW_HOST_MCID")
 PG_PORT = int(os.environ.get("DB_DW_PORT_MCID", 5432))
-PG_USER = os.environ["DB_DW_USER_MCID"]
-PG_PASSWORD = os.environ["DB_DW_PASSWORD_MCID"]
-PG_DBNAME = os.environ["DB_DW_DBNAME_MCID"]
+PG_USER = os.environ.get("DB_DW_USER_MCID")
+PG_PASSWORD = os.environ.get("DB_DW_PASSWORD_MCID")
+PG_DBNAME = os.environ.get("DB_DW_DBNAME_MCID")
 
 SCHEMA = os.environ.get("LAKE_SCHEMA", "lake")
 CONTROL_TABLE = "_masking_log"
