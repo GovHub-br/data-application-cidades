@@ -1,9 +1,10 @@
 # Airflow
 
 Sobe o Airflow 3 do projeto numa VM Debian 12, com Docker Compose. A imagem é a
-mesma do ambiente local (`infra/docker/airflow/Dockerfile`), construída na VM a
-partir de um clone deste repositório. As DAGs, os plugins e o dbt são montados
-direto desse clone.
+que a CI publica a partir de `infra/docker/airflow/Dockerfile`
+(`ghcr.io/govhub-br/data-application-cidades-airflow`, tag em
+`airflow_image_tag`). As DAGs, os plugins e o dbt são montados direto de um
+clone deste repositório na VM.
 
 A VM do Airflow não tem banco. O banco de metadados fica no database `airflow` da
 VM do Postgres, e o lake fica no RustFS.
@@ -121,8 +122,8 @@ nova, troque `airflow_repo_version` (branch, tag ou commit) e rode de novo. O
 playbook:
 
 1. faz checkout da ref, descartando qualquer mudança feita à mão na VM;
-2. reconstrói a imagem, o que só demora se o `Dockerfile` ou o `requirements.lock.txt`
-   mudaram;
+2. baixa a imagem de `airflow_image_tag`. Com `latest`, é a da última main;
+   para fixar uma versão, use o SHA de um commit da main;
 3. recria os containers cuja imagem ou cujo ambiente mudaram.
 
 Mudanças só em DAG não precisam de restart: o dag-processor relê os arquivos.

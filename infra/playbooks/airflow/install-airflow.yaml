@@ -7,7 +7,7 @@
     cache_valid_time: 86400
     airflow_dir: /opt/cidades-airflow
     airflow_repo_dir: "{{ airflow_dir }}/repo"
-    airflow_image: cidades-airflow:latest
+    airflow_image: "ghcr.io/govhub-br/data-application-cidades-airflow:{{ airflow_image_tag }}"
     # SFTP, OpenMetadata, mascaramento...: variáveis que não são de infra.
     # Ficam num arquivo na SUA máquina, fora do repo (ver README).
     airflow_extra_env: "{{ lookup('file', airflow_credentials_dir ~ '/extra.env', errors='ignore') | default('', true) | trim }}"
@@ -117,16 +117,20 @@
       changed_when: false
       failed_when: false
 
-    # A mesma imagem do ambiente local (infra/docker/airflow/Dockerfile). Com
-    # cache, só reconstrói se o Dockerfile ou o requirements.lock.txt mudaram.
-    - name: Build Airflow image
+    # A imagem que a CI publica (infra/docker/airflow/Dockerfile). O pacote é
+    # público: não precisa de login no GHCR.
+    - name: Pull Airflow image
       ansible.builtin.command:
-        cmd: "docker build -q -t {{ airflow_image }} -f infra/docker/airflow/Dockerfile ."
-        chdir: "{{ airflow_repo_dir }}"
-      register: imagem_depois
-      changed_when: imagem_depois.stdout | trim != imagem_antes.stdout | trim
+        cmd: "docker pull -q {{ airflow_image }}"
+      changed_when: false
       async: 3600
       poll: 15
+
+    - name: Read pulled image id
+      ansible.builtin.command:
+        cmd: "docker image inspect --format '{{ '{{' }}.Id{{ '}}' }}' {{ airflow_image }}"
+      register: imagem_depois
+      changed_when: imagem_depois.stdout | trim != imagem_antes.stdout | trim
 
     # ------------------------------------------------------------------
     # Configuração
@@ -141,7 +145,6 @@
         mode: '0600'
       no_log: true
 
-    # Substitui o arquivo da imagem, que tem airflow/airflow.
     - name: Write SimpleAuthManager passwords
       ansible.builtin.copy:
         dest: "{{ airflow_dir }}/simple_auth_manager_passwords.json"

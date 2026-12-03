@@ -9,6 +9,8 @@ rustfs_credentials_dir: "{{ lookup('env', 'HOME') }}/.clusterlab/credentials/rus
 # ref (branch, tag ou commit) e rode o playbook de novo.
 airflow_repo_url: https://github.com/GovHub-br/data-application-cidades.git
 airflow_repo_version: main
+# Tag da imagem publicada pela CI: latest (a da main) ou o SHA de um commit.
+airflow_image_tag: latest
 
 # --- Airflow ----------------------------------------------------------------
 airflow_port: 8080

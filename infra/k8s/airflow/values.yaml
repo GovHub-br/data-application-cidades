@@ -7,8 +7,13 @@
 # Os Secrets referenciados aqui são criados à mão (ver README); nenhuma senha
 # fica neste arquivo.
 
-defaultAirflowRepository: ghcr.io/govhub-br/cidades-airflow
-defaultAirflowTag: "main"
+# A imagem que a CI publica a cada merge na main. A latest acompanha o código do
+# git-sync (também da main); o pullPolicy Always faz o pod recriado buscá-la.
+defaultAirflowRepository: ghcr.io/govhub-br/data-application-cidades-airflow
+defaultAirflowTag: "latest"
+images:
+  airflow:
+    pullPolicy: Always
 # A do Dockerfile; o chart 1.22.0 traz 3.2.2 por padrão.
 airflowVersion: "3.3.2"
 

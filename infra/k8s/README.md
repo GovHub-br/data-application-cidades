@@ -132,7 +132,8 @@ helm upgrade --install airflow apache-airflow/airflow --version 1.22.0 \
 O código vem do repositório inteiro pelo git-sync (`/opt/airflow/dags/repo`,
 `AIRFLOW_REPO_BASE`). Para publicar uma versão nova das DAGs, basta o merge na
 branch de `dags.gitSync.branch`. Mudanças no `requirements.lock.txt` ou no
-`Dockerfile` pedem imagem nova e outro `defaultAirflowTag`.
+`Dockerfile` saem na `latest` que a CI publica; os pods a baixam quando são
+recriados (`kubectl -n cidades rollout restart deploy,statefulset -l release=airflow`).
 
 Login: `airflow`, com a senha do Secret `airflow-admin`:
 
