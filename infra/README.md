@@ -31,13 +31,18 @@ separados dos que ja existem.
 
 ## Airflow 3
 
-O login da UI e da API e `airflow` / `airflow` (SimpleAuthManager, senha em
-`infra/airflow/simple_auth_manager_passwords.json`). O healthcheck fica em
-`/api/v2/monitor/health`.
+A UI e a API locais nao pedem login: o SimpleAuthManager roda com
+`simple_auth_manager_all_admins`, e a porta 8080 so e publicada em
+`127.0.0.1`. O healthcheck fica em `/api/v2/monitor/health`.
 
 Quem ja tinha o ambiente em Airflow 2.8.1: o primeiro `make up` migra o banco
 de metadados do volume `postgres-db` para o schema do 3.x, e essa migracao nao
 volta. Para ter um ambiente limpo, `make down` e apague o volume antes.
+
+A imagem local e buildada do `infra/docker/airflow/Dockerfile`. A CI builda o
+mesmo Dockerfile e, a cada merge na main, publica
+`ghcr.io/govhub-br/data-application-cidades-airflow` com a tag do commit e a
+`latest`. E essa a imagem das VMs e do Kubernetes.
 
 ### Variables, Connections e Pools
 
@@ -86,7 +91,7 @@ sempre da mesma maquina: cada playbook le as senhas que o anterior gravou em
 | `rustfs/` | RustFS, storage de objetos compativel com S3 (o data lake) |
 | `postgres/` | PostgreSQL 15 + pg_duckdb, ja com o secret S3 do lake (`read_parquet('s3://...')`) |
 | `openmetadata/` | OpenMetadata 2.0.7 + Elasticsearch, com Docker Compose; a ingestao roda no Airflow |
-| `airflow/` | Airflow 3 com Docker Compose, imagem de `infra/docker/airflow/Dockerfile` |
+| `airflow/` | Airflow 3 com Docker Compose, com a imagem publicada pela CI |
 
 Cada pasta e autocontida (inventario, `group_vars/` e README proprios).
 
