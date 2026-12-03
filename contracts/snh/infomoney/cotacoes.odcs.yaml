@@ -1,14 +1,14 @@
 apiVersion: v3.1.0
 kind: DataContract
 id: infomoney_cotacoes
-name: Alpha Vantage (cotações do IMOB)
+name: B3 (fechamentos do IMOB)
 version: 0.1.0
 status: draft
 description:
-  purpose: 'Cotações diárias do índice IMOB da B3. Cada carga traz só os ~100 últimos pregões (carga incremental):
-    o histórico está nas cargas anteriores.'
+  purpose: 'Fechamentos diários do índice IMOB. A carga da B3 traz a série inteira desde 2022; as
+    cargas antigas, da Alpha Vantage, traziam só os ~100 últimos pregões.'
 team:
-- username: Alpha Vantage
+- username: B3
   role: owner
 servers:
 - server: staging
@@ -18,7 +18,7 @@ servers:
 schema:
 - name: acoes_imob
   physicalName: acoes_imob
-  description: Resposta TIME_SERIES_DAILY da Alpha Vantage como veio.
+  description: Resposta TIME_SERIES_DAILY da Alpha Vantage como veio (cargas até 12/2026).
   customProperties:
   - property: path
     value: snh/staging/infomoney/acoes_imob/*.parquet
@@ -48,19 +48,19 @@ schema:
     logicalType: string
   - name: volume
     logicalType: string
-- name: acoes_imob_postgres
-  physicalName: acoes_imob_postgres
-  description: Exportação única do histórico da prata prata_conjuntura_infomoney_imob (a última montagem
-    com a série inteira, de antes de o lake guardar as cargas).
+- name: acoes_imob_b3
+  physicalName: acoes_imob_b3
+  description: Estatísticas diárias do índice IMOB na B3 (GetPortfolioDay), um ano por resposta. Só o
+    fechamento, no formato brasileiro.
   customProperties:
   - property: path
     value: snh/staging/infomoney/acoes_imob/*.parquet
   - property: file_pattern
-    value: acoes_imob_postgres\.csv
+    value: imob_b3\.json
   - property: load_type
-    value: incremental
+    value: full
   - property: reader
-    value: infomoney_postgres_csv
+    value: b3_index_day_json
   - property: dag
     value: infomoney_imob
   - property: dbt_tables

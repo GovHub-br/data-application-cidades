@@ -3,17 +3,17 @@
 version: 2
 sources:
 - name: infomoney_cotacoes
-  description: 'Cotações diárias do índice IMOB da B3. Cada carga traz só os ~100 últimos pregões (carga
-    incremental): o histórico está nas cargas anteriores.'
+  description: Fechamentos diários do índice IMOB. A carga da B3 traz a série inteira desde 2022; as cargas
+    antigas, da Alpha Vantage, traziam só os ~100 últimos pregões.
   schema: staging
   meta:
     bucket: data-lake-mcid
     camada: staging
     contract: contracts/snh/infomoney/cotacoes.odcs.yaml
-    owner: Alpha Vantage
+    owner: B3
   tables:
   - name: acoes_imob
-    description: Resposta TIME_SERIES_DAILY da Alpha Vantage como veio.
+    description: Resposta TIME_SERIES_DAILY da Alpha Vantage como veio (cargas até 12/2026).
     meta:
       caminho: snh/staging/infomoney/acoes_imob/*.parquet
       file_pattern: acoes_imob\.json
@@ -27,13 +27,13 @@ sources:
     - name: low
     - name: close
     - name: volume
-  - name: acoes_imob_postgres
-    description: Exportação única do histórico da prata prata_conjuntura_infomoney_imob (a última montagem
-      com a série inteira, de antes de o lake guardar as cargas).
+  - name: acoes_imob_b3
+    description: Estatísticas diárias do índice IMOB na B3 (GetPortfolioDay), um ano por resposta. Só
+      o fechamento, no formato brasileiro.
     meta:
       caminho: snh/staging/infomoney/acoes_imob/*.parquet
-      file_pattern: acoes_imob_postgres\.csv
-      load_type: incremental
+      file_pattern: imob_b3\.json
+      load_type: full
       dag: infomoney_imob
     columns:
     - name: symbol

@@ -324,13 +324,13 @@ paginas:
     titulo: Índice IMOB
     automatizado: true
     frequencia: Diária (agregada para mensal)
-    fonte: B3 — índice IMOB, via Alpha Vantage
-    tipo: API (requer chave)
+    fonte: B3 — índice IMOB, estatísticas diárias do índice
+    tipo: API (sem chave)
     insercao: Automação via Airflow
-    situacao: Automatizada em agosto de 2026 — antes era manual
+    situacao: Automatizada em agosto de 2026 (Alpha Vantage); direto da B3 desde dezembro de 2026
     dado_coletado: Fechamento do último pregão de cada mês e variações no mês, contra o mesmo mês do ano
       anterior e acumulada no ano.
-    link: https://www.alphavantage.co/query
+    link: https://sistemaswebb3-listados.b3.com.br/indexStatisticsPage/day/IMOB
     link_texto: null
   - numero: 25
     titulo: Índice FipeZap de Locação
