@@ -1,4 +1,4 @@
-import csv
+import base64
 import json
 import logging
 import os
@@ -17,13 +17,15 @@ from airflow.sdk.exceptions import AirflowFailException, AirflowSkipException
 from plugins.datalake.config import fail_fast_on_missing_config
 from plugins.datalake import contract, readers
 from plugins.datalake.api import staging_key, staging_record, write_text_parquet
-from plugins.datalake.readers import INFOMONEY_COLUMNS
 from plugins.datalake.keys import RAW_PREFIX, load_id, load_id_of, raw_key
 from plugins.datalake.tasks import previous_rows, record, summary
 from scripts.lake_utils import md5_file
 
-FOLDER = "infomoney/acoes_imob"  # snh/raw/infomoney/acoes_imob/load_id=<id>/acoes_imob.json
-FILE_NAME = "acoes_imob.json"
+FOLDER = "infomoney/acoes_imob"  # snh/raw/infomoney/acoes_imob/load_id=<id>/imob_b3.json
+FILE_NAME = "imob_b3.json"
+# estatísticas de índice da B3: um ano de fechamentos diários por chamada, consulta em base64
+ENDPOINT = "indexStatisticsProxy/IndexCall/GetPortfolioDay/"
+FIRST_YEAR = 2022  # a ouro compara com 12 meses antes; a série começa em dez/2022
 
 
 def _run_dir() -> Path:
@@ -52,15 +54,15 @@ def _lake() -> tuple[S3Hook, str, str]:
     catchup=False,
     max_active_runs=1,
     default_args={"owner": "Milena Rocha", "retries": 1, "retry_delay": timedelta(minutes=5)},
-    params={"dry_run": False, "backfill_postgres": False},
+    params={"dry_run": False},
     tags=["cidades", "infomoney", "imob", "cotações", "conjuntura", "data-lake", "ingest"],
 )
 def infomoney_imob_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
-    """Cotações diárias do IMOB (B3) pela Alpha Vantage para o lake (ADR-0004).
+    """Fechamentos diários do IMOB pela própria B3 para o lake (ADR-0004).
 
-    A API devolve só os ~100 últimos pregões; o histórico fica nas cargas anteriores, que
-    a prata junta (a mais recente vence em cada pregão). Antes de a primeira carga rodar,
-    disparar uma vez com `backfill_postgres`, que traz o histórico que só a prata ainda tem.
+    Cada carga traz a série inteira, de FIRST_YEAR até o ano corrente (carga completa). As
+    cargas antigas, da Alpha Vantage, só tinham os ~100 últimos pregões e pulavam dias (não
+    trouxeram 30/09/2026); a prata junta tudo e a carga mais nova vence em cada pregão.
 
     extract → upload_to_s3 → transform → verify_structural_data_drift → upload_staging
     → report, e cleanup no fim.
@@ -71,37 +73,23 @@ def infomoney_imob_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro d
     @task(retries=2, retry_exponential_backoff=True, execution_timeout=timedelta(minutes=30))
     @fail_fast_on_missing_config
     def extract() -> str:
-        """Os ~100 últimos pregões da Alpha Vantage (Connection `alphavantage`: a chave no
-        password, o ativo em `symbol` no extra), como a API responde.
-
-        Com o param `backfill_postgres`, exporta uma vez o histórico da prata
-        prata_conjuntura_infomoney_imob como a primeira carga do lake: o schema infomoney, onde
-        a DAG antiga acumulava os pregões, já não existe no banco, e a prata é a última montagem
-        com a série inteira. Rodar antes da primeira mcid_cosmos_dag, que reconstrói a prata.
-        """
-        if get_current_context()["params"]["backfill_postgres"]:
-            rows = PostgresHook(postgres_conn_id="postgres_default").get_records(
-                "SELECT symbol, data_pregao::text, open::text, high::text, low::text, "
-                "close::text, volume::text FROM prata.prata_conjuntura_infomoney_imob ORDER BY data_pregao"
+        """Um ano por chamada (Connection `b3`), as respostas como vieram, por ano."""
+        hook = HttpHook(method="GET", http_conn_id="b3")
+        last = get_current_context()["dag_run"].run_after.year
+        years = {}
+        for year in range(FIRST_YEAR, last + 1):
+            query = json.dumps({"index": "IMOB", "language": "pt-br", "year": str(year)})
+            response = hook.run(
+                ENDPOINT + base64.b64encode(query.encode()).decode(),
+                extra_options={"timeout": 120},
+            )  # != 2xx falha
+            years[str(year)] = response.json()
+        if not years[str(last)].get("results"):
+            raise AirflowFailException(
+                f"a B3 não devolveu os pregões de {last}: {list(years[str(last)])}"
             )
-            if not rows:
-                raise AirflowFailException(
-                    "prata_conjuntura_infomoney_imob vazia: nada para exportar"
-                )
-            path = _run_dir() / "acoes_imob_postgres.csv"
-            with open(path, "w", newline="", encoding="utf-8") as f:
-                csv.writer(f).writerows([INFOMONEY_COLUMNS, *rows])
-            return str(path)
-        hook = HttpHook(method="GET", http_conn_id="alphavantage")
-        conn = hook.get_connection(hook.http_conn_id)
-        params = {"function": "TIME_SERIES_DAILY", "symbol": conn.extra_dejson["symbol"],
-                  "apikey": conn.password, "outputsize": "compact"}  # fmt: skip
-        response = hook.run("query", data=params, extra_options={"timeout": 120})  # != 2xx levanta
-        answer = response.json()
-        if "Time Series (Daily)" not in answer:  # limite da API: vem uma nota, não dado
-            raise AirflowFailException(f"a Alpha Vantage não devolveu a série: {list(answer)}")
         path = _run_dir() / FILE_NAME
-        path.write_bytes(response.content)
+        path.write_text(json.dumps(years, sort_keys=True), encoding="utf-8")  # md5 estável
         return str(path)
 
     @task(retries=2, retry_exponential_backoff=True)

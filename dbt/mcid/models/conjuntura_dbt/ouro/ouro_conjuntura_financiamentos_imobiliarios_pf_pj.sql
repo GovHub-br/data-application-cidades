@@ -14,5 +14,16 @@ select
     max(case when tipo = 'pf_inadimplencia_pct' then valor end) as inadimplencia_pf_pct,
     max(case when tipo = 'pj_inadimplencia_pct' then valor end) as inadimplencia_pj_pct
 from base
+-- a prata traz também `indice_imobiliario_por_pib`, datado no último dia do mês: sem
+-- este filtro ele vira uma linha só de nulos por mês, e os quadros duplicam o mês
+where
+    tipo in (
+        'pf_concessoes_rs_mi',
+        'pj_concessoes_rs_mi',
+        'pf_taxa_juros_aa',
+        'pj_taxa_juros_aa',
+        'pf_inadimplencia_pct',
+        'pj_inadimplencia_pct'
+    )
 group by data
 order by data desc

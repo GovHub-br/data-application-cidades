@@ -1430,6 +1430,33 @@ models:
       - name: dt_silver
         description: >
           Momento do último processamento do registro.
+  - name: prata_conjuntura_geavo_fgts_pf_programa
+    description: >
+      Uma linha por mês, programa e faixa de renda com as unidades
+      habitacionais e o valor financiado a pessoa física com recursos do FGTS,
+      inclusive fora do MCMV.
+    columns:
+      - name: ano
+        description: >
+          Ano do período de referência.
+      - name: mes
+        description: >
+          Mês do período de referência.
+      - name: programa
+        description: >
+          Programa do FGTS que financiou o contrato, como Apoio à Produção,
+          Carta de Crédito Individual ou Pró-Cotista.
+        tests:
+          - not_null
+      - name: faixa
+        description: >
+          Faixa de renda familiar do MCMV; nula quando o contrato não tem faixa.
+      - name: qtd_unidades
+        description: >
+          Quantidade de unidades habitacionais financiadas.
+      - name: valor_emprestimo
+        description: >
+          Valor total emprestado, em reais.
   - name: prata_conjuntura_geavo_fgts_pj
     description: >
       Uma linha por trimestre com as unidades habitacionais e os contratos de
