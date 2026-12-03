@@ -1,0 +1,70 @@
+# Imagem do Postgres + pg_duckdb do k8s (infra/k8s/postgres/Dockerfile). Builda
+# no PR que mexe nela e publica no merge na main. A tag sai dos ARGs do
+# Dockerfile, e o job reprova se os manifests do k8s apontarem para outra.
+name: Postgres image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/k8s/postgres/Dockerfile"
+      - ".github/workflows/postgres-image.yaml"
+  pull_request:
+    paths:
+      - "infra/k8s/postgres/Dockerfile"
+      - ".github/workflows/postgres-image.yaml"
+  workflow_dispatch:
+
+# Sem cancelar: o build compila o DuckDB e leva de 20 a 60 minutos.
+concurrency:
+  group: postgres-image-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_NAME: ghcr.io/govhub-br/cidades-postgres
+
+jobs:
+  docker:
+    name: Postgres image
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUBLICAR: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tag
+        id: tag
+        run: |
+          dockerfile=infra/k8s/postgres/Dockerfile
+          pg=$(sed -n 's/^ARG PG_MAJOR=//p' "$dockerfile")
+          duck=$(sed -n 's/^ARG PG_DUCKDB_VERSION=//p' "$dockerfile")
+          tag="${pg}-pgduckdb-${duck:0:7}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          for manifest in infra/k8s/postgres/cluster.yaml infra/k8s/postgres/lake-secret.yaml; do
+            grep -q "${IMAGE_NAME}:${tag}" "$manifest" \
+              || { echo "::error file=$manifest::não aponta para ${IMAGE_NAME}:${tag}"; exit 1; }
+          done
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Login GHCR
+        if: env.PUBLICAR == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & Push
+        uses: docker/build-push-action@v7
+        with:
+          push: ${{ env.PUBLICAR == 'true' }}
+          context: infra/k8s/postgres
+          tags: ${{ env.IMAGE_NAME }}:${{ steps.tag.outputs.tag }}

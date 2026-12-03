@@ -22,16 +22,14 @@ nada.
   `storageclass.name` em `rustfs/values.yaml` e `storage` em
   `postgres/cluster.yaml`);
 - `kubectl`, `helm` 3 e o `rc` (cliente do RustFS) na sua máquina;
-- as duas imagens publicadas num registry que o cluster alcance:
-
-```bash
-# Postgres + pg_duckdb: compila o DuckDB, leva de 20 a 60 min
-docker build -t ghcr.io/govhub-br/cidades-postgres:15-pgduckdb-ee38d3b infra/k8s/postgres
-# Airflow: a mesma imagem do ambiente local
-docker build -t ghcr.io/govhub-br/cidades-airflow:main -f infra/docker/airflow/Dockerfile .
-docker push ghcr.io/govhub-br/cidades-postgres:15-pgduckdb-ee38d3b
-docker push ghcr.io/govhub-br/cidades-airflow:main
-```
+- acesso do cluster ao `ghcr.io`. As duas imagens são publicadas pela CI:
+  - `ghcr.io/govhub-br/data-application-cidades-airflow`, do
+    `infra/docker/airflow/Dockerfile`, a cada merge na main
+    (`.github/workflows/main.yaml`);
+  - `ghcr.io/govhub-br/cidades-postgres`, do `postgres/Dockerfile`, quando ele
+    muda (`.github/workflows/postgres-image.yaml`). A tag sai dos `ARG` do
+    Dockerfile; trocar o commit do pg_duckdb pede a tag nova no `cluster.yaml` e
+    no `lake-secret.yaml`, senão o workflow reprova.
 
 ```bash
 helm repo add rustfs https://charts.rustfs.com

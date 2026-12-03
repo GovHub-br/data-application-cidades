@@ -4,8 +4,7 @@
 # instala a extensão 1.2.0, a mesma do homolog.
 #
 # O build compila o DuckDB inteiro: de 20 a 60 minutos, ~2 GB de RAM por job.
-#
-#   docker build -t ghcr.io/govhub-br/cidades-postgres:15-pgduckdb-ee38d3b infra/k8s/postgres
+# Quem builda e publica é a CI (.github/workflows/postgres-image.yaml).
 
 ARG CNPG_IMAGE=ghcr.io/cloudnative-pg/postgresql:15.19-202609281634-standard-bookworm
 
