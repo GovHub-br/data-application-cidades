@@ -1,0 +1,4 @@
+# Os builds com contexto na raiz (Airflow e Superset) só copiam o que está
+# liberado abaixo. Sem isto, o contexto leva o .venv, os caches e o .git.
+*
+!infra/docker/airflow/requirements.lock.txt
