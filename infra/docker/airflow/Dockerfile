@@ -1,26 +1,20 @@
+# Imagem do Airflow do projeto. A CI publica em
+# ghcr.io/govhub-br/data-application-cidades-airflow, que a VM e o k8s usam.
+# O contexto de build é só o lock (ver .dockerignore na raiz).
 FROM apache/airflow:3.3.2-python3.11
 
 USER root
+# A base já traz curl, git e as libs de runtime (libpq, libodbc, libmariadb). Sem
+# compilador: um pacote do lock sem wheel faz o build falhar em vez de compilar.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-         build-essential \
-         libgtk2.0-dev \
-         libgdal-dev \
-         unixodbc-dev \
-         libpq-dev \
          vim \
+         # unzip: fallback do scripts/sftp_para_lake.py para .zip que o zipfile não abre.
          unzip \
-         git \
-         curl \
          # mdbtools: binário do sistema (não é lib Python) que o raw_para_staging.py usa
          # para ler os .mdb/.accdb do lake — sem ele a conversão dessa família falha em
          # bloco no mdb_disponivel().
          mdbtools \
-  && sed -i 's,^\(MinProtocol[ ]*=\).*,\1'TLSv1.0',g' /etc/ssl/openssl.cnf \
-  && sed -i 's,^\(CipherString[ ]*=\).*,\1'DEFAULT@SECLEVEL=1',g' /etc/ssl/openssl.cnf \
-  && curl -O http://acraiz.icpbrasil.gov.br/credenciadas/CertificadosAC-ICP-Brasil/ACcompactado.zip \
-  && unzip -o ACcompactado.zip -d /usr/local/share/ca-certificates/ \
-  && update-ca-certificates \
   && apt-get autoremove -yqq --purge \
   && apt-get clean \
   && rm -rf \
