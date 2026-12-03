@@ -86,6 +86,8 @@ services:
   # container) para o UID do airflow. Sem isso os scripts do data lake falham ao gravar
   # temporários (PermissionError). Roda uma vez e sai antes do airflow subir.
   lake-tmp-init:
+    # A mesma imagem do airflow, para não gerar uma segunda cópia dela.
+    image: data-application-cidades-airflow
     build:
       context: ..
       dockerfile: infra/docker/airflow/Dockerfile
