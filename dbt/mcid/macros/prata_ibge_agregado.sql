@@ -8,14 +8,20 @@
     - nomes de localidade, classificação e categoria em maiúsculas e sem bordas;
     - `valor` usa ponto decimal na API v3: não se remove o ponto. `...`, `-`, `X` e vazio
       viram nulo;
-    - `data_referencia` é o 1º dia do período `AAAAMM`; período anual fica nulo.
+    - `data_referencia` é o 1º dia do período `AAAAMM`; período anual fica nulo. Nos
+      agregados trimestrais (`trimestral=true`) o período é `AAAATT` e a data é o 1º dia
+      do trimestre: `202603` é 3T2026 (2026-07-01), não março.
     A bronze guarda todas as cargas; cada carga traz a janela pedida inteira, fica a última.
 #}
-{% macro prata_ibge_agregado(bronze) %}
+{% macro prata_ibge_agregado(bronze, trimestral=false) %}
     select
         periodo,
         case
-            when length(periodo) = 6 then strptime(periodo || '01', '%Y%m%d')::date
+            when length(periodo) = 6
+            {%- if trimestral %}
+                then make_date(left(periodo, 4)::int, right(periodo, 2)::int * 3 - 2, 1)
+            {%- else %} then strptime(periodo || '01', '%Y%m%d')::date
+            {%- endif %}
         end as data_referencia,
         case when variavel_id ~ '^[0-9]+$' then variavel_id::bigint end as variavel_id,
         variavel_nome as variavel,
