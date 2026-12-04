@@ -4,7 +4,6 @@
   become_method: su
 
   vars:
-    cache_valid_time: 86400
     pg_bin_dir: "/usr/lib/postgresql/{{ postgres_version }}/bin"
     pg_conf_dir: "/etc/postgresql/{{ postgres_version }}/main"
     pg_duckdb_src_dir: "/usr/local/src/pg_duckdb-{{ pg_duckdb_version }}"
@@ -171,7 +170,7 @@
         path: "{{ pg_conf_dir }}/pg_hba.conf"
         marker: "# {mark} ANSIBLE - redes autorizadas"
         block: |
-          {% for network in postgres_allowed_networks %}
+          {% for network in allowed_networks %}
           host    all    all    {{ network }}    scram-sha-256
           {% endfor %}
       notify: Reload postgresql
@@ -339,40 +338,12 @@
     # Firewall: só as redes autorizadas falam com o Postgres
     # ------------------------------------------------------------------
 
-    - name: Allow SSH through firewall
-      ansible.builtin.command:
-        cmd: /usr/sbin/ufw allow ssh
-      register: ufw_ssh
-      changed_when: "'Skipping' not in ufw_ssh.stdout"
-
-    - name: Set UFW default policy to deny incoming
-      ansible.builtin.command:
-        cmd: /usr/sbin/ufw default deny incoming
-      register: ufw_default
-      changed_when: "'updated' in ufw_default.stdout"
-
-    - name: Check UFW status
-      ansible.builtin.command:
-        cmd: /usr/sbin/ufw status
-      register: ufw_status
-      changed_when: false
-
-    - name: Enable UFW
-      ansible.builtin.shell:
-        cmd: echo "y" | /usr/sbin/ufw enable
-      when: "'Status: active' not in ufw_status.stdout"
-
-    - name: Allow PostgreSQL port for the authorized networks
-      ansible.builtin.command:
-        cmd: "/usr/sbin/ufw allow from {{ item }} to any port {{ postgres_port }} proto tcp"
-      loop: "{{ postgres_allowed_networks }}"
-      register: ufw_pg
-      changed_when: "'Skipping' not in ufw_pg.stdout"
-
-    - name: Reload UFW
-      ansible.builtin.command:
-        cmd: /usr/sbin/ufw reload
-      changed_when: false
+    - name: Firewall
+      ansible.builtin.import_role:
+        name: ufw
+      vars:
+        ufw_allowed_ports:
+          - "{{ postgres_port }}"
 
     # ------------------------------------------------------------------
     # Pós-instalação: o pg_duckdb lê o lake como o usuário do DW?

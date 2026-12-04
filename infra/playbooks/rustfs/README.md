@@ -8,18 +8,24 @@ O playbook instala **apenas o serviço**, sem bucket e sem usuário — assim el
 para qualquer RustFS. Buckets, policies e usuários são criados depois pelo console
 web ou pelo `rc`; o passo a passo está em [`policies/README.md`](policies/README.md).
 
-Este playbook é autocontido: tem o próprio
-`inventory.yaml` e o próprio `group_vars/`. Rode sempre de dentro desta pasta.
+Os quatro playbooks dividem o `inventory.yaml`, o `group_vars/` e as roles de
+`infra/playbooks/`. Rode sempre de dentro de `infra/playbooks/`, onde está o
+`ansible.cfg`.
 
 ## Os arquivos
 
 ```
-infra/playbooks/rustfs/
-├── inventory.yaml          # o IP da VM
-├── group_vars/rustfs.yaml  # <-- TUDO que você configura fica aqui
-├── install-rustfs.yaml     # o playbook
-├── policies/README.md      # como criar bucket/policy/usuário à mão
-└── README.md
+infra/playbooks/
+├── ansible.cfg                     # inventário e roles comuns
+├── inventory.yaml                  # o IP de cada VM (esta é a rustfs0)
+├── group_vars/
+│   ├── all.yaml                    # usuário SSH, cache do apt e redes autorizadas
+│   └── rustfs.yaml                 # <-- o que você configura deste playbook
+├── roles/                          # docker e ufw, comuns aos playbooks
+└── rustfs/
+    ├── install-rustfs.yaml         # o playbook
+    ├── policies/README.md          # como criar bucket/policy/usuário à mão
+    └── README.md
 ```
 
 A senha do admin **não fica no repositório**. Ela é gravada em
@@ -32,8 +38,8 @@ A senha do admin **não fica no repositório**. Ela é gravada em
 Antes da primeira vez, troque `<IP_DA_VM>` no `inventory.yaml` pelo IP da VM.
 
 ```bash
-cd infra/playbooks/rustfs
-ansible-playbook -i inventory.yaml install-rustfs.yaml
+cd infra/playbooks
+ansible-playbook rustfs/install-rustfs.yaml
 ```
 
 A senha do admin é impressa no final.
@@ -41,7 +47,7 @@ A senha do admin é impressa no final.
 Sem `--extra-vars`, sem senha digitada. Pode rodar quantas vezes quiser.
 
 Se preferir conectar como usuário comum em vez de `root`, troque `ansible_user`
-no `inventory.yaml` e acrescente `--ask-pass --ask-become-pass`.
+no `group_vars/all.yaml` e acrescente `--ask-pass --ask-become-pass`.
 
 ---
 
@@ -100,7 +106,7 @@ pelo playbook. No RustFS o "usuário" e a "senha" se chamam **access key** e
 RustFS não tem um arquivo de "hosts permitidos" como o `pg_hba.conf` do
 PostgreSQL. O equivalente é firewall: o playbook põe o ufw em
 `default deny incoming` e libera as portas 9000/9001 só para as redes de
-`rustfs_allowed_networks`.
+`allowed_networks` (`group_vars/all.yaml`).
 
 ---
 
@@ -135,8 +141,9 @@ antiga continua em `/opt/rustfs/` para um rollback rápido.
 ## Comandos úteis
 
 ```bash
-ansible rustfs -i inventory.yaml -b -m command -a "systemctl status rustfs"
-ansible rustfs -i inventory.yaml -b -m command -a "journalctl -u rustfs -n 50 --no-pager"
+# de infra/playbooks/
+ansible rustfs -b -m command -a "systemctl status rustfs"
+ansible rustfs -b -m command -a "journalctl -u rustfs -n 50 --no-pager"
 
 # na VM (o alias "rustfs" do rc já vem configurado)
 rc ls rustfs/

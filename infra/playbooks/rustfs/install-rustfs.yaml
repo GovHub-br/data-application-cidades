@@ -9,7 +9,6 @@
     rustfs_user: rustfs
     rustfs_group: rustfs
     rustfs_install_dir: /opt/rustfs
-    cache_valid_time: 86400
 
   tasks:
     - name: Validar credenciais do admin do RustFS
@@ -200,47 +199,13 @@
     # Firewall: só as redes autorizadas falam com o RustFS
     # ------------------------------------------------------------------
 
-    - name: Allow SSH through firewall
-      ansible.builtin.command:
-        cmd: /usr/sbin/ufw allow ssh
-      register: ufw_ssh
-      changed_when: "'Skipping' not in ufw_ssh.stdout"
-
-    - name: Set UFW default policy to deny incoming
-      ansible.builtin.command:
-        cmd: /usr/sbin/ufw default deny incoming
-      register: ufw_default
-      changed_when: "'updated' in ufw_default.stdout"
-
-    - name: Check UFW status
-      ansible.builtin.command:
-        cmd: /usr/sbin/ufw status
-      register: ufw_status
-      changed_when: false
-
-    - name: Enable UFW
-      ansible.builtin.shell:
-        cmd: echo "y" | /usr/sbin/ufw enable
-      when: "'Status: active' not in ufw_status.stdout"
-
-    - name: Allow RustFS API port for the authorized networks
-      ansible.builtin.command:
-        cmd: "/usr/sbin/ufw allow from {{ item }} to any port {{ rustfs_api_port }} proto tcp"
-      loop: "{{ rustfs_allowed_networks }}"
-      register: ufw_api
-      changed_when: "'Skipping' not in ufw_api.stdout"
-
-    - name: Allow RustFS Console port for the authorized networks
-      ansible.builtin.command:
-        cmd: "/usr/sbin/ufw allow from {{ item }} to any port {{ rustfs_console_port }} proto tcp"
-      loop: "{{ rustfs_allowed_networks }}"
-      register: ufw_console
-      changed_when: "'Skipping' not in ufw_console.stdout"
-
-    - name: Reload UFW
-      ansible.builtin.command:
-        cmd: /usr/sbin/ufw reload
-      changed_when: false
+    - name: Firewall
+      ansible.builtin.import_role:
+        name: ufw
+      vars:
+        ufw_allowed_ports:
+          - "{{ rustfs_api_port }}"
+          - "{{ rustfs_console_port }}"
 
     # ------------------------------------------------------------------
     # Pós-instalação: health check e alias do rc

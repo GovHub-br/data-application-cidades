@@ -19,21 +19,27 @@ Airflow, como já roda hoje. A versão do servidor acompanha a linha do cliente
 fixado em `helpers/openmetadata/config.py` (`openmetadata-ingestion==1.13.3.x`):
 cliente e servidor de linhas diferentes divergem no schema das entidades.
 
-Este playbook é autocontido: tem o próprio `inventory.yaml` e o próprio
-`group_vars/`. Rode sempre de dentro desta pasta. A ordem entre os playbooks
-está em [`infra/README.md`](../../README.md#playbooks-producao).
+Os quatro playbooks dividem o `inventory.yaml`, o `group_vars/` e as roles de
+`infra/playbooks/`. Rode sempre de dentro de `infra/playbooks/`, onde está o
+`ansible.cfg`. A ordem entre os playbooks está em
+[`infra/README.md`](../../README.md#playbooks-producao).
 
 ## Os arquivos
 
 ```
-infra/playbooks/openmetadata/
-├── inventory.yaml                    # o IP da VM
-├── group_vars/openmetadata.yaml      # <-- TUDO que você configura fica aqui
-├── install-openmetadata.yaml         # o playbook
-├── templates/
-│   ├── docker-compose.yaml.j2        # Elasticsearch, migração e servidor
-│   └── openmetadata.env.j2           # configuração do servidor
-└── README.md
+infra/playbooks/
+├── ansible.cfg                     # inventário e roles comuns
+├── inventory.yaml                  # o IP de cada VM (esta é a openmetadata0)
+├── group_vars/
+│   ├── all.yaml                    # usuário SSH, cache do apt e redes autorizadas
+│   └── openmetadata.yaml           # <-- o que você configura deste playbook
+├── roles/                          # docker e ufw, comuns aos playbooks
+└── openmetadata/
+    ├── install-openmetadata.yaml   # o playbook
+    ├── templates/
+    │   ├── docker-compose.yaml.j2  # Elasticsearch, migração e servidor
+    │   └── openmetadata.env.j2     # configuração do servidor
+    └── README.md
 ```
 
 ---
@@ -48,19 +54,19 @@ Antes da primeira vez:
 
 - troque `<IP_DA_VM>` no `inventory.yaml`;
 - troque `<IP_DO_POSTGRES>` em `group_vars/openmetadata.yaml`;
-- no `group_vars` do Postgres, inclua a VM do OpenMetadata nas redes
-  autorizadas (`postgres_allowed_networks`).
+- inclua a VM do OpenMetadata nas redes autorizadas (`allowed_networks`, em
+  `group_vars/all.yaml`), que o Postgres usa no `pg_hba.conf`.
 
 ```bash
-cd infra/playbooks/openmetadata
-ansible-playbook -i inventory.yaml install-openmetadata.yaml
+cd infra/playbooks
+ansible-playbook openmetadata/install-openmetadata.yaml
 ```
 
 A primeira execução baixa as imagens (~2 GB) e roda a migração do banco: conte
 uns 10 minutos.
 
 Depois, rode o playbook do Airflow com `openmetadata_url` preenchido em
-`infra/playbooks/airflow/group_vars/airflow.yaml`
+`infra/playbooks/group_vars/airflow.yaml`
 (`http://<IP_DO_OPENMETADATA>:8585`, **sem** `/api`). Ele leva a URL e o token do
 ingestion-bot para o Airflow.
 

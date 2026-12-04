@@ -50,9 +50,5 @@ lake_bucket: data-lake-mcid
 lake_s3_access_key: app-cidades
 lake_s3_secret_key: "{{ lookup('file', lookup('env', 'HOME') ~ '/.clusterlab/credentials/rustfs0/' ~ lake_s3_access_key ~ '_secret_key', errors='ignore') | default('', true) | trim }}"
 
-# --- Redes autorizadas (o "allow hosts": pg_hba.conf + ufw) -----------------
+# --- Porta (as redes autorizadas estão em group_vars/all.yaml) --------------
 postgres_port: 5432
-postgres_allowed_networks:
-  - 10.0.0.0/24
-  - 172.16.1.0/24
-  - 192.168.2.0/24

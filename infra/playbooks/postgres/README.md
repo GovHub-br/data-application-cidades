@@ -12,18 +12,24 @@ SELECT * FROM read_parquet('s3://data-lake-mcid/staging/<fonte>/<arquivo>.parque
 1.2.0 compilado do fonte. É por esse caminho que o dbt materializa a prata e o
 ouro (`SET LOCAL duckdb.force_execution = true` no `dbt_project.yml`).
 
-Este playbook é autocontido: tem o próprio `inventory.yaml` e o próprio
-`group_vars/`. Rode sempre de dentro desta pasta. A ordem entre os playbooks
-está em [`infra/README.md`](../../README.md#playbooks-producao).
+Os quatro playbooks dividem o `inventory.yaml`, o `group_vars/` e as roles de
+`infra/playbooks/`. Rode sempre de dentro de `infra/playbooks/`, onde está o
+`ansible.cfg`. A ordem entre os playbooks está em
+[`infra/README.md`](../../README.md#playbooks-producao).
 
 ## Os arquivos
 
 ```
-infra/playbooks/postgres/
-├── inventory.yaml            # o IP da VM
-├── group_vars/postgres.yaml  # <-- TUDO que você configura fica aqui
-├── install-postgres.yaml     # o playbook
-└── README.md
+infra/playbooks/
+├── ansible.cfg                     # inventário e roles comuns
+├── inventory.yaml                  # o IP de cada VM (esta é a postgres0)
+├── group_vars/
+│   ├── all.yaml                    # usuário SSH, cache do apt e redes autorizadas
+│   └── postgres.yaml               # <-- o que você configura deste playbook
+├── roles/                          # docker e ufw, comuns aos playbooks
+└── postgres/
+    ├── install-postgres.yaml       # o playbook
+    └── README.md
 ```
 
 ---
@@ -77,8 +83,8 @@ O JSON da policy é o do exemplo `datalake-readwrite`, trocando `datalake` por
 `data-lake-mcid`.
 
 ```bash
-cd infra/playbooks/postgres
-ansible-playbook -i inventory.yaml install-postgres.yaml
+cd infra/playbooks
+ansible-playbook postgres/install-postgres.yaml
 ```
 
 O playbook usa a coleção `community.postgresql`. Ela já vem no pacote `ansible`;
@@ -201,8 +207,9 @@ nova, reinicia o Postgres e roda `ALTER EXTENSION pg_duckdb UPDATE`.
 ## Comandos úteis
 
 ```bash
-ansible postgres -i inventory.yaml -b -m command -a "systemctl status postgresql@15-main"
-ansible postgres -i inventory.yaml -b -m command -a "tail -n 50 /var/log/postgresql/postgresql-15-main.log"
+# de infra/playbooks/
+ansible postgres -b -m command -a "systemctl status postgresql@15-main"
+ansible postgres -b -m command -a "tail -n 50 /var/log/postgresql/postgresql-15-main.log"
 
 # na VM
 sudo -u postgres psql -d cidades -c "SELECT srvname, srvoptions FROM pg_foreign_server;"

@@ -1,0 +1,21 @@
+# As quatro VMs, uma por ferramenta: troque <IP_DA_VM> pelo IP de cada uma. O
+# usuário e o Python de todas estão em group_vars/all.yaml.
+rustfs:
+  hosts:
+    rustfs0:
+      ansible_host: <IP_DA_VM>
+
+postgres:
+  hosts:
+    postgres0:
+      ansible_host: <IP_DA_VM>
+
+openmetadata:
+  hosts:
+    openmetadata0:
+      ansible_host: <IP_DA_VM>
+
+airflow:
+  hosts:
+    airflow0:
+      ansible_host: <IP_DA_VM>

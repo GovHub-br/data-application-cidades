@@ -31,10 +31,3 @@ postgres_port: 5432
 openmetadata_db_name: openmetadata
 openmetadata_db_user: openmetadata
 openmetadata_db_password: "{{ lookup('file', postgres_credentials_dir ~ '/' ~ openmetadata_db_user ~ '_password', errors='ignore') | default('', true) | trim }}"
-
-# --- Redes autorizadas a abrir a UI/API -------------------------------------
-# Inclua a VM do Airflow: é ela que roda a ingestão.
-openmetadata_allowed_networks:
-  - 10.0.0.0/24
-  - 172.16.1.0/24
-  - 192.168.2.0/24

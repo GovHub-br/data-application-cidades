@@ -1,0 +1,2 @@
+# Portas TCP que as redes de allowed_networks (group_vars/all.yaml) alcançam.
+ufw_allowed_ports: []
