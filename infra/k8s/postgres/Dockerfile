@@ -1,6 +1,6 @@
 # Imagem do Postgres do Cidades para o CloudNativePG: a imagem padrão do CNPG
 # (PostgreSQL 15, Debian 12) + pg_duckdb compilado do fonte. O commit é o mesmo
-# do playbook de VM (infra/playbooks/postgres/group_vars/postgres.yaml), que
+# do playbook de VM (infra/playbooks/group_vars/postgres.yaml), que
 # instala a extensão 1.2.0, a mesma do homolog.
 #
 # O build compila o DuckDB inteiro: de 20 a 60 minutos, ~2 GB de RAM por job.

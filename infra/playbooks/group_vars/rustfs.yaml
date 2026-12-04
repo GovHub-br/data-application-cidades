@@ -10,9 +10,3 @@ rustfs_secret_key: "{{ lookup('password', rustfs_credentials_dir ~ '/rustfs_secr
 rustfs_data_dir: /mnt/rustfs/data
 rustfs_api_port: 9000
 rustfs_console_port: 9001
-
-# --- Redes autorizadas (o "allow hosts") ------------------------------------
-rustfs_allowed_networks:
-  - 10.0.0.0/24
-  - 172.16.1.0/24
-  - 192.168.2.0/24

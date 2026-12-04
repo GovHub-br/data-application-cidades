@@ -9,21 +9,27 @@ clone deste repositório na VM.
 A VM do Airflow não tem banco. O banco de metadados fica no database `airflow` da
 VM do Postgres, e o lake fica no RustFS.
 
-Este playbook é autocontido: tem o próprio `inventory.yaml` e o próprio
-`group_vars/`. Rode sempre de dentro desta pasta. A ordem entre os playbooks
-está em [`infra/README.md`](../../README.md#playbooks-producao).
+Os quatro playbooks dividem o `inventory.yaml`, o `group_vars/` e as roles de
+`infra/playbooks/`. Rode sempre de dentro de `infra/playbooks/`, onde está o
+`ansible.cfg`. A ordem entre os playbooks está em
+[`infra/README.md`](../../README.md#playbooks-producao).
 
 ## Os arquivos
 
 ```
-infra/playbooks/airflow/
-├── inventory.yaml                  # o IP da VM
-├── group_vars/airflow.yaml         # <-- TUDO que você configura fica aqui
-├── install-airflow.yaml            # o playbook
-├── templates/
-│   ├── docker-compose.yaml.j2      # os containers do Airflow
-│   └── airflow.env.j2              # variáveis de ambiente (senhas, endereços)
-└── README.md
+infra/playbooks/
+├── ansible.cfg                     # inventário e roles comuns
+├── inventory.yaml                  # o IP de cada VM (esta é a airflow0)
+├── group_vars/
+│   ├── all.yaml                    # usuário SSH, cache do apt e redes autorizadas
+│   └── airflow.yaml                # <-- o que você configura deste playbook
+├── roles/                          # docker e ufw, comuns aos playbooks
+└── airflow/
+    ├── install-airflow.yaml        # o playbook
+    ├── templates/
+    │   ├── docker-compose.yaml.j2  # os containers do Airflow
+    │   └── airflow.env.j2          # variáveis de ambiente (senhas, endereços)
+    └── README.md
 ```
 
 ---
@@ -41,8 +47,8 @@ Antes da primeira vez:
 - crie o `extra.env` (abaixo).
 
 ```bash
-cd infra/playbooks/airflow
-ansible-playbook -i inventory.yaml install-airflow.yaml
+cd infra/playbooks
+ansible-playbook airflow/install-airflow.yaml
 ```
 
 A URL e a senha do usuário `airflow` são impressas no final.

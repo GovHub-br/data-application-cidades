@@ -4,7 +4,6 @@
   become_method: su
 
   vars:
-    cache_valid_time: 86400
     airflow_dir: /opt/cidades-airflow
     airflow_repo_dir: "{{ airflow_dir }}/repo"
     airflow_image: "ghcr.io/govhub-br/data-application-cidades-airflow:{{ airflow_image_tag }}"
@@ -49,45 +48,9 @@
         update_cache: true
         cache_valid_time: "{{ cache_valid_time }}"
 
-    - name: Create apt keyrings directory
-      ansible.builtin.file:
-        path: /etc/apt/keyrings
-        state: directory
-        mode: '0755'
-
-    - name: Download Docker signing key
-      ansible.builtin.get_url:
-        url: https://download.docker.com/linux/debian/gpg
-        dest: /etc/apt/keyrings/docker.asc
-        mode: '0644'
-
-    - name: Add Docker apt repository
-      ansible.builtin.copy:
-        dest: /etc/apt/sources.list.d/docker.sources
-        mode: '0644'
-        content: |
-          Types: deb
-          URIs: https://download.docker.com/linux/debian
-          Suites: {{ ansible_distribution_release }}
-          Components: stable
-          Signed-By: /etc/apt/keyrings/docker.asc
-
-    - name: Install Docker Engine and Compose plugin
-      ansible.builtin.apt:
-        name:
-          - docker-ce
-          - docker-ce-cli
-          - containerd.io
-          - docker-buildx-plugin
-          - docker-compose-plugin
-        state: present
-        update_cache: true
-
-    - name: Enable and start docker
-      ansible.builtin.systemd:
+    - name: Docker
+      ansible.builtin.import_role:
         name: docker
-        state: started
-        enabled: true
 
     # ------------------------------------------------------------------
     # Código e imagem
@@ -178,40 +141,12 @@
     # Firewall: só as redes autorizadas abrem a UI/API
     # ------------------------------------------------------------------
 
-    - name: Allow SSH through firewall
-      ansible.builtin.command:
-        cmd: /usr/sbin/ufw allow ssh
-      register: ufw_ssh
-      changed_when: "'Skipping' not in ufw_ssh.stdout"
-
-    - name: Set UFW default policy to deny incoming
-      ansible.builtin.command:
-        cmd: /usr/sbin/ufw default deny incoming
-      register: ufw_default
-      changed_when: "'updated' in ufw_default.stdout"
-
-    - name: Check UFW status
-      ansible.builtin.command:
-        cmd: /usr/sbin/ufw status
-      register: ufw_status
-      changed_when: false
-
-    - name: Enable UFW
-      ansible.builtin.shell:
-        cmd: echo "y" | /usr/sbin/ufw enable
-      when: "'Status: active' not in ufw_status.stdout"
-
-    - name: Allow Airflow port for the authorized networks
-      ansible.builtin.command:
-        cmd: "/usr/sbin/ufw allow from {{ item }} to any port {{ airflow_port }} proto tcp"
-      loop: "{{ airflow_allowed_networks }}"
-      register: ufw_airflow
-      changed_when: "'Skipping' not in ufw_airflow.stdout"
-
-    - name: Reload UFW
-      ansible.builtin.command:
-        cmd: /usr/sbin/ufw reload
-      changed_when: false
+    - name: Firewall
+      ansible.builtin.import_role:
+        name: ufw
+      vars:
+        ufw_allowed_ports:
+          - "{{ airflow_port }}"
 
     # ------------------------------------------------------------------
     # Pós-instalação

@@ -79,7 +79,7 @@ infra/
 
 ## Playbooks (producao)
 
-`infra/playbooks/` sobe a infra de producao em tres VMs Debian 12, uma por
+`infra/playbooks/` sobe a infra de producao em quatro VMs Debian 12, uma por
 ferramenta, via Ansible. Nao faz parte do Compose local. Rode na ordem abaixo,
 sempre da mesma maquina: cada playbook le as senhas que o anterior gravou em
 `~/.clusterlab/credentials/`.
@@ -99,7 +99,14 @@ sempre da mesma maquina: cada playbook le as senhas que o anterior gravou em
 | `openmetadata/` | OpenMetadata 2.0.7 + Elasticsearch, com Docker Compose; a ingestao roda no Airflow |
 | `airflow/` | Airflow 3 com Docker Compose, com a imagem publicada pela CI |
 
-Cada pasta e autocontida (inventario, `group_vars/` e README proprios).
+Os quatro playbooks dividem o `inventory.yaml`, o `group_vars/` (com o
+`all.yaml`, comum a todas as VMs) e as roles `docker` e `ufw`. Rode sempre de
+dentro de `infra/playbooks/`, onde esta o `ansible.cfg`:
+
+```bash
+cd infra/playbooks
+ansible-playbook rustfs/install-rustfs.yaml
+```
 
 ## Kubernetes (producao, alternativa as VMs)
 
