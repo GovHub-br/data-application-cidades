@@ -59,7 +59,7 @@ Status: `a abrir` → `issue aberta` → `em andamento` → `PR aberto` → `fei
 | B5 | [`no_log` nos playbooks](b05-ansible-no-log.md) | issue aberta | [#252](https://github.com/GovHub-br/data-application-cidades/issues/252) | |
 | B6 | [CI blocante (ruff, dbt parse, DagBag)](b06-ci-blocante.md) | issue aberta | [#253](https://github.com/GovHub-br/data-application-cidades/issues/253) | |
 | B7 | [pre-commit só nos arquivos tocados](b07-pre-commit.md) | issue aberta | [#254](https://github.com/GovHub-br/data-application-cidades/issues/254) | |
-| B8 | [Imagem única da CI para VM e k8s](b08-imagem-unica.md) | issue aberta | [#255](https://github.com/GovHub-br/data-application-cidades/issues/255) | |
+| B8 | [Imagem única da CI para VM e k8s](b08-imagem-unica.md) | feito | [#255](https://github.com/GovHub-br/data-application-cidades/issues/255) | [#348](https://github.com/GovHub-br/data-application-cidades/pull/348) |
 | B9 | [GitHub Pages e dependabot](b09-pages-dependabot.md) | issue aberta | [#256](https://github.com/GovHub-br/data-application-cidades/issues/256) | |
 | B10 | [`tests/` com `conftest.py`](b10-conftest.md) | issue aberta | [#257](https://github.com/GovHub-br/data-application-cidades/issues/257) | |
 | B11 | [Código morto da ingestão](b11-codigo-morto-ingestao.md) | issue aberta | [#258](https://github.com/GovHub-br/data-application-cidades/issues/258) | |

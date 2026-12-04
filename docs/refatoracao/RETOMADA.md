@@ -99,7 +99,7 @@ Detalhe em `docs/adr/`.
 3. **Tooling:** [#246](https://github.com/GovHub-br/data-application-cidades/issues/246) F4 (uv), com [#253](https://github.com/GovHub-br/data-application-cidades/issues/253) B6, [#254](https://github.com/GovHub-br/data-application-cidades/issues/254) B7 e [#257](https://github.com/GovHub-br/data-application-cidades/issues/257) B10, seguindo o ADR-0014. Isso acaba com o `--no-verify`.
 4. **Ingestão:** [#244](https://github.com/GovHub-br/data-application-cidades/issues/244) F2. A modelagem nova segue os ADRs 0004, 0005 e 0013. Mostre uma DAG de exemplo antes de replicar. Absorve as #258, #259 e #260.
 5. **dbt e OpenMetadata:** [#245](https://github.com/GovHub-br/data-application-cidades/issues/245) F3, um PR por domínio, depois de a DAG do OM rodar verde no homolog. A [#247](https://github.com/GovHub-br/data-application-cidades/issues/247) F5 vai junto.
-6. **Avulsos:** #255, #256, #261 e #262.
+6. **Avulsos:** #256, #261 e #262. A #255 (B8) saiu no #348.
 
 ## 6. Pendências que dependem do Lucas
 

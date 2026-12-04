@@ -1,6 +1,6 @@
 # B8 · Imagem da CI que ninguém usa
 
-> Parte do [guia das refatorações](README.md) · Prioridade P1 · Status: issue aberta · Issue: [#255](https://github.com/GovHub-br/data-application-cidades/issues/255) · PR: —
+> Parte do [guia das refatorações](README.md) · Prioridade P1 · Status: feito · Issue: [#255](https://github.com/GovHub-br/data-application-cidades/issues/255) · PR: [#348](https://github.com/GovHub-br/data-application-cidades/pull/348)
 
 ## Problema
 
@@ -28,3 +28,9 @@
 
 - A VM e o k8s sobem com a tag publicada pela CI.
 - O contexto do build não inclui `data-science/` nem `.git`.
+
+## Resultado
+
+- A CI publica `ghcr.io/govhub-br/data-application-cidades-airflow` (`:<sha>` e `:latest`) num build só; o k8s, o playbook e a homologação usam essa imagem.
+- A imagem do pg_duckdb sai do workflow `postgres-image.yaml`, em `ghcr.io/govhub-br/cidades-postgres`.
+- O k8s foi conferido com `helm template` e o playbook com `--syntax-check`; nenhum dos dois rodou num cluster ou numa VM.
