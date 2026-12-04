@@ -13,8 +13,11 @@ x-airflow-common: &airflow-common
     context: ..
     dockerfile: infra/docker/airflow/Dockerfile
   user: "${AIRFLOW_UID:-50000}:0"
+  # O comum.env vem depois do .env: os caminhos de lá valem dentro do container,
+  # e os do .env, que apontam para o host, ficam para os scripts rodados fora dele.
   env_file:
     - ../.env
+    - ./airflow/comum.env
   volumes:
     - ./airflow/airflow.cfg:${AIRFLOW_HOME}/airflow.cfg
     - ../dags:${AIRFLOW_HOME}/dags/
@@ -36,23 +39,14 @@ x-airflow-common: &airflow-common
     lake-tmp-init:
       condition: service_completed_successfully
 
-# Common environment variables for Airflow
+# Variáveis só do ambiente local. As comuns a todos os ambientes ficam em
+# airflow/comum.env.
 x-airflow-environment: &airflow-common-env
-  AIRFLOW__CORE__DEFAULT_TIMEZONE: 'America/Sao_Paulo'
-  AIRFLOW__CORE__EXECUTOR: LocalExecutor
   AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW__CORE__FERNET_KEY}
-  AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
-  AIRFLOW__CORE__TEST_CONNECTION: Enabled
-  AIRFLOW__CORE__DAGBAG_IMPORT_TIMEOUT: '300'
-  # No Airflow 3 a opcao saiu de [core] para [dag_processor]. E o teto do
-  # dagbag_import_timeout, por isso fica acima dele.
-  AIRFLOW__DAG_PROCESSOR__DAG_FILE_PROCESSOR_TIMEOUT: '360'
   # Sem login no ambiente local: o SimpleAuthManager trata todos como admin. Por
   # isso a porta 8080 só é publicada no 127.0.0.1.
   AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: 'true'
   AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-airflow}:${POSTGRES_PASSWORD:-airflow}@postgres/airflow
-  AIRFLOW__EMAIL__DEFAULT_EMAIL_ON_RETRY: 'false'
-  AIRFLOW__EMAIL__DEFAULT_EMAIL_ON_FAILURE: 'false'
   # A secao [webserver] nao existe no Airflow 3: o nome da instancia e a
   # secret_key foram para [api].
   AIRFLOW__API__INSTANCE_NAME: "Ipea - Local Dev!"
@@ -67,12 +61,6 @@ x-airflow-environment: &airflow-common-env
   # A raiz (/opt/airflow) vem primeiro: código novo importa pelo caminho completo
   # (`from plugins.datalake.api_tasks import ...`); as outras entradas servem ao legado.
   PYTHONPATH: "/opt/airflow:/opt/airflow/dags:/opt/airflow/plugins:/opt/airflow/helpers:/opt/airflow/scripts"
-  # Temporários dos scripts do data lake — sobrescreve os caminhos de host do .env
-  LAKE_TMPDIR: /opt/airflow/lake_tmp
-  MASKING_TMPDIR: /opt/airflow/lake_tmp
-  # Desliga os artefatos locais dos scripts (log em arquivo, preview): o bind-mount de
-  # scripts/ não é gravável pelo usuário do container. Logs vão p/ stderr (UI).
-  LAKE_LOCAL_ARTIFACTS: "0"
   # O _AIRFLOW_DB_MIGRATE fica so no airflow-init, que roda antes do airflow.
   AIRFLOW__CORE__PLUGINS_FOLDER: ${AIRFLOW_HOME}/plugins
   AIRFLOW__CORE__DAGS_FOLDER: ${AIRFLOW_HOME}/dags

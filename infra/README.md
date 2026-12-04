@@ -44,6 +44,12 @@ mesmo Dockerfile e, a cada merge na main, publica
 `ghcr.io/govhub-br/data-application-cidades-airflow` com a tag do commit e a
 `latest`. E essa a imagem das VMs e do Kubernetes.
 
+A configuracao do Airflow que e igual em todos os ambientes (timezone,
+timeouts, temporarios do lake...) fica em `infra/airflow/comum.env`. O compose
+local e o da VM leem o arquivo com `env_file`, e o Kubernetes, como o ConfigMap
+`cidades-airflow-comum`. Cada ambiente define so o que e dele: segredos,
+caminhos e o nome da instancia.
+
 ### Variables, Connections e Pools
 
 A cada `make up`, o servico `airflow-init` importa os JSONs de
@@ -56,7 +62,7 @@ Detalhes em [airflow/bootstrap/README.md](airflow/bootstrap/README.md).
 
 ```text
 infra/
-├── airflow/              # airflow.cfg usado no ambiente local
+├── airflow/              # airflow.cfg local e comum.env (envs de todos os ambientes)
 ├── docker/
 │   ├── airflow/          # imagem principal do Airflow
 │   ├── superset/         # imagem do Superset com drivers do PostgreSQL

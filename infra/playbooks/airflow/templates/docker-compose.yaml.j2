@@ -11,15 +11,12 @@ x-airflow-common: &airflow-common
   image: {{ airflow_image }}
   user: "50000:0"
   network_mode: host
+  # As variáveis comuns a todos os ambientes vêm do clone (infra/airflow/comum.env);
+  # as desta VM (senhas, endereços), do airflow.env que o playbook escreve.
   env_file:
+    - {{ airflow_repo_dir }}/infra/airflow/comum.env
     - {{ airflow_dir }}/airflow.env
   environment: &airflow-common-env
-    AIRFLOW__CORE__DEFAULT_TIMEZONE: 'America/Sao_Paulo'
-    AIRFLOW__CORE__EXECUTOR: LocalExecutor
-    AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
-    AIRFLOW__CORE__TEST_CONNECTION: Enabled
-    AIRFLOW__CORE__DAGBAG_IMPORT_TIMEOUT: '300'
-    AIRFLOW__DAG_PROCESSOR__DAG_FILE_PROCESSOR_TIMEOUT: '360'
     # Com os componentes separados, quem executa a task (o scheduler, no
     # LocalExecutor) fala com o api-server por esta URL.
     AIRFLOW__CORE__EXECUTION_API_SERVER_URL: 'http://localhost:{{ airflow_port }}/execution/'
@@ -28,16 +25,11 @@ x-airflow-common: &airflow-common
     AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: 'true'
     AIRFLOW__API__INSTANCE_NAME: '{{ airflow_instance_name }}'
     AIRFLOW__API__PORT: '{{ airflow_port }}'
-    AIRFLOW__EMAIL__DEFAULT_EMAIL_ON_RETRY: 'false'
-    AIRFLOW__EMAIL__DEFAULT_EMAIL_ON_FAILURE: 'false'
     AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
     AIRFLOW__CORE__PLUGINS_FOLDER: /opt/airflow/plugins
     AIRFLOW_REPO_BASE: /opt/airflow
     # A raiz vem primeiro: código novo importa pelo caminho completo (plugins.datalake...).
     PYTHONPATH: "/opt/airflow:/opt/airflow/dags:/opt/airflow/plugins:/opt/airflow/helpers:/opt/airflow/scripts"
-    LAKE_TMPDIR: /opt/airflow/lake_tmp
-    MASKING_TMPDIR: /opt/airflow/lake_tmp
-    LAKE_LOCAL_ARTIFACTS: "0"
   volumes:
     - {{ airflow_repo_dir }}/infra/airflow/airflow.cfg:/opt/airflow/airflow.cfg:ro
     # Sem :ro: o SimpleAuthManager abre o arquivo em modo de escrita (a+).

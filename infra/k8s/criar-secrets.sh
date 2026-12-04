@@ -2,7 +2,9 @@
 # Cria os Secrets do Cidades no namespace (padrão: cidades).
 #
 # Idempotente: só cria o que não existe, então rodar de novo não troca senha
-# nenhuma. As senhas são geradas aqui e vivem só no cluster; para ler uma:
+# nenhuma. A exceção é o ConfigMap cidades-airflow-comum (sem segredo), que é
+# sempre refeito de infra/airflow/comum.env. As senhas são geradas aqui e vivem
+# só no cluster; para ler uma:
 #   kubectl -n cidades get secret <nome> -o jsonpath='{.data.<chave>}' | base64 -d
 #
 # Uso:
@@ -82,6 +84,11 @@ case "${1:-}" in
 
   airflow)
     extra_env="${2:-}"
+    # Variáveis comuns a todos os ambientes: refeito a cada execução.
+    kubectl -n "$NS" create configmap cidades-airflow-comum \
+      --from-env-file="$(dirname "$0")/../airflow/comum.env" \
+      --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+    echo "atualizado: cidades-airflow-comum"
     airflow_pw="$(ler cidades-pg-airflow password)"
     dw_pw="$(ler cidades-pg-dw password)"
     generico airflow-metadata \
