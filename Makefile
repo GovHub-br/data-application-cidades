@@ -38,8 +38,8 @@ up:
 down:
 	$(COMPOSE) down
 
-# Derruba E APAGA os volumes: postgres-db (bancos airflow, superset e data_warehouse),
-# airflow_logs e lake_tmp. Pools, Variables e Connections voltam no proximo `make up`
+# Derruba E APAGA os volumes: postgres-db (bancos airflow, superset e data_warehouse)
+# e lake_tmp. Pools, Variables e Connections voltam no proximo `make up`
 # (airflow-init); historico de execucoes, dashboards do Superset e o DW local, nao.
 down-volumes:
 	$(COMPOSE) down -v

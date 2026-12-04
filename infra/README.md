@@ -11,7 +11,7 @@ make compose-config
 make up
 make logs-airflow
 make down
-make down-volumes   # também apaga os volumes (bancos locais, logs, lake_tmp)
+make down-volumes   # também apaga os volumes (bancos locais, lake_tmp)
 ```
 
 Ou chame o Compose diretamente, a partir da raiz do repositorio:
@@ -28,6 +28,14 @@ caminhos errados. Os alvos do Makefile ja passam a flag.
 O `name: data-application-cidades` no compose fixa o nome do projeto. Sem ele o
 Compose usaria o nome do diretorio (`infra`) e criaria containers e volumes
 separados dos que ja existem.
+
+### Superset e Jupyter
+
+O Superset sobe no `make up`; o Jupyter, com `make up SERVICES=`. Como o
+Postgres local, os dois so escutam em `127.0.0.1`. O Superset exige
+`SUPERSET_SECRET_KEY` e `SUPERSET_ADMIN_PASSWORD` no `.env` (login `admin`). O
+Jupyter gera um token a cada subida: a URL com ele aparece em
+`docker compose logs jupyter`.
 
 ## Airflow 3
 
