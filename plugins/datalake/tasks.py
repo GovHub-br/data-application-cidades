@@ -88,7 +88,8 @@ def read_rows(hook, bucket: str, prefix: str) -> list[dict]:
     rows = []
     for key in hook.list_keys(bucket, prefix) or []:
         body = hook.get_key(key, bucket).get()["Body"].read()
-        rows += pq.read_table(io.BytesIO(body)).to_pylist()
+        # sem threads: arquivos pequenos, e o pool do read_table aborta o processo na saída
+        rows += pq.read_table(io.BytesIO(body), use_threads=False).to_pylist()
     return rows
 
 
