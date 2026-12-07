@@ -195,8 +195,10 @@ services:
       context: ..
       dockerfile: infra/docker/superset/Dockerfile  # Custom Dockerfile with PostgreSQL drivers
     environment:
-      # Cifra as credenciais que o Superset guarda no banco: não pode mudar depois.
+      # Cifra as credenciais que o Superset guarda (as conexões com bancos).
       SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?defina SUPERSET_SECRET_KEY no .env (ver infra/env/.env.example)}
+      # Vai por variável, e não direto no comando, para aceitar qualquer caractere.
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?defina SUPERSET_ADMIN_PASSWORD no .env (ver infra/env/.env.example)}
       SUPERSET_ENV: development
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/superset
     ports:
@@ -211,7 +213,7 @@ services:
       retries: 3
     command: >
       /bin/sh -c "
-      superset fab create-admin --username admin --firstname Admin --lastname User --email admin@superset.com --password "${SUPERSET_ADMIN_PASSWORD:?defina SUPERSET_ADMIN_PASSWORD no .env (ver infra/env/.env.example)}" &&
+      superset fab create-admin --username admin --firstname Admin --lastname User --email admin@superset.com --password \"$$SUPERSET_ADMIN_PASSWORD\" &&
       superset db upgrade &&
       superset init &&
       superset run -p 8088 -h 0.0.0.0 --with-threads --reload --debugger
