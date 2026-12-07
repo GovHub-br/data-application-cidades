@@ -16,16 +16,17 @@ load_dotenv()
 # logs e cópias locais ficam ao lado de raw_para_staging.py, como antes do pacote
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 
-DL_ENDPOINT = os.environ["DL_ENDPOINT"]
-DL_ACCESS_KEY = os.environ["DL_ACCESS_KEY"]
-DL_SECRET_KEY = os.environ["DL_SECRET_KEY"]
-DL_BUCKET = os.environ["DL_BUCKET"]
+# a DAG usa a Connection aws_default; só os scripts CLI legados leem estas variáveis
+DL_ENDPOINT = os.environ.get("DL_ENDPOINT")
+DL_ACCESS_KEY = os.environ.get("DL_ACCESS_KEY")
+DL_SECRET_KEY = os.environ.get("DL_SECRET_KEY")
+DL_BUCKET = os.environ.get("DL_BUCKET")
 
-PG_HOST = os.environ["DB_DW_HOST_MCID"]
+PG_HOST = os.environ.get("DB_DW_HOST_MCID")
 PG_PORT = int(os.environ.get("DB_DW_PORT_MCID", 5432))
-PG_USER = os.environ["DB_DW_USER_MCID"]
-PG_PASSWORD = os.environ["DB_DW_PASSWORD_MCID"]
-PG_DBNAME = os.environ["DB_DW_DBNAME_MCID"]
+PG_USER = os.environ.get("DB_DW_USER_MCID")
+PG_PASSWORD = os.environ.get("DB_DW_PASSWORD_MCID")
+PG_DBNAME = os.environ.get("DB_DW_DBNAME_MCID")
 
 SCHEMA = os.environ.get("LAKE_SCHEMA", "lake")
 CONTROL_TABLE = "_staging_log"
@@ -69,8 +70,9 @@ _LOCAL_ARTIFACTS = os.environ.get("LAKE_LOCAL_ARTIFACTS", "1").lower() not in (
 _LOG_FILE = SCRIPTS_DIR / f"raw_para_staging_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
 _formatter = logging.Formatter("%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
 log = logging.getLogger(__name__)
-if _LOCAL_ARTIFACTS:
-    # Standalone: o script gerencia os próprios handlers (stderr + arquivo de log).
+if _LOCAL_ARTIFACTS and not logging.root.handlers:
+    # Standalone: o script gerencia os próprios handlers (stderr + arquivo de log). Sob o
+    # Airflow o log já está configurado e o repo do git-sync é só leitura: não grava nada.
     logging.root.setLevel(logging.INFO)
     for _h in (
         logging.StreamHandler(sys.stderr),

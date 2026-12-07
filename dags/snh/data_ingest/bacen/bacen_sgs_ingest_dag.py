@@ -9,7 +9,6 @@ from pathlib import Path
 import pyarrow.parquet as pq
 from airflow.providers.amazon.aws.hooks.s3 import S3Hook
 from airflow.providers.http.hooks.http import HttpHook
-from airflow.providers.postgres.hooks.postgres import PostgresHook
 from airflow.sdk import Variable, dag, get_current_context, task, teardown
 from airflow.sdk.exceptions import AirflowFailException, AirflowSkipException
 
@@ -154,7 +153,7 @@ def bacen_sgs_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro
     def verify_structural_data_drift(recs: list[dict]) -> list[dict]:
         """Colunas e volume de cada série contra o contrato; `quarantined` fica fora."""
         datasets = contract.load()
-        previous = previous_rows(PostgresHook(postgres_conn_id="postgres_default"))
+        previous = previous_rows(*_lake()[:2])  # (hook, bucket)
         for rec in recs:
             if rec["status"] != "converted":
                 continue
@@ -180,7 +179,7 @@ def bacen_sgs_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro
             if rec["status"] == "converted":
                 hook.load_file(rec["local_path"], prefix + rec["staging_key"], bucket, replace=True)
         if not prefix:  # o dry run lê as tabelas de controle, mas não grava
-            record(PostgresHook(postgres_conn_id="postgres_default"), recs)
+            record(hook, bucket, recs)
         return [
             {k: r.get(k) for k in ("raw_key", "status", "structural", "error_message")}
             for r in recs

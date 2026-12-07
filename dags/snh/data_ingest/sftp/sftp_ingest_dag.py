@@ -3,7 +3,6 @@ import os
 from datetime import datetime, timedelta
 
 from airflow.providers.amazon.aws.hooks.s3 import S3Hook
-from airflow.providers.postgres.hooks.postgres import PostgresHook
 from airflow.providers.sftp.hooks.sftp import SFTPHook
 from airflow.sdk import Variable, dag, get_current_context, task
 from airflow.sdk.exceptions import AirflowFailException, AirflowSkipException
@@ -26,8 +25,7 @@ LOGINS = {
     "fabrica": ("sftp_mcid", ("/home/fabrica/Analise_SNH", "/home/fabrica/GEFUS"), ""),
     "geavo": ("sftp_geavo", ("/home/caixa.geavo/GEAVO",), "/home/caixa.geavo"),
 }
-LAKE_CONN = "lake_mcid"
-PG_CONN = "postgres_default"
+LAKE_CONN = "aws_default"
 
 
 def _lake(dry_run: bool):
@@ -56,7 +54,7 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
     houve erro ou quarentena; sem nada novo (nenhum arquivo, erro ou aviso), ele pula, e o
     dia sem entrega aparece como `skipped` na grade.
 
-    Params: `dry_run` faz tudo embaixo de `dryrun/`; lê as tabelas de controle mas não grava;
+    Params: `dry_run` faz tudo embaixo de `dryrun/`; lê o controle (snh/_controle/) mas não grava;
     `limit` baixa no máximo N arquivos por login (0 = sem limite); `files` (caminhos completos no SFTP,
     ex. "/home/fabrica/GEFUS/x.csv") força só esses, mesmo os já pousados.
     """
@@ -70,6 +68,7 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
         dry = bool(ctx["params"]["dry_run"])
         forced = tuple(ctx["params"]["files"] or ())
         result = {"keys": [], "errors": [], "unsupported": [], "duplicates": []}
+        real = _lake(False)  # the control is read from the real lake even in the dry run
 
         for conn_id, folders, root in LOGINS.values():  # one login after the other
             files = tuple(f for f in forced if f.startswith(tuple(d + "/" for d in folders)))
@@ -81,9 +80,7 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
                     part = extract_sftp(
                         sftp,
                         _lake(dry).upload_arquivo,
-                        Control(
-                            PostgresHook(postgres_conn_id=PG_CONN), ctx["run_id"], write=not dry
-                        ),
+                        Control(real.hook, real.bucket, ctx["run_id"], write=not dry),
                         load_id(ctx["dag_run"].run_after),  # the same on a retry: same keys
                         md5_file,
                         tmpdir=os.environ.get("LAKE_TMPDIR"),
@@ -110,12 +107,17 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
     def transform(key: str) -> list:
         ctx = get_current_context()
         dry = bool(ctx["params"]["dry_run"])
-        pg = PostgresHook(postgres_conn_id=PG_CONN)
+        lake = _lake(dry)
         recs = transform_key(
-            _lake(dry), key, ctx["run_id"], not dry, contract.load(), previous_rows(pg)
+            lake,
+            key,
+            ctx["run_id"],
+            not dry,
+            contract.load(),
+            previous_rows(lake.hook, lake.bucket),
         )
         if not dry:
-            record(pg, recs)
+            record(lake.hook, lake.bucket, recs)
         return [
             {k: r.get(k) for k in ("raw_key", "status", "structural", "error_message")}
             for r in recs

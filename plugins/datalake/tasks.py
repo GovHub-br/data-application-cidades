@@ -8,22 +8,29 @@ into staging when the contract allows. `report` sums up the run and fails it on 
 
 from __future__ import annotations
 
+import hashlib
+import io
 import json
 import os
 import re
 from collections import Counter
+from datetime import datetime, timezone
 from typing import Callable, Optional
 
+import pyarrow as pa
 import pyarrow.parquet as pq
 
 from plugins.datalake import contract, readers
 from plugins.datalake.keys import LAKE_ROOT
 
+# The staging control lives in the lake, not in a database: one Parquet per `record` call
+CONTROL_PREFIX = f"{LAKE_ROOT}_controle/staging_log/"
+
 BLOCKING = ("error", "quarantined")
 
 
 class Lake:
-    """The three calls the conversion makes on the lake, over an S3Hook (Connection lake_mcid).
+    """The three calls the conversion makes on the lake, over an S3Hook (Connection aws_default).
 
     `prefix` moves every read and write below it: the dry run works under `dryrun/`.
     """
@@ -75,16 +82,40 @@ class Gate:
         return key
 
 
-def previous_rows(pg) -> Callable[[contract.Dataset, list], Optional[int]]:
+def read_rows(hook, bucket: str, prefix: str) -> list[dict]:
+    """Every row of the control Parquets below `prefix`."""
+    # shortcut: reads every control file on each call; partition by folder if it grows large
+    rows = []
+    for key in hook.list_keys(bucket, prefix) or []:
+        body = hook.get_key(key, bucket).get()["Body"].read()
+        # sem threads: arquivos pequenos, e o pool do read_table aborta o processo na saída
+        rows += pq.read_table(io.BytesIO(body), use_threads=False).to_pylist()
+    return rows
+
+
+def write_rows(hook, bucket: str, prefix: str, execution_id: str, name: str, rows: list) -> None:
+    """`rows` as <prefix><run>/<md5(name)>.parquet: a retry with the same name rewrites it."""
+    run = re.sub(r"[^A-Za-z0-9_.-]", "_", execution_id or "sem_run")
+    file = hashlib.md5(name.encode(), usedforsecurity=False).hexdigest()
+    buf = io.BytesIO()
+    pq.write_table(pa.Table.from_pylist(rows), buf)
+    hook.load_bytes(buf.getvalue(), f"{prefix}{run}/{file}.parquet", bucket, replace=True)
+
+
+def previous_rows(hook, bucket: str) -> Callable[[contract.Dataset, list], Optional[int]]:
     """Rows of the newest converted load of a dataset, for the row-variation rule."""
-    # shortcut: reads every converted row of _staging_log; filter by folder if it grows large
-    rows = pg.get_records(
-        "SELECT raw_key, n_linhas FROM lake._staging_log "
-        "WHERE status = 'converted' AND n_linhas > 0 ORDER BY created_at DESC"
-    )
+    rows = [
+        r
+        for r in read_rows(hook, bucket, CONTROL_PREFIX)
+        if r["status"] == "converted" and (r["n_linhas"] or 0) > 0
+    ]
+    rows.sort(key=lambda r: r["created_at"], reverse=True)
 
     def find(dataset: contract.Dataset, datasets: list) -> Optional[int]:
-        return next((n for key, n in rows if contract.match(key, datasets) == dataset), None)
+        return next(
+            (r["n_linhas"] for r in rows if contract.match(r["raw_key"], datasets) == dataset),
+            None,
+        )
 
     return find
 
@@ -122,16 +153,22 @@ STAGING_FIELDS = ["execution_id", "raw_key", "staging_key", "source_hash", "n_li
                   "error_message"]  # fmt: skip
 
 
-def record(pg, recs: list[dict]) -> None:
-    """The records of `transform` in lake._staging_log (same upsert as the legacy writer)."""
-    rows = [[json.dumps(r[f]) if f == "column_map" else r[f] for f in STAGING_FIELDS] for r in recs]
-    pg.insert_rows(
-        "lake._staging_log",
-        rows,
-        STAGING_FIELDS,
-        replace=True,
-        replace_index=["raw_key", "staging_key", "source_hash"],
-    )
+def record(hook, bucket: str, recs: list[dict]) -> None:
+    """The records of `transform` as one Parquet in snh/_controle/staging_log/<run>/.
+
+    The newest `created_at` wins on reading, as the upsert of the old table did. A retry
+    with the same keys rewrites the same file.
+    """
+    if not recs:
+        return
+    now = datetime.now(timezone.utc)
+    rows = [
+        {f: json.dumps(r[f]) if f == "column_map" else r[f] for f in STAGING_FIELDS}
+        | {"created_at": now}
+        for r in recs
+    ]
+    keys = "\n".join(sorted(r["raw_key"] for r in recs))
+    write_rows(hook, bucket, CONTROL_PREFIX, recs[0]["execution_id"], keys, rows)
 
 
 def summary(extracted: dict, records: list[dict], lost: int = 0) -> tuple[str, bool, bool]:

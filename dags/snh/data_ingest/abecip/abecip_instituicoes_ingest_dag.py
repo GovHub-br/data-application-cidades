@@ -54,7 +54,7 @@ def abecip_instituicoes_ingest_dag() -> None:
     @task
     @fail_fast_on_missing_config
     def consolidar() -> dict:
-        hook, bucket = S3Hook(aws_conn_id="lake_mcid"), Variable.get("lake_bucket")
+        hook, bucket = S3Hook(aws_conn_id="aws_default"), Variable.get("lake_bucket")
         competencias = {
             m.group(1): key
             for key in hook.list_keys(bucket, PREFIX) or []

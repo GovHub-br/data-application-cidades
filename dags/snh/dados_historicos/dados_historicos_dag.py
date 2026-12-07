@@ -27,7 +27,7 @@ Os mapas que dizem como tratar cada arquivo NÃO ficam no repositório: ficam no
 `snh/staging/historico_mcmv/config/` (`cabecalhos.csv`: cabeçalho, blocos e colunas coladas
 por "|"; `familias.csv`: a família de cada saída).
 
-Conexão: `lake_mcid`, a mesma das DAGs de ingestão (tipo `aws`, com o `endpoint_url` do
+Conexão: `aws_default`, a mesma das DAGs de ingestão (tipo `aws`, com o `endpoint_url` do
 lake no extra; o playbook e o k8s a montam a partir das `DL_*`).
 
 Params da staging (disparo manual):
@@ -75,7 +75,7 @@ from historico_mcmv.layout import (
 
 log = logging.getLogger(__name__)
 
-CONN_ID = "lake_mcid"
+CONN_ID = "aws_default"
 MB = 1024 * 1024
 
 ASSET_RAW = Asset(name="dados_historicos_raw", uri=f"s3://{BUCKET}/{RAW}")

@@ -199,37 +199,52 @@ def test_access_lands_one_csv_per_table(sftp_mod, monkeypatch, tmp_path):
     assert result["keys"] == [f"snh/raw/sftp/fabrica/GEFUS/load_id={LOAD}/MC.mdb/CCI_Analitico.csv"]
 
 
-class FakePg:
-    def __init__(self):
-        self.calls = []
+def test_control_lives_in_the_lake(sftp_mod):
+    from tests.test_api_ingestion_fgv import FakeS3
 
-    def run(self, sql, parameters=None):
-        self.calls.append(("run", sql, parameters))
-
-    def insert_rows(self, table, rows, target_fields, **kwargs):
-        self.calls.append(("insert", table, dict(zip(target_fields, rows[0])), kwargs))
-
-
-def test_control_writes_through_the_postgres_hook(sftp_mod):
-    pg = FakePg()
-    ctl = sftp_mod.Control(pg, "run")
+    s3 = FakeS3()
+    ctl = sftp_mod.Control(s3, "bucket", "manual__run")
     rec = {"status": "masked", "masked_columns": [], "registros_total": 1, "registros_alterados": 1}
     ctl.mask("snh/raw/k.csv", rec, "h1", "h2")
+    ctl.mask("snh/raw/k.csv", rec, "h1", "h2")  # retry: o mesmo arquivo
     ctl.ingest("/home/fabrica/GEFUS/k.csv", "snh/raw/k.csv", 10, 100, "h1", "success")
-    (_, table, row, kw), (_, delete, params), (_, table2, row2, kw2) = pg.calls
-    assert table == "lake._masking_log" and row["masked_hash"] == "h2"
-    assert kw["replace_index"] == ["minio_key", "source_hash"] and kw["replace_target"] == []
-    assert "file_hash IS NULL" in delete and params == ("/home/fabrica/GEFUS/k.csv",)
-    assert table2 == "lake._ingest_minio_log" and row2["file_mtime"].timestamp() == 100
-    assert kw2["replace_index"] == ["sftp_path", "file_hash"]
+    ctl.ingest("/home/fabrica/GEFUS/x.xls", None, 5, 200, None, "unsupported")
+    ctl.ingest("/home/fabrica/GEFUS/e.csv", None, 5, 300, None, "error", "boom")
+    [mask] = [k for k in s3.objects if k.startswith(sftp_mod.MASKING_PREFIX)]
+    assert "/manual__run/" in mask
+    [row] = pq.read_table(io.BytesIO(s3.objects[mask][0])).to_pylist()
+    assert row["masked_hash"] == "h2" and row["minio_key"] == "snh/raw/k.csv"
+    fresh = sftp_mod.Control(s3, "bucket", "outro")
+    assert fresh.ingested() == {
+        ("/home/fabrica/GEFUS/k.csv", 100),
+        ("/home/fabrica/GEFUS/x.xls", 200),
+    }
+    assert fresh.hashes() == {"h1"}
+
+
+def test_a_control_row_without_mtime_only_counts_by_hash(sftp_mod):
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    s3 = FakeS3()
+    row = dict.fromkeys(sftp_mod.INGEST_FIELDS) | {
+        "sftp_path": "p",
+        "file_hash": "h",
+        "status": "sucesso",
+    }
+    sftp_mod.write_rows(s3, "bucket", sftp_mod.INGEST_PREFIX, "run", "p", [row])
+    ctl = sftp_mod.Control(s3, "bucket", "outro")
+    assert ctl.ingested() == set() and ctl.hashes() == {"h"}
 
 
 def test_dry_run_reads_the_control_but_writes_nothing(sftp_mod):
-    pg = FakePg()
-    ctl = sftp_mod.Control(pg, "run", write=False)
-    ctl.ingest("p", None, 1, 1, None, "error")
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    s3 = FakeS3()
+    sftp_mod.Control(s3, "bucket", "run").ingest("p", None, 1, 1, "h", "success")
+    ctl = sftp_mod.Control(s3, "bucket", "run2", write=False)
+    ctl.ingest("q", None, 1, 1, "h2", "success")
     ctl.mask("k", {}, "h", "h")
-    assert not pg.calls
+    assert len(s3.objects) == 1 and ctl.ingested() == {("p", 1)}
 
 
 # transform and report
@@ -312,13 +327,25 @@ def test_report_is_quiet_on_a_clean_run_and_groups_uncataloged(tasks):
     assert failed
 
 
-def test_record_upserts_the_staging_log(tasks):
-    pg = FakePg()
-    rec = {f: None for f in tasks.STAGING_FIELDS} | {"raw_key": KEY, "column_map": {"A": "a"}}
-    tasks.record(pg, [rec])
-    [(_, table, row, kw)] = pg.calls
-    assert table == "lake._staging_log" and row["column_map"] == '{"A": "a"}'
-    assert kw["replace_index"] == ["raw_key", "staging_key", "source_hash"]
+def test_record_and_previous_rows_go_through_the_lake(tasks, monkeypatch):
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    s3 = FakeS3()
+    rec = {f: None for f in tasks.STAGING_FIELDS} | {
+        "execution_id": "manual__2026-12-01T10:00:00+00:00", "raw_key": KEY,
+        "column_map": {"A": "a"}, "status": "converted", "n_linhas": 10,
+    }  # fmt: skip
+    tasks.record(s3, "bucket", [rec])
+    tasks.record(s3, "bucket", [rec])  # retry: o mesmo arquivo
+    tasks.record(s3, "bucket", [rec | {"execution_id": "manual__seguinte", "n_linhas": 12}])
+    files = [k for k in s3.objects if k.startswith(tasks.CONTROL_PREFIX)]
+    assert len(files) == 2
+    [row] = pq.read_table(io.BytesIO(s3.objects[sorted(files)[0]][0])).to_pylist()
+    assert row["column_map"] == '{"A": "a"}' and row["created_at"] is not None
+
+    monkeypatch.setattr(tasks.contract, "match", lambda key, datasets: key)
+    assert tasks.previous_rows(s3, "bucket")(KEY, []) == 12  # a carga mais nova vence
+    assert tasks.previous_rows(s3, "bucket")("outra", []) is None
 
 
 def test_jailed_login_talks_to_the_server_without_root(sftp_mod):

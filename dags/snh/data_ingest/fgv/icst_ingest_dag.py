@@ -9,7 +9,6 @@ from pathlib import Path
 import pyarrow.parquet as pq
 from airflow.providers.amazon.aws.hooks.s3 import S3Hook
 from airflow.providers.http.hooks.http import HttpHook
-from airflow.providers.postgres.hooks.postgres import PostgresHook
 from airflow.sdk import Variable, dag, get_current_context, task, teardown
 from airflow.sdk.exceptions import AirflowFailException, AirflowSkipException
 
@@ -41,7 +40,7 @@ def _run_dir() -> Path:
 def _lake() -> tuple[S3Hook, str, str]:
     """(hook, bucket, prefixo): o `dry_run` grava tudo embaixo de dryrun/."""
     dry = bool(get_current_context()["params"]["dry_run"])
-    return S3Hook(aws_conn_id="lake_mcid"), Variable.get("lake_bucket"), "dryrun/" if dry else ""
+    return S3Hook(aws_conn_id="aws_default"), Variable.get("lake_bucket"), "dryrun/" if dry else ""
 
 
 @dag(
@@ -129,7 +128,7 @@ def icst_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
             return rec
         datasets = contract.load()
         dataset = contract.match(rec["raw_key"], datasets)
-        previous = previous_rows(PostgresHook(postgres_conn_id="postgres_default"))
+        previous = previous_rows(*_lake()[:2])  # (hook, bucket)
         meta = pq.read_metadata(rec["local_path"])
         header = [c for c in meta.schema.names if not c.startswith("_")]  # linhagem fora
         status, details = contract.structural_status(
@@ -150,7 +149,7 @@ def icst_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
         if rec["status"] == "converted":
             hook.load_file(rec["local_path"], prefix + rec["staging_key"], bucket, replace=True)
         if not prefix:  # o dry run lê as tabelas de controle, mas não grava
-            record(PostgresHook(postgres_conn_id="postgres_default"), [rec])
+            record(hook, bucket, [rec])
         return {k: rec.get(k) for k in ("raw_key", "status", "structural", "error_message")}
 
     @task(trigger_rule="none_failed")

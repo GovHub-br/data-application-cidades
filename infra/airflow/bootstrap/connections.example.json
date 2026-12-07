@@ -9,16 +9,9 @@
         "password": "<senha>",
         "extra": ""
     },
-    "lake_mcid": {
-        "conn_type": "aws",
-        "description": "Lake do MCid (MinIO/RustFS): S3Hook das DAGs de ingestão (plugins/datalake)",
-        "login": "<access key>",
-        "password": "<secret key>",
-        "extra": "{\"endpoint_url\": \"<http://host:9000>\"}"
-    },
     "aws_default": {
         "conn_type": "aws",
-        "description": "Lake do MCid com o nome que a infra da hmg definiu; por enquanto só a bacen_sgs_ingest_dag, as outras seguem na lake_mcid",
+        "description": "Lake do MCid (MinIO/RustFS): S3Hook das DAGs de ingestão (plugins/datalake)",
         "login": "<access key>",
         "password": "<secret key>",
         "extra": "{\"endpoint_url\": \"<http://host:9000>\"}"

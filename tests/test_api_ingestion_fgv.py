@@ -1,7 +1,7 @@
 """Ingestão das APIs da FGV no modelo novo (ADR-0004): as tasks da icst_ingest_dag, os
 leitores do contrato `fgv_indices` (contracts/snh/fgv/indices.odcs.yaml) e as funções puras de plugins/datalake/api.py.
 
-Sem lake, banco nem rede: S3Hook, PostgresHook, Variable e o contexto da task são
+Sem lake nem rede: S3Hook, Variable e o contexto da task são
 trocados no módulo da DAG, e cada task é chamada pelo seu `python_callable`.
 """
 
@@ -60,23 +60,28 @@ class FakeS3:
     def load_file(self, filename, key, bucket, replace=False):
         self.objects[key] = (Path(filename).read_bytes(), {})
 
+    def load_bytes(self, data, key, bucket, replace=False):
+        self.objects[key] = (data, {})
 
-class FakePg:
-    def __init__(self):
-        self.rows = []
+    def get_key(self, key, bucket):
+        return SimpleNamespace(get=lambda: {"Body": io.BytesIO(self.objects[key][0])})
 
-    def get_records(self, sql):
-        return []
 
-    def insert_rows(self, table, rows, fields, **kw):
-        self.rows += rows
+def control_keys(s3) -> list:
+    """raw_keys gravados no controle do lake (snh/_controle/staging_log/)."""
+    return [
+        r["raw_key"]
+        for k, (body, _) in s3.objects.items()
+        if k.startswith("snh/_controle/")
+        for r in pq.read_table(io.BytesIO(body)).to_pylist()
+    ]
 
 
 @pytest.fixture
 def icst(monkeypatch, tmp_path):
-    """O módulo da DAG com lake, banco e contexto falsos; `run(task_id, *args)` chama a task."""
+    """O módulo da DAG com lake e contexto falsos; `run(task_id, *args)` chama a task."""
     mod = importlib.import_module("dags.snh.data_ingest.fgv.icst_ingest_dag")
-    s3, pg = FakeS3(), FakePg()
+    s3 = FakeS3()
     ctx = {
         "run_id": "scheduled__2026-12-01T06:00:00+00:00",
         "dag": SimpleNamespace(dag_id="icst_ingest_dag"),
@@ -87,7 +92,6 @@ def icst(monkeypatch, tmp_path):
     monkeypatch.setenv("LAKE_TMPDIR", str(tmp_path))
     monkeypatch.setattr(mod, "get_current_context", lambda: ctx)
     monkeypatch.setattr(mod, "S3Hook", lambda aws_conn_id: s3)
-    monkeypatch.setattr(mod, "PostgresHook", lambda postgres_conn_id: pg)
     monkeypatch.setattr(mod, "Variable", SimpleNamespace(get=lambda key: "bucket"))
 
     def run(task_id, *args):
@@ -103,7 +107,7 @@ def icst(monkeypatch, tmp_path):
     def chain(key):
         return run("upload_staging", run("verify_structural_data_drift", run("transform", key)))
 
-    return SimpleNamespace(s3=s3, pg=pg, ctx=ctx, run=run, land=land, chain=chain,
+    return SimpleNamespace(s3=s3, ctx=ctx, run=run, land=land, chain=chain,
                            run_dir=mod._run_dir, mod=mod)  # fmt: skip
 
 
@@ -138,7 +142,7 @@ def test_staging_is_text_with_lineage_and_is_logged(icst):
     assert df["mes"].tolist() == ["01/2025", "02/2025"]
     assert values(df["icst_sem_ajuste_sazonal"]) == ["92,4", None]  # nulo continua nulo
     assert set(df["_load_id"]) == {LOAD}
-    assert [r[1] for r in icst.pg.rows] == [key]  # lake._staging_log
+    assert control_keys(icst.s3) == [key]
 
 
 def test_missing_column_is_quarantined_and_report_fails(icst, monkeypatch):
@@ -160,7 +164,7 @@ def test_dry_run_writes_below_dryrun_and_logs_nothing(icst):
     icst.ctx["params"]["dry_run"] = True
     icst.chain(icst.land())
     assert all(k.startswith("dryrun/") for k in icst.s3.objects)
-    assert icst.pg.rows == []
+    assert control_keys(icst.s3) == []
 
 
 def test_report_is_green_without_new_load(icst):
