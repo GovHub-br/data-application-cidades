@@ -1,0 +1,17 @@
+# Vale para todas as VMs. Um grupo que precise de outro valor o define no
+# próprio group_vars/<grupo>.yaml.
+
+ansible_user: root
+# Evita o warning de descoberta automática do interpretador Python.
+ansible_python_interpreter: /usr/bin/python3
+
+# Validade do cache do apt, em segundos.
+cache_valid_time: 86400
+
+# Redes que alcançam as portas dos serviços (role ufw) e, na VM do Postgres,
+# o pg_hba.conf. Inclua a VM do Airflow: ela fala com o Postgres, o RustFS e o
+# OpenMetadata.
+allowed_networks:
+  - 10.0.0.0/24
+  - 172.16.1.0/24
+  - 192.168.2.0/24

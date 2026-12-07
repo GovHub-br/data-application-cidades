@@ -11,7 +11,7 @@ make compose-config
 make up
 make logs-airflow
 make down
-make down-volumes   # também apaga os volumes (bancos locais, logs, lake_tmp)
+make down-volumes   # também apaga os volumes (bancos locais, lake_tmp)
 ```
 
 Ou chame o Compose diretamente, a partir da raiz do repositorio:
@@ -29,6 +29,16 @@ O `name: data-application-cidades` no compose fixa o nome do projeto. Sem ele o
 Compose usaria o nome do diretorio (`infra`) e criaria containers e volumes
 separados dos que ja existem.
 
+### Superset e Jupyter
+
+O Superset sobe no `make up`; o Jupyter, com `make up SERVICES=`. Como o
+Postgres local, os dois so escutam em `127.0.0.1`. O Superset exige
+`SUPERSET_SECRET_KEY` e `SUPERSET_ADMIN_PASSWORD` no `.env` (login `admin`).
+Os dashboards e as conexões ficam num SQLite dentro do container, sem volume:
+somem quando o container é recriado. Exporte antes o que quiser manter. O
+Jupyter gera um token a cada subida: a URL com ele aparece em
+`docker compose logs jupyter`.
+
 ## Airflow 3
 
 A UI e a API locais nao pedem login: o SimpleAuthManager roda com
@@ -44,6 +54,12 @@ mesmo Dockerfile e, a cada merge na main, publica
 `ghcr.io/govhub-br/data-application-cidades-airflow` com a tag do commit e a
 `latest`. E essa a imagem das VMs e do Kubernetes.
 
+A configuracao do Airflow que e igual em todos os ambientes (timezone,
+timeouts, temporarios do lake...) fica em `infra/airflow/comum.env`. O compose
+local e o da VM leem o arquivo com `env_file`, e o Kubernetes, como o ConfigMap
+`cidades-airflow-comum`. Cada ambiente define so o que e dele: segredos,
+caminhos e o nome da instancia.
+
 ### Variables, Connections e Pools
 
 A cada `make up`, o servico `airflow-init` importa os JSONs de
@@ -56,7 +72,7 @@ Detalhes em [airflow/bootstrap/README.md](airflow/bootstrap/README.md).
 
 ```text
 infra/
-├── airflow/              # airflow.cfg usado no ambiente local
+├── airflow/              # airflow.cfg local e comum.env (envs de todos os ambientes)
 ├── docker/
 │   ├── airflow/          # imagem principal do Airflow
 │   ├── superset/         # imagem do Superset com drivers do PostgreSQL
@@ -73,7 +89,7 @@ infra/
 
 ## Playbooks (producao)
 
-`infra/playbooks/` sobe a infra de producao em tres VMs Debian 12, uma por
+`infra/playbooks/` sobe a infra de producao em quatro VMs Debian 12, uma por
 ferramenta, via Ansible. Nao faz parte do Compose local. Rode na ordem abaixo,
 sempre da mesma maquina: cada playbook le as senhas que o anterior gravou em
 `~/.clusterlab/credentials/`.
@@ -93,7 +109,14 @@ sempre da mesma maquina: cada playbook le as senhas que o anterior gravou em
 | `openmetadata/` | OpenMetadata 2.0.7 + Elasticsearch, com Docker Compose; a ingestao roda no Airflow |
 | `airflow/` | Airflow 3 com Docker Compose, com a imagem publicada pela CI |
 
-Cada pasta e autocontida (inventario, `group_vars/` e README proprios).
+Os quatro playbooks dividem o `inventory.yaml`, o `group_vars/` (com o
+`all.yaml`, comum a todas as VMs) e as roles `docker` e `ufw`. Rode sempre de
+dentro de `infra/playbooks/`, onde esta o `ansible.cfg`:
+
+```bash
+cd infra/playbooks
+ansible-playbook rustfs/install-rustfs.yaml
+```
 
 ## Kubernetes (producao, alternativa as VMs)
 

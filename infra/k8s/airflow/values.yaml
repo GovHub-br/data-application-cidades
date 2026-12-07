@@ -17,7 +17,8 @@ images:
 # A do Dockerfile; o chart 1.22.0 traz 3.2.2 por padrão.
 airflowVersion: "3.3.2"
 
-# Como nas VMs: as tasks rodam dentro do pod do scheduler.
+# Como nas VMs: as tasks rodam dentro do pod do scheduler. O mesmo valor de
+# AIRFLOW__CORE__EXECUTOR em infra/airflow/comum.env.
 executor: LocalExecutor
 
 # Banco de metadados: database "airflow" do cluster CNPG (infra/k8s/postgres).
@@ -55,41 +56,31 @@ env:
     value: /opt/airflow/dags/repo:/opt/airflow/dags/repo/dags:/opt/airflow/dags/repo/plugins:/opt/airflow/dags/repo/helpers:/opt/airflow/dags/repo/scripts
   - name: DBT_PROFILES_DIR
     value: /opt/airflow/dags/repo/dbt/mcid
-  - name: LAKE_TMPDIR
-    value: /tmp/lake
-  - name: MASKING_TMPDIR
-    value: /tmp/lake
-  - name: LAKE_LOCAL_ARTIFACTS
-    value: "0"
 
-# DW, lake, postgres_default e o que for de cada DAG (SFTP, mascaramento...).
-# O segundo é o do catálogo, gravado pelo Job openmetadata/bootstrap.yaml; é
-# opcional para o Airflow subir mesmo sem o OpenMetadata instalado.
+# O primeiro Secret traz DW, lake, postgres_default e o que for de cada DAG
+# (SFTP, mascaramento...). O segundo é o do catálogo, gravado pelo Job
+# openmetadata/bootstrap.yaml; é opcional para o Airflow subir mesmo sem o
+# OpenMetadata instalado. O ConfigMap traz as variáveis comuns a todos os
+# ambientes (infra/airflow/comum.env, carregado pelo criar-secrets.sh) e fica
+# por último porque, com a mesma chave em duas fontes, vale a última.
 extraEnvFrom: |
   - secretRef:
       name: cidades-airflow-env
   - secretRef:
       name: openmetadata-airflow-env
       optional: true
+  - configMapRef:
+      name: cidades-airflow-comum
 
 config:
   core:
-    # O mesmo login das VMs e do ambiente local. O padrão do chart é o FAB.
+    # O mesmo login das VMs. O padrão do chart é o FAB.
     auth_manager: airflow.api_fastapi.auth.managers.simple.simple_auth_manager.SimpleAuthManager
     simple_auth_manager_users: "airflow:admin"
     simple_auth_manager_passwords_file: /opt/airflow/auth/passwords.json
-    default_timezone: America/Sao_Paulo
-    load_examples: "False"
-    test_connection: Enabled
-    dagbag_import_timeout: 300
     plugins_folder: /opt/airflow/dags/repo/plugins
-  dag_processor:
-    dag_file_processor_timeout: 360
   api:
     instance_name: "MCid - Cidades"
-  email:
-    default_email_on_retry: "False"
-    default_email_on_failure: "False"
 
 # O createUserJob é do FAB; com o SimpleAuthManager não se aplica.
 createUserJob:
@@ -124,6 +115,14 @@ apiServer:
       mountPath: /opt/airflow/auth
 
 scheduler:
+  # Temporários dos scripts do lake (LAKE_TMPDIR do comum.env), fora do disco
+  # do container. Somem quando o pod é recriado.
+  extraVolumes:
+    - name: lake-tmp
+      emptyDir: {}
+  extraVolumeMounts:
+    - name: lake-tmp
+      mountPath: /opt/airflow/lake_tmp
   resources:
     requests:
       cpu: "1"

@@ -127,6 +127,14 @@ helm upgrade --install airflow apache-airflow/airflow --version 1.22.0 \
   -n cidades -f infra/k8s/airflow/values.yaml --timeout 15m
 ```
 
+O `criar-secrets.sh airflow` também cria o ConfigMap `cidades-airflow-comum`,
+com as variáveis de `infra/airflow/comum.env`, que valem igual no compose local e
+na VM. Ele é refeito a cada execução: depois de mudar o arquivo, rode o script de
+novo e recrie os pods
+(`kubectl -n cidades rollout restart deploy,statefulset -l release=airflow`).
+Num cluster que já tem o Airflow, rode o script antes do `helm upgrade`: sem o
+ConfigMap, os pods novos ficam em `CreateContainerConfigError`.
+
 O código vem do repositório inteiro pelo git-sync (`/opt/airflow/dags/repo`,
 `AIRFLOW_REPO_BASE`). Para publicar uma versão nova das DAGs, basta o merge na
 branch de `dags.gitSync.branch`. Mudanças no `requirements.lock.txt` ou no
