@@ -33,7 +33,9 @@ separados dos que ja existem.
 
 O Superset sobe no `make up`; o Jupyter, com `make up SERVICES=`. Como o
 Postgres local, os dois so escutam em `127.0.0.1`. O Superset exige
-`SUPERSET_SECRET_KEY` e `SUPERSET_ADMIN_PASSWORD` no `.env` (login `admin`). O
+`SUPERSET_SECRET_KEY` e `SUPERSET_ADMIN_PASSWORD` no `.env` (login `admin`).
+Os dashboards e as conexões ficam num SQLite dentro do container, sem volume:
+somem quando o container é recriado. Exporte antes o que quiser manter. O
 Jupyter gera um token a cada subida: a URL com ele aparece em
 `docker compose logs jupyter`.
 
