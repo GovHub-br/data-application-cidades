@@ -125,7 +125,8 @@ def check(conn, hook, bucket: str, counts: dict[str, int]) -> list[str]:
         # as mesmas consultas do Control e do previous_rows quando liam o banco
         cur.execute(
             "SELECT split_part(sftp_path, '@', 1), EXTRACT(EPOCH FROM file_mtime)::bigint "
-            "FROM lake._ingest_minio_log WHERE file_hash IS NOT NULL OR status = 'unsupported'"
+            "FROM lake._ingest_minio_log "
+            "WHERE file_mtime IS NOT NULL AND (file_hash IS NOT NULL OR status = 'unsupported')"
         )
         db_ingested = set(cur.fetchall())
         cur.execute(

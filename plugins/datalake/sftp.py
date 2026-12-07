@@ -79,7 +79,8 @@ class Control:
         return {
             (r["sftp_path"].split("@")[0], int(r["file_mtime"].timestamp()))
             for r in self._log
-            if r["file_hash"] is not None or r["status"] == "unsupported"
+            if r["file_mtime"] is not None
+            and (r["file_hash"] is not None or r["status"] == "unsupported")
         }
 
     def hashes(self) -> set:

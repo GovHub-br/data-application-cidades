@@ -222,6 +222,20 @@ def test_control_lives_in_the_lake(sftp_mod):
     assert fresh.hashes() == {"h1"}
 
 
+def test_a_control_row_without_mtime_only_counts_by_hash(sftp_mod):
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    s3 = FakeS3()
+    row = dict.fromkeys(sftp_mod.INGEST_FIELDS) | {
+        "sftp_path": "p",
+        "file_hash": "h",
+        "status": "sucesso",
+    }
+    sftp_mod.write_rows(s3, "bucket", sftp_mod.INGEST_PREFIX, "run", "p", [row])
+    ctl = sftp_mod.Control(s3, "bucket", "outro")
+    assert ctl.ingested() == set() and ctl.hashes() == {"h"}
+
+
 def test_dry_run_reads_the_control_but_writes_nothing(sftp_mod):
     from tests.test_api_ingestion_fgv import FakeS3
 
