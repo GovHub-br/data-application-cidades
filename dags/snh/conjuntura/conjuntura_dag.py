@@ -12,15 +12,20 @@ from cosmos import (
     RenderConfig,
 )
 from cosmos.constants import DBT_LOG_PATH_ENVVAR
+from cosmos.profiles import PostgresUserPasswordProfileMapping
 
 dbt_log_path = "/tmp/dbt_logs"  # NOSONAR
 os.makedirs(dbt_log_path, exist_ok=True)
 os.environ[DBT_LOG_PATH_ENVVAR] = dbt_log_path
 
+# Mesmo profile da mcid_cosmos_dag: DW pela connection postgres_default, target `prod`.
 profile_config = ProfileConfig(
-    profiles_yml_filepath=f"{os.environ['AIRFLOW_REPO_BASE']}/dbt/mcid/profiles.yml",
     profile_name="mcid",
     target_name="prod",
+    profile_mapping=PostgresUserPasswordProfileMapping(
+        conn_id="postgres_default",
+        profile_args={"schema": "dbt_default"},
+    ),
 )
 
 # Ingestões que alimentam o conjuntura: gravam raw e staging no lake, e a bronze lê a
@@ -99,6 +104,7 @@ def conjuntura_dag() -> None:
         ),
         render_config=RenderConfig(
             select=["conjuntura_dbt"],
+            enable_mock_profile=False,  # mantém o partial parse (ver mcid_cosmos_dag)
             # Teste com mais de um pai vira task própria, depois de todos eles, e a falha dele
             # não bloqueia model. Sem isso ele roda na task de teste de cada pai e trava os
             # filhos: o conjuntura_contrato_do_staging, com 28 bronzes, derrubaria o boletim.
