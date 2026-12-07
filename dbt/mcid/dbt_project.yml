@@ -23,6 +23,8 @@ clean-targets:
 vars:
   schema_udfs: metadata
 
+# Sem `+database`: tudo vai para o banco do target (`cidades` no lab, `mcid` no MCid), e o
+# dbt-postgres recusa qualquer outro ("Cross-db references not allowed").
 seeds:
   mcid:
     # Todo seed vai para `seeds`: não são ativos de consumo e ficariam fora de
@@ -31,16 +33,14 @@ seeds:
     # de fallback — ver `tests/sem_recurso_no_schema_de_fallback.sql`.
     +schema: seeds
 
-    # Convenção: todas as seeds materializam num schema único `seeds`, no catálogo `cidades`.
+    # Convenção: todas as seeds materializam num schema único `seeds`.
     conjuntura:
-      +database: cidades
       +schema: seeds
       +quote_columns: false
 
     # Seeds das perguntas do MCID (Rural, FNHIS Sub-50, Pró-Moradia): domínio dos códigos
     # do layout de obra do Rural e a matriz de cobertura pergunta × dado.
     perguntas_mcid:
-      +database: cidades
       +schema: seeds
       +quote_columns: false
       dominio_rural_obra:
@@ -85,21 +85,18 @@ seeds:
     # Seeds curadas de identidade FDS, consumidas pela dim de empreendimento
     # (prata_fds_dim_empreendimento).
     entidades_fds:
-      +database: cidades
       +schema: seeds
       +quote_columns: false
 
     # Situações de obra dos dados históricos que faltam no data_quality/dominio_status
     # (compartilhado com outros domínios, por isso não é alterado).
     dados_historicos:
-      +database: cidades
       +schema: seeds
       +quote_columns: false
 
     # Seeds de referência dos testes de qualidade: domínios canônicos e
     # retrato de colunas por família.
     data_quality:
-      +database: cidades
       +schema: seeds
       +quote_columns: false
       # chave_natural / faixa são texto — várias chaves são só dígitos e a
@@ -129,7 +126,6 @@ seeds:
     # marcos das Portarias 464/2018 e 75/2025, catálogo de vigência das portarias, tipo de demanda e UF. Tudo texto: a bronze é cópia fiel
     # e a tipagem é da prata.
     trabalho_social:
-      +database: cidades
       +schema: seeds
       +quote_columns: false
       +column_types:
@@ -153,7 +149,6 @@ seeds:
 
 models:
   mcid:
-    +database: cidades
     metadata:
       +materialized: incremental
       +schema: metadata
@@ -168,7 +163,6 @@ models:
     # snh/staging/historico_mcmv/cleansed/). O SQL é do DuckDB e roda no pg_duckdb, dentro do
     # envelope duckdb_query().
     dados_historicos_dbt:
-      +database: cidades
       +materialized: table
       +meta:
         governance:

@@ -13,10 +13,11 @@ O conector dbt do OpenMetadata ingere **três artefatos** do dbt:
 Só o `manifest.json` é obrigatório. Sem os outros dois a ingestão segue, mas o
 catálogo fica sem os tipos e sem as estatísticas de execução.
 
-O FQN de cada nó é `<database>.<schema>.<name>`. O `dbt_project.yml` fixa
-`+database: cidades`, e o `macros/get_custom_schema.sql` dá o mesmo schema em
-`prod` e no `staging_duckdb`, então o FQN é `cidades.<bronze|prata|ouro|...>.<tabela>`
-nos dois.
+O FQN de cada nó é `<database>.<schema>.<name>`. O database é o do target, que no
+lab é `cidades` tanto no `prod` quanto no `staging_duckdb`, e o
+`macros/get_custom_schema.sql` dá o mesmo schema nos dois, então o FQN é
+`cidades.<bronze|prata|ouro|...>.<tabela>` em qualquer modo. No MCid, o banco se
+chama `mcid` e o FQN muda junto.
 
 ## 2. Como são gerados — automático
 
