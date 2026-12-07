@@ -1,6 +1,8 @@
 # Pipeline do repositório snh-dags (GitLab do MCid). A VPN impede o GitHub de
-# alcançar o GitLab, então o próprio GitLab busca a main do GitHub (repo público)
-# e força o push para a branch hmg. Roda só pelo schedule (CI/CD → Schedules).
+# alcançar o GitLab, então o próprio GitLab busca a branch prod do GitHub (repo
+# público) e força o push para a branch hmg, que é a produção do MCid. A prod só
+# avança por PR vindo da main depois da validação no homolog do lab.
+# Roda só pelo schedule (CI/CD → Schedules).
 
 mirror-github:
   tags:
@@ -13,7 +15,7 @@ mirror-github:
   variables:
     GIT_STRATEGY: none
   script:
-    - git clone --bare --single-branch --branch main https://github.com/GovHub-br/data-application-cidades.git repo.git
+    - git clone --bare --single-branch --branch prod https://github.com/GovHub-br/data-application-cidades.git repo.git
     - cd repo.git
     # MIRROR_TOKEN: project access token com write_repository, em CI/CD → Variables
-    - git push --force "https://oauth2:${MIRROR_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git" main:hmg
+    - git push --force "https://oauth2:${MIRROR_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git" prod:hmg
