@@ -24,7 +24,7 @@ def _legacy_key(key: str) -> str:
 def mask_file(src: str, key: str) -> tuple[str, dict]:
     """Masks the local file `src`, delivered as raw `key`.
 
-    Returns (path to upload, record for lake._masking_log). The status follows the masking
+    Returns (path to upload, record for the masking control). The status follows the masking
     log: `masked` or `skipped_no_pii` (nothing to mask). Any error raises, and so does a
     text file whose columns cannot be told apart: the file must not be uploaded.
     """

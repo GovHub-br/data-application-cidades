@@ -57,7 +57,7 @@ def staging_key(raw_key: str) -> str:
 
 
 def staging_record(execution_id: str, raw_key: str, **fields) -> dict:
-    """A row of lake._staging_log (the fields of plugins.datalake.tasks.STAGING_FIELDS)."""
+    """A row of the staging control (the fields of plugins.datalake.tasks.STAGING_FIELDS)."""
     base = {"execution_id": execution_id, "raw_key": raw_key, "staging_key": None,
             "source_hash": None, "n_linhas": 0, "n_colunas": 0, "n_bad_lines": 0,
             "encoding": None, "delimiter": None, "column_map": {}, "status": None,

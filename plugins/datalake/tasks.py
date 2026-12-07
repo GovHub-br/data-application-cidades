@@ -127,7 +127,7 @@ def transform(
     datasets: list,
     previous: Callable[[contract.Dataset, list], Optional[int]],
 ) -> list[dict]:
-    """_staging_log records of one landed raw key; `structural` carries the drift status."""
+    """Staging control records of one landed raw key; `structural` carries the drift status."""
     # shortcut: scripts/conversao e scripts/mascaramento ainda se importam pelo nome curto
     # (também rodam por CLI); passam ao caminho completo quando saírem de scripts/ (B11/B12)
     from conversao.processamento import _novo_registro
@@ -155,7 +155,7 @@ STAGING_FIELDS = ["execution_id", "raw_key", "staging_key", "source_hash", "n_li
 def record(hook, bucket: str, recs: list[dict]) -> None:
     """The records of `transform` as one Parquet in snh/_controle/staging_log/<run>/.
 
-    The newest `created_at` wins on reading, as the upsert of the old table did. A retry
+    The newest `created_at` wins on reading. A retry
     with the same keys rewrites the same file.
     """
     if not recs:

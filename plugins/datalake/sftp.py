@@ -55,8 +55,7 @@ def mirror(sftp_path: str) -> str:
 
 class Control:
     """Ingest and masking control of the SFTP in the lake, one Parquet per row:
-    snh/_controle/ingest_log/<run>/ and snh/_controle/masking_log/<run>/ (same columns as the
-    old lake._ingest_minio_log and lake._masking_log; the hmg database cannot create `lake`).
+    snh/_controle/ingest_log/<run>/ and snh/_controle/masking_log/<run>/.
 
     `write=False` is the dry run: it still reads the real control (skips what was landed),
     and records nothing.
@@ -67,7 +66,7 @@ class Control:
 
     @cached_property
     def _log(self) -> list[dict]:
-        # append-only: the old upsert only mattered for error rows, which no read counts
+        # append-only: a repeated path adds a row, and no read counts the error rows
         return read_rows(self.hook, self.bucket, INGEST_PREFIX)
 
     def ingested(self) -> set:

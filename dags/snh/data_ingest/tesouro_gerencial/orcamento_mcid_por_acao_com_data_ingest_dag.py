@@ -182,7 +182,7 @@ def orcamento_mcid_por_acao_com_data_ingest_dag() -> None:  # noqa: C901 - as ta
         for rec in recs:
             if rec["status"] == "converted":
                 hook.load_file(rec["local_path"], prefix + rec["staging_key"], bucket, replace=True)
-        if not prefix:  # o dry run lê as tabelas de controle, mas não grava
+        if not prefix:  # o dry run lê o controle, mas não grava
             record(hook, bucket, recs)
         return [
             {k: r.get(k) for k in ("raw_key", "status", "structural", "error_message")}

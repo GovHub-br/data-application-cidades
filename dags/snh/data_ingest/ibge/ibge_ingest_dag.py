@@ -183,12 +183,12 @@ def ibge_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
     @task(retries=2, retry_exponential_backoff=True)
     @fail_fast_on_missing_config
     def upload_staging(recs: list[dict]) -> list[dict]:
-        """Os Parquet aprovados em staging/ibge/<tabela>/load_id=<id>/ e o lake._staging_log."""
+        """Os Parquet aprovados em staging/ibge/<tabela>/load_id=<id>/ e o controle."""
         hook, bucket, prefix = _lake()
         for rec in recs:
             if rec["status"] == "converted":
                 hook.load_file(rec["local_path"], prefix + rec["staging_key"], bucket, replace=True)
-        if recs and not prefix:  # o dry run lê as tabelas de controle, mas não grava
+        if recs and not prefix:  # o dry run lê o controle, mas não grava
             record(hook, bucket, recs)
         return [
             {k: r.get(k) for k in ("raw_key", "status", "structural", "error_message")}

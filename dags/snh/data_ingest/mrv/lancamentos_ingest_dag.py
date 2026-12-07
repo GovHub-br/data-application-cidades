@@ -167,11 +167,11 @@ def lancamentos_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dent
     @task(retries=2, retry_exponential_backoff=True)
     @fail_fast_on_missing_config
     def upload_staging(rec: dict) -> dict:
-        """O Parquet aprovado em staging/mrv/lancamentos/load_id=<id>/ e o lake._staging_log."""
+        """O Parquet aprovado em staging/mrv/lancamentos/load_id=<id>/ e o controle."""
         hook, bucket, prefix = _lake()
         if rec["status"] == "converted":
             hook.load_file(rec["local_path"], prefix + rec["staging_key"], bucket, replace=True)
-        if not prefix:  # o dry run lê as tabelas de controle, mas não grava
+        if not prefix:  # o dry run lê o controle, mas não grava
             record(hook, bucket, [rec])
         return {k: rec.get(k) for k in ("raw_key", "status", "structural", "error_message")}
 
