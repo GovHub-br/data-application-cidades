@@ -16,13 +16,19 @@ def test_todas_as_dags_importam(monkeypatch, tmp_path):
     monkeypatch.setenv("AIRFLOW__CORE__UNIT_TEST_MODE", "True")
     # Vem do deploy (compose, playbook, k8s): a raiz do repositório sincronizado.
     monkeypatch.setenv("AIRFLOW_REPO_BASE", str(REPO_ROOT))
-    # O Cosmos roda `dbt ls` no parse (o profiles.yml exige as credenciais, mas não conecta)
-    # e guardaria o resultado numa Variable do banco, que o teste não tem.
+    # O Cosmos roda `dbt ls` no parse com o profile da postgres_default (não conecta) e
+    # guardaria o resultado numa Variable do banco, que o teste não tem.
     monkeypatch.setenv("AIRFLOW__COSMOS__ENABLE_CACHE", "False")
+    monkeypatch.setenv(
+        "AIRFLOW_CONN_POSTGRES_DEFAULT", "postgres://teste:teste@postgres:5432/teste"
+    )
     # Os dois `dbt ls` passam dos 30 s padrão por arquivo numa máquina lenta da CI.
     monkeypatch.setenv("AIRFLOW__CORE__DAGBAG_IMPORT_TIMEOUT", "300")
     for chave, valor in TEST_ENV.items():
         monkeypatch.setenv(chave, valor)
+    # O ambiente do MCid não tem as DB_DW_*: as DAGs leem o DW pela connection.
+    for chave in [c for c in TEST_ENV if c.startswith("DB_DW_")]:
+        monkeypatch.delenv(chave)
     from airflow.dag_processing.dagbag import DagBag
 
     dagbag = DagBag(dag_folder=str(REPO_ROOT / "dags"))

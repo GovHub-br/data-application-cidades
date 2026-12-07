@@ -25,6 +25,7 @@ from airflow.operators.trigger_dagrun import TriggerDagRunOperator
 from airflow.sdk import DAG
 from cosmos import DbtTaskGroup, ExecutionConfig, ProfileConfig, ProjectConfig, RenderConfig
 from cosmos.constants import DBT_LOG_PATH_ENVVAR
+from cosmos.profiles import PostgresUserPasswordProfileMapping
 
 dbt_log_path = "/tmp/dbt_logs"  # NOSONAR
 os.makedirs(dbt_log_path, exist_ok=True)
@@ -32,7 +33,6 @@ os.environ[DBT_LOG_PATH_ENVVAR] = dbt_log_path
 
 REPO_BASE = os.environ["AIRFLOW_REPO_BASE"]
 PROJECT_DIR = f"{REPO_BASE}/dbt/mcid"
-PROFILES_YML = f"{PROJECT_DIR}/profiles.yml"
 
 # Seletor do próprio dbt (dbt/mcid/selectors.yml): o projeto inteiro, com as fontes. O `dbt
 # docs generate` da ingestão do OpenMetadata usa o mesmo.
@@ -46,10 +46,15 @@ execution_config = ExecutionConfig(
     dbt_executable_path=f"{REPO_BASE}/.local/bin/dbt",
 )
 
+# Credenciais do DW pela connection postgres_default, não pelas DB_DW_* do ambiente.
+# target `prod`: o get_custom_schema só aplica os `+schema` nesse nome de target.
 profile_config = ProfileConfig(
-    profiles_yml_filepath=PROFILES_YML,
     profile_name="mcid",
     target_name="prod",
+    profile_mapping=PostgresUserPasswordProfileMapping(
+        conn_id="postgres_default",
+        profile_args={"schema": "dbt_default"},  # fallback, deve ficar vazio
+    ),
 )
 
 with DAG(
@@ -70,6 +75,9 @@ with DAG(
         execution_config=execution_config,
         render_config=RenderConfig(
             selector=SELETOR,
+            # Profile real também no parse: o dbt descarta o partial parse quando host,
+            # usuário ou banco mudam entre a renderização e a task.
+            enable_mock_profile=False,
             # Teste com mais de um pai vira task própria, depois de todos eles. Sem isso o
             # Cosmos roda `dbt test --select <model>` e a seleção indireta (eager) puxa o
             # teste para a task de CADA pai: ele roda uma vez por pai, e a primeira pode vir
