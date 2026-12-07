@@ -92,7 +92,8 @@ models:
     tests:
       # O grão é (apf, mes): duas linhas para o mesmo mês dobrariam o acumulado.
       - unique_combinacao:
-          colunas: ["apf", "mes"]
+          arguments:
+            colunas: ["apf", "mes"]
     columns:
       - name: apf
         description: APF normalizado para 8 dígitos.

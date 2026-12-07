@@ -1,5 +1,6 @@
 # Python virtual environments
 .venv/
+.venv-*/
 .review-venv/
 venv/
 ENV/
@@ -53,6 +54,7 @@ docs-pages/site/
 target/
 dbt_packages/
 logs/
+.user.yml
 
 # Jupyter
 **/*.ipynb_checkpoints/
@@ -72,7 +74,6 @@ openspec/
 
 config.toml
 
-.logscripts/sftp_errors_*.log
 scripts/sftp_listing.txt
 
 # Artefatos locais dos scripts do data lake (LAKE_LOCAL_ARTIFACTS=1)
@@ -82,11 +83,9 @@ scripts/auditoria_*.parquet
 
 # Relatorio do scripts/diagnostico_qualidade.py (regeravel)
 diagnostico_*.md
-.venv-om
-.venv-om/
-.venv-lake
 
-# venvs e artefatos locais do dbt/lake
-.venv-om
-.venv-lake
+# Artefatos locais do dbt/lake
 dbt/mcid/target_lake/
+
+# Bundles do git usados para trocar PRs fora do GitHub
+*.bundle

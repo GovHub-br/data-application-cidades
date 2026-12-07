@@ -17,8 +17,9 @@ models:
           - not_null
           - unique
           - relationships:
-              to: ref('prata_fds_empreendimento')
-              field: apf
+              arguments:
+                to: ref('prata_fds_empreendimento')
+                field: apf
       - name: municipio
         description: Município do empreendimento.
         tests:
@@ -46,4 +47,5 @@ models:
       Série APF × mês pronta para o gráfico de evolução financeira.
     tests:
       - unique_combinacao:
-          colunas: ["apf", "mes"]
+          arguments:
+            colunas: ["apf", "mes"]
