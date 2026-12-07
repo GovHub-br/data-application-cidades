@@ -57,20 +57,20 @@ env:
   - name: DBT_PROFILES_DIR
     value: /opt/airflow/dags/repo/dbt/mcid
 
-# O ConfigMap traz as variáveis comuns a todos os ambientes
-# (infra/airflow/comum.env, carregado pelo criar-secrets.sh). O primeiro Secret
-# traz DW, lake, postgres_default e o que for de cada DAG (SFTP,
-# mascaramento...). O segundo é o do catálogo, gravado pelo Job
+# O primeiro Secret traz DW, lake, postgres_default e o que for de cada DAG
+# (SFTP, mascaramento...). O segundo é o do catálogo, gravado pelo Job
 # openmetadata/bootstrap.yaml; é opcional para o Airflow subir mesmo sem o
-# OpenMetadata instalado.
+# OpenMetadata instalado. O ConfigMap traz as variáveis comuns a todos os
+# ambientes (infra/airflow/comum.env, carregado pelo criar-secrets.sh) e fica
+# por último porque, com a mesma chave em duas fontes, vale a última.
 extraEnvFrom: |
-  - configMapRef:
-      name: cidades-airflow-comum
   - secretRef:
       name: cidades-airflow-env
   - secretRef:
       name: openmetadata-airflow-env
       optional: true
+  - configMapRef:
+      name: cidades-airflow-comum
 
 config:
   core:

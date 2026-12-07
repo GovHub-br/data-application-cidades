@@ -11,11 +11,13 @@ x-airflow-common: &airflow-common
   image: {{ airflow_image }}
   user: "50000:0"
   network_mode: host
-  # As variáveis comuns a todos os ambientes vêm do clone (infra/airflow/comum.env);
-  # as desta VM (senhas, endereços), do airflow.env que o playbook escreve.
+  # As variáveis desta VM (senhas, endereços) vêm do airflow.env que o playbook
+  # escreve; as comuns a todos os ambientes, do clone (infra/airflow/comum.env).
+  # O comum.env fica por último para vencer: um caminho do host copiado para o
+  # extra.env não pode trocar o de dentro do container.
   env_file:
-    - {{ airflow_repo_dir }}/infra/airflow/comum.env
     - {{ airflow_dir }}/airflow.env
+    - {{ airflow_repo_dir }}/infra/airflow/comum.env
   environment: &airflow-common-env
     # Com os componentes separados, quem executa a task (o scheduler, no
     # LocalExecutor) fala com o api-server por esta URL.
