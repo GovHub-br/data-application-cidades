@@ -25,9 +25,10 @@ CODIGO = [RAIZ / "dags", RAIZ / "plugins", RAIZ / "helpers"]
 DBT_PROJECT = RAIZ / "dbt" / "mcid" / "dbt_project.yml"
 
 VARIABLE_GET = re.compile(r"Variable\.get\(\s*[\"']([^\"']+)[\"']")
-# `conn_id="x"` literal (ex.: `postgres_conn_id="postgres_default"`), ou o padrão
-# `"x_default"` de um parâmetro de função.
-CONNECTION = re.compile(r"conn_id\s*=\s*[\"']([^\"']+)[\"']|[\"'](\w+_default)[\"']")
+# `conn_id="x"` literal (ex.: `postgres_conn_id="postgres_default"`), ou `= "x_default"`
+# de um parâmetro de função ou constante (`CONN_ID = "aws_default"`). Valor de dicionário
+# fica de fora: o schema `"dbt_default"` do profile do dbt não é connection.
+CONNECTION = re.compile(r"conn_id\s*=\s*[\"']([^\"']+)[\"']|=\s*[\"'](\w+_default)[\"']")
 # `pool="x"`, `{"pool": "x"}` ou uma constante `POOL_X = "x"` passada adiante.
 POOL = re.compile(r"(?:\bpool\s*=|[\"']pool[\"']\s*:|\bPOOL_\w+\s*=)\s*[\"']([^\"']+)[\"']")
 
