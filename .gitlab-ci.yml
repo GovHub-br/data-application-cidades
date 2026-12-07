@@ -3,6 +3,8 @@
 # e força o push para a branch hmg. Roda só pelo schedule (CI/CD → Schedules).
 
 mirror-github:
+  tags:
+    - snh-sync
   image:
     name: alpine/git:latest
     entrypoint: [""]
