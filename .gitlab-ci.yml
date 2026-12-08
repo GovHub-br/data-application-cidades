@@ -1,8 +1,14 @@
-# Pipeline do repositório snh-dags (GitLab do MCid). A VPN impede o GitHub de
-# alcançar o GitLab, então o próprio GitLab busca a branch prod do GitHub (repo
-# público) e leva para a branch hmg, que é a produção do MCid, só o que o Airflow
-# usa (PASTAS). A prod só avança por PR vindo da main depois da validação no
-# homolog do lab. Roda só pelo schedule (CI/CD → Schedules).
+# Pipeline do repositório snh-dags (GitLab do MCid).
+#
+# mirror-github (schedule): a VPN impede o GitHub de alcançar o GitLab, então o
+# próprio GitLab busca a branch prod do GitHub (repo público) e leva para a hmg,
+# que é a produção do MCid, só o que o Airflow usa (PASTAS). A github-espelho guarda
+# o último conteúdo trazido: é a base do merge, que preserva na hmg as descrições
+# aprovadas por MR. O que ainda falta levar ao GitHub: git diff github-espelho hmg
+#
+# om-sugestao (schedule): sugestão de descrição feita no OpenMetadata vira MR para a
+# hmg (scripts/governance/sugestao_gitlab.py). Só roda com OM_HOST e OM_TOKEN em
+# CI/CD → Variables.
 
 mirror-github:
   tags:
@@ -21,13 +27,43 @@ mirror-github:
     - cd repo.git
     # MIRROR_TOKEN: project access token com write_repository, em CI/CD → Variables
     - gitlab="https://oauth2:${MIRROR_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
-    - git fetch --depth 1 "$gitlab" hmg
+    # o "*" não falha enquanto a github-espelho não existir
+    - git fetch --depth 1 "$gitlab" "refs/heads/hmg:refs/gl/hmg" "refs/heads/github-espelho*:refs/gl/github-espelho*"
+    - hmg=$(git rev-parse refs/gl/hmg)
+    # 1ª execução: a hmg ainda é cópia fiel da prod, então vira o espelho
+    - |
+      if ! espelho=$(git rev-parse --verify --quiet refs/gl/github-espelho); then
+        espelho=$hmg
+        git push "$gitlab" "$hmg:refs/heads/github-espelho"
+      fi
     - arvore=$(git ls-tree prod -- $PASTAS | git mktree)
     - |
-      if [ "$arvore" = "$(git rev-parse 'FETCH_HEAD^{tree}')" ]; then
+      if [ "$arvore" = "$(git rev-parse "$espelho^{tree}")" ]; then
         echo "hmg já tem o conteúdo da prod $(git rev-parse prod)"
         exit 0
       fi
-    # Um commit por mudança, em cima da hmg: o push não precisa de --force
-    - commit=$(git -c user.name=mirror-github -c user.email=mirror-github@noreply commit-tree "$arvore" -p FETCH_HEAD -m "prod $(git rev-parse prod)" -m "https://github.com/GovHub-br/data-application-cidades/commit/$(git rev-parse prod)")
-    - git push "$gitlab" "$commit:refs/heads/hmg"
+    - git config user.name mirror-github && git config user.email mirror-github@noreply
+    - novo=$(git commit-tree "$arvore" -p "$espelho" -m "prod $(git rev-parse prod)" -m "https://github.com/GovHub-br/data-application-cidades/commit/$(git rev-parse prod)")
+    - |
+      if ! junto=$(git merge-tree --write-tree --merge-base="$espelho" "$hmg" "$novo"); then
+        echo "Conflito entre a prod e uma descrição aprovada na hmg; leve o texto da hmg para o GitHub:"
+        echo "$junto"
+        exit 1
+      fi
+    - commit=$(git commit-tree "$junto" -p "$hmg" -p "$novo" -m "prod $(git rev-parse prod)")
+    - git push --atomic "$gitlab" "$commit:refs/heads/hmg" "$novo:refs/heads/github-espelho"
+
+om-sugestao:
+  tags:
+    - snh-sync
+  image: python:3.12
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule" && $OM_HOST
+  # uma execução por vez, para não abrir dois MRs da mesma Task
+  resource_group: om-sugestao
+  variables:
+    # o histórico diz quais Tasks já entraram na hmg
+    GIT_DEPTH: 200
+  script:
+    - pip install --quiet 'pyyaml>=6,<7' 'ruamel.yaml>=0.18,<0.20'
+    - python scripts/governance/sugestao_gitlab.py
