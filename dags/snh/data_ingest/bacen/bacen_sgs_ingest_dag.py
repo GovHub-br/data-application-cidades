@@ -86,7 +86,10 @@ def bacen_sgs_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro
             except ValueError:
                 rows = None
             if not isinstance(rows, list) or not rows:
-                raise AirflowFailException(f"o SGS não devolveu a série {name} ({code})")
+                # passa sozinho: erro comum, para valerem os retries (AirflowFailException não repete)
+                raise ValueError(
+                    f"o SGS não devolveu a série {name} ({code}): {response.content[:200]!r}"
+                )
             path = _run_dir() / f"{name}.json"
             path.write_bytes(response.content)
             paths.append(str(path))

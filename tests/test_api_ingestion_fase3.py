@@ -15,7 +15,6 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 from pathlib import Path
-from airflow.sdk.exceptions import AirflowFailException
 
 from plugins.datalake.readers import SourceLayoutChanged, parse
 
@@ -69,7 +68,8 @@ def test_sgs_one_bad_series_lands_nothing(monkeypatch, tmp_path):
 
     extract = _module(monkeypatch, tmp_path, "dags.snh.data_ingest.bacen.bacen_sgs_ingest_dag", Http,
                       variable=[{"pf": "1", "pj": "2"}])  # fmt: skip
-    with pytest.raises(AirflowFailException, match="pj"):
+    # ValueError, e não AirflowFailException: a task precisa tentar de novo
+    with pytest.raises(ValueError, match="pj"):
         extract()
 
 
