@@ -59,7 +59,4 @@ with
 -- contra o seed, e o que o boletim viu na época está nos snapshots.
 select *
 from comparado
-where
-    veredito = 'COORDENADA_INVALIDA'
-    -- boletim sem nenhuma célula é fonte que ainda não chegou (macros/fonte_ausente)
-    and exists (select 1 from obtido where valor is not null)
+where veredito = 'COORDENADA_INVALIDA'
