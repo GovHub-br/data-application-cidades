@@ -14,6 +14,8 @@ from cosmos import (
 from cosmos.constants import DBT_LOG_PATH_ENVVAR
 from cosmos.profiles import PostgresUserPasswordProfileMapping
 
+from helpers.dbt_fonte_ausente import pular_fonte_ausente
+
 dbt_log_path = "/tmp/dbt_logs"  # NOSONAR
 os.makedirs(dbt_log_path, exist_ok=True)
 os.environ[DBT_LOG_PATH_ENVVAR] = dbt_log_path
@@ -102,6 +104,8 @@ def conjuntura_dag() -> None:
         execution_config=ExecutionConfig(
             dbt_executable_path=f"{os.environ['AIRFLOW_REPO_BASE']}/.local/bin/dbt",
         ),
+        # model sem fonte no lake fica skipped (ver mcid_cosmos_dag)
+        operator_args={"callback": pular_fonte_ausente},
         render_config=RenderConfig(
             select=["conjuntura_dbt"],
             enable_mock_profile=False,  # mantém o partial parse (ver mcid_cosmos_dag)

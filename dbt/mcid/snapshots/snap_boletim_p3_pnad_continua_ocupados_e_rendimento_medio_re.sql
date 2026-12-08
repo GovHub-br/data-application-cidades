@@ -18,7 +18,7 @@
 #}
 {% snapshot snap_boletim_p3_pnad_continua_ocupados_e_rendimento_medio_re %}
     {{ config(
-    target_schema='ouro',
+    schema='ouro',
     unique_key='chave',
     strategy='check',
     check_cols='all',

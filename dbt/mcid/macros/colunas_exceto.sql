@@ -19,6 +19,8 @@
             order by ordinal_position
         {%- endset -%}
         {%- set todas = run_query(consulta).columns[0].values() -%}
+        {#- tabela ainda não carregada: a materialização não executa este SQL (fonte_ausente.sql) -#}
+        {%- if not todas -%} {{ return("*") }} {%- endif -%}
         {%- set mantidas = todas | reject('in', excluir) | list -%}
         {%- if not mantidas -%}
             {{ exceptions.raise_compiler_error(

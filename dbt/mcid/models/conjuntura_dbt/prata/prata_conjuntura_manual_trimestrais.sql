@@ -15,7 +15,8 @@
 -- 2026-08-30: as 19 linhas casam com '^[1-4]T[0-9]{4}$'.
 select
     {{ dimensao_temporal_do_periodo('periodo') }},
-    {{ colunas_exceto('bronze', 'bronze_manual_dados_trimestrais',
+    {{ colunas_exceto(source('conjuntura_manual', 'bronze_manual_dados_trimestrais').schema,
+                      'bronze_manual_dados_trimestrais',
                       ['unnamed_115', 'unnamed_116',
                        'ano', 'trimestre', 'periodo']) }}
 from {{ source('conjuntura_manual', 'bronze_manual_dados_trimestrais') }}
