@@ -41,3 +41,14 @@ def test_todas_as_dags_importam(monkeypatch, tmp_path):
     # falhou; como teardown, ela roda sempre e não conta para o estado da execução
     cleanups = [d.get_task("cleanup") for d in dagbag.dags.values() if d.has_task("cleanup")]
     assert cleanups and all(t.is_teardown for t in cleanups)
+    # Mesmo caso no disparo do OpenMetadata da mcid_cosmos_dag: com all_done, a execução
+    # saía verde com task do dbt falhando. on_failure_fail_dagrun o faria voltar a decidir
+    # o estado sozinho.
+    disparo = dagbag.dags["mcid_cosmos_dag"].get_task("publicar_linhagem_openmetadata")
+    assert disparo.is_teardown and not disparo.on_failure_fail_dagrun
+    # Na openmetadata_ingestion_dag a última task faz trabalho de verdade e não pode ser
+    # teardown; quem decide o estado é a vigia, que precisa enxergar todas as outras.
+    om = dagbag.dags["openmetadata_ingestion_dag"]
+    vigia = om.get_task("vigia")
+    assert vigia.trigger_rule == "one_failed"
+    assert vigia.upstream_task_ids == {t.task_id for t in om.tasks} - {"vigia"}
