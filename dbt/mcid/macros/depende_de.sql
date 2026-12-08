@@ -44,6 +44,7 @@
                 "ouro_conjuntura_qualidade_inventario",
                 "ouro_conjuntura_qualidade_schema_drift",
                 "prata_conjuntura_empresas_balanco_lancamentos_vendas",
+                "prata_conjuntura_geavo_fgts_pf_programa",
                 "prata_conjuntura_ibge_paic_obras",
                 "prata_conjuntura_ibge_paic_pessoal_salarial",
                 "prata_conjuntura_ibge_paic_resultados",
