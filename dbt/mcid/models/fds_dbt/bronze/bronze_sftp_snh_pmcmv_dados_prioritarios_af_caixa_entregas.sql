@@ -2,7 +2,7 @@
 
 -- Bronze: Entregas reportadas pela CAIXA, todas as modalidades — a prata filtra FDS.
 -- Fonte: SFTP — sftp/fabrica/GEFUS/
-{% set padrao = "s3://data-lake-mcid/snh/staging/**/*_SNH_PMCMV_DADOS_PRIORITARIOS_AF_CAIXA_ENTREGAS.parquet" %}
+{% set padrao = caminho_fonte_lake('sftp_snh_pmcmv_dados_prioritarios_af_caixa_entregas', 'lake_staging_fds') %}
 
 select *
 from read_parquet('{{ padrao }}', filename => true, union_by_name => true) as r

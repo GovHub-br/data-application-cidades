@@ -4,7 +4,7 @@
 -- (código CAIXA) e metas de UH, população beneficiada e empregos. Todos os programas.
 -- Fonte: SHPT — sharepoint/ (remessa mensal do Canal FGTS, MCaaaammdd.zip, expandida um CSV por
 -- tabela)
-{% set padrao = "s3://data-lake-mcid/snh/staging/**/fgts_canal_tab_ao_1_tab_empreendimentos.parquet" %}
+{% set padrao = caminho_fonte_lake('shpt_fgts_canal_empreendimentos', 'lake_staging_pro_moradia') %}
 
 select *
 from read_parquet('{{ padrao }}', filename => true, union_by_name => true) as r

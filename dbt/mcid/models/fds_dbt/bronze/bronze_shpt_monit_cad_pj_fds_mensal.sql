@@ -2,7 +2,7 @@
 
 -- Bronze: Cadastro PJ mensal do FDS — dados cadastrais do empreendimento contratado.
 -- Fonte: SHPT — sharepoint/Novo MCMV - FDS/
-{% set padrao = "s3://data-lake-mcid/snh/staging/**/*MONIT_CAD_PJ_FDS_MENSAL_*.parquet" %}
+{% set padrao = caminho_fonte_lake('shpt_monit_cad_pj_fds_mensal', 'lake_staging_fds') %}
 
 select *
 from read_parquet('{{ padrao }}', filename => true, union_by_name => true) as r

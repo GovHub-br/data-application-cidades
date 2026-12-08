@@ -2,7 +2,7 @@
 
 -- Bronze: Movimento financeiro mensal do FDS — série de liberações e desembolsos.
 -- Fonte: SHPT — sharepoint/Novo MCMV - FDS/
-{% set padrao = "s3://data-lake-mcid/snh/staging/**/*MONIT_MOV_FINANC_FDS_MENSAL_*.parquet" %}
+{% set padrao = caminho_fonte_lake('shpt_monit_mov_financ_fds_mensal', 'lake_staging_fds') %}
 
 select *
 from read_parquet('{{ padrao }}', filename => true, union_by_name => true) as r

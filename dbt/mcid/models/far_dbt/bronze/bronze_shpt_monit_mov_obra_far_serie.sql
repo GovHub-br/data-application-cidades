@@ -5,7 +5,7 @@
 -- execução física só existe empilhando. A competência sai do nome (`_MENSAL_<aaaamm>_`)
 -- na prata; `_LAYOUT_`, `_SEMANAL_` e `_DIARIO_` não casam com o padrão.
 -- Fonte: SHPT — sharepoint/Novo MCMV - FAR/
-{% set padrao = "s3://data-lake-mcid/snh/staging/**/*MONIT_MOV_OBRA_FAR_MENSAL_*.parquet" %}
+{% set padrao = caminho_fonte_lake('shpt_monit_mov_obra_far_mensal', 'lake_staging_far') %}
 
 select *
 from read_parquet('{{ padrao }}', filename => true, union_by_name => true) as r

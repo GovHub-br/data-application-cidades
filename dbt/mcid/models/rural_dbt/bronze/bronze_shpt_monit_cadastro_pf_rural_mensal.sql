@@ -3,7 +3,7 @@
 -- Bronze: Cadastro PF do Rural — beneficiarios com perfil socioeconomico (renda, pessoas por
 -- familia, Bolsa Familia, BPC).
 -- Fonte: SHPT — sharepoint/Novo MCMV - Rural/
-{% set padrao = "s3://data-lake-mcid/snh/staging/**/*MONIT_CADASTRO_PF_RURAL_MENSAL_*.parquet" %}
+{% set padrao = caminho_fonte_lake('shpt_monit_cadastro_pf_rural_mensal', 'lake_staging_rural') %}
 
 select *
 from read_parquet('{{ padrao }}', filename => true, union_by_name => true) as r

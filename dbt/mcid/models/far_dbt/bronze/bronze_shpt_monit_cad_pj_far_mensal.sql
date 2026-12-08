@@ -2,7 +2,7 @@
 
 -- Bronze: Cadastro PJ mensal do FAR — dados cadastrais do empreendimento contratado.
 -- Fonte: SHPT — sharepoint/Novo MCMV - FAR/
-{% set padrao = "s3://data-lake-mcid/snh/staging/**/*MONIT_CAD_PJ_FAR_MENSAL_*.parquet" %}
+{% set padrao = caminho_fonte_lake('shpt_monit_cad_pj_far_mensal', 'lake_staging_far') %}
 
 select *
 from read_parquet('{{ padrao }}', filename => true, union_by_name => true) as r

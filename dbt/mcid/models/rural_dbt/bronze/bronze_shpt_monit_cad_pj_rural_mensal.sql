@@ -3,7 +3,7 @@
 -- Bronze: Cadastro PJ mensal do Rural — entidade organizadora, composicao do investimento,
 -- cisternas e efluentes, prazo de construcao.
 -- Fonte: SHPT — sharepoint/Novo MCMV - Rural/
-{% set padrao = "s3://data-lake-mcid/snh/staging/**/*MONIT_CAD_PJ_RURAL_MENSAL_*.parquet" %}
+{% set padrao = caminho_fonte_lake('shpt_monit_cad_pj_rural_mensal', 'lake_staging_rural') %}
 
 select *
 from read_parquet('{{ padrao }}', filename => true, union_by_name => true) as r

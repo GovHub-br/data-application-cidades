@@ -1,0 +1,126 @@
+version: 2
+
+# Os caminhos repetem a busca que os bronzes faziam com o caminho escrito no SQL:
+# o `**` acha o arquivo em qualquer pasta, e o bronze escolhe a remessa pela data
+# no nome. Passam para `load_id=*` quando o canal migrar para a ingestão nova.
+sources:
+  - name: lake_staging_rural
+    description: >
+      Arquivos do MCMV Rural e do PNHR no lake: famílias, empreendimentos, liberações e dados
+      prioritários, que chegam pelo SFTP/GEFUS, e os relatórios de monitoramento e de trabalho
+      social, que chegam pelo SharePoint.
+    schema: staging
+    meta:
+      bucket: data-lake-mcid
+      camada: staging
+      governance:
+        product: empreendimento_rural
+        owner_key: mcid_data_engineering
+        classification: restricted
+        rag_publication: prohibited
+    tables:
+      - name: sftp_gehis_andamento_obra
+        description: >
+          Andamento de obra informado pela CAIXA (GEHIS), um retrato por mês desde julho
+          de 2021.
+        meta:
+          caminho: snh/staging/**/*CAIXA_AF_GEHIS_ANDAMENTO_OBRA_M*.parquet
+          dag: lake_transform_dag
+      - name: sftp_int055_liberacoes_caixa_bb
+        description: >
+          Liberações de recurso da CAIXA e do Banco do Brasil (integração INT055), de
+          todos os programas, sem decompor o valor por componente.
+        meta:
+          caminho: snh/staging/**/*INT055_MinisterioCidades_LIBERACOES_CAIXA_BB_*.parquet
+          dag: lake_transform_dag
+      - name: sftp_int057_pnhr_bb_empreendimentos
+        description: >
+          Histórico de empreendimentos do PNHR no Banco do Brasil (integração INT057). As
+          remessas param em novembro de 2024.
+        meta:
+          caminho: snh/staging/**/*INT057_MinisterioCidades_PNHR_BB_EMPREENDIMENTOS_*.parquet
+          dag: lake_transform_dag
+      - name: sftp_int058_pnhr_bb_familias
+        description: >
+          Famílias beneficiárias do PNHR no Banco do Brasil (integração INT058). Cada
+          remessa é um retrato completo.
+        meta:
+          caminho: snh/staging/**/*INT058_MinisterioCidades_PNHR_BB_PF_*.parquet
+          dag: lake_transform_dag
+      - name: sftp_int064_pnhr_caixa_familias
+        description: >
+          Famílias beneficiárias do PNHR na CAIXA (integração INT064). Cada remessa é um
+          retrato completo.
+        meta:
+          caminho: snh/staging/**/*INT064_MinisterioCidades_PNHR_CAIXA_PF_*.parquet
+          dag: lake_transform_dag
+      - name: sftp_int065_pnhr_caixa_empreendimentos
+        description: >
+          Histórico de empreendimentos do PNHR na CAIXA (integração INT065). As remessas
+          param em novembro de 2024, com o encerramento do programa.
+        meta:
+          caminho: snh/staging/**/*INT065_MinisterioCidades_PNHR_CAIXA_EMPREENDIMENTOS_*.parquet
+          dag: lake_transform_dag
+      - name: sftp_portaria_162_2018_rural
+        description: >
+          Anexo Rural da Portaria MCidades nº 162, de 27/02/2018: empreendimentos do PNHR
+          selecionados no ciclo, com a entidade organizadora e a quantidade de unidades
+          habitacionais.
+        meta:
+          caminho: snh/staging/**/Anexo_Portaria MCidades*162*rural.parquet
+          dag: lake_transform_dag
+      - name: sftp_snh_pmcmv_dados_prioritarios_af_bb
+        description: >
+          Dados prioritários que o Banco do Brasil reporta por empreendimento, de todas as
+          modalidades do MCMV, com um mês de atraso em relação à CAIXA.
+        meta:
+          caminho: snh/staging/**/*_SNH_PMCMV_DADOS_PRIORITARIOS_AF_BB.parquet
+          dag: lake_transform_dag
+      - name: shpt_base_trabalho_social_pnhr_bb
+        description: >
+          Acompanhamento do Trabalho Social do PNHR pelo Banco do Brasil, em layout
+          próprio, diferente do da CAIXA.
+        meta:
+          caminho: snh/staging/**/base_trabalho_social_pnhr_bb.parquet
+          dag: lake_transform_dag
+      - name: shpt_base_trabalho_social_pnhr_rural_caixa
+        description: >
+          Acompanhamento do Trabalho Social do PNHR pela CAIXA.
+        meta:
+          caminho: snh/staging/**/base_trabalho_social_pnhr_rural_caixa.parquet
+          dag: lake_transform_dag
+      - name: shpt_dados_prioritarios_snh_empreendimentos
+        description: >
+          Dados prioritários disponibilizados pela SNH, de todas as modalidades. O arquivo
+          é substituído na origem e não acompanha a remessa mensal.
+        meta:
+          caminho: snh/staging/**/dados_prioritarios_disponibilizados_snh_empreendimentos.parquet
+          dag: lake_transform_dag
+      - name: shpt_monit_cadastro_pf_rural_mensal
+        description: >
+          Cadastro mensal dos beneficiários do Rural, com o perfil socioeconômico: renda,
+          pessoas por família, Bolsa Família e BPC.
+        meta:
+          caminho: snh/staging/**/*MONIT_CADASTRO_PF_RURAL_MENSAL_*.parquet
+          dag: lake_transform_dag
+      - name: shpt_monit_cad_pj_rural_mensal
+        description: >
+          Cadastro mensal dos empreendimentos do Rural: entidade organizadora, composição
+          do investimento, cisternas e efluentes e prazo de construção.
+        meta:
+          caminho: snh/staging/**/*MONIT_CAD_PJ_RURAL_MENSAL_*.parquet
+          dag: lake_transform_dag
+      - name: shpt_monit_mov_financ_rural_mensal
+        description: >
+          Liberações financeiras mensais do Rural, decompostas por componente: obra,
+          trabalho social, assistência técnica, cisternas e efluentes e custos indiretos.
+        meta:
+          caminho: snh/staging/**/*MONIT_MOV_FINANC_RURAL_MENSAL_*.parquet
+          dag: lake_transform_dag
+      - name: shpt_monit_mov_obra_rural_mensal
+        description: >
+          Evolução física mensal da obra do Rural. Cada arquivo é o retrato de um mês, uma
+          linha por APF.
+        meta:
+          caminho: snh/staging/**/*MONIT_MOV_OBRA_RURAL_MENSAL_*.parquet
+          dag: lake_transform_dag
