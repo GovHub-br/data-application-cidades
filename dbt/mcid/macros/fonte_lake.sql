@@ -30,16 +30,31 @@
         ele vem vazio, então o lookup precisa ficar atrás do guard `execute`,
         senão todo model quebra na análise com "não tem meta.caminho". -#}
     {%- if execute -%}
-        {%- set caminho = namespace(valor=none) -%}
+        {%- set caminho = namespace(valor=none, mais_recente=false) -%}
         {%- for no in graph.sources.values() -%}
             {%- if no.source_name == nome_fonte and no.name == nome_tabela -%}
                 {%- set caminho.valor = no.meta.get('caminho') -%}
+                {%- set caminho.mais_recente = no.meta.get('mais_recente', false) -%}
             {%- endif -%}
         {%- endfor -%}
 
         {%- if not caminho.valor -%}
             {{ exceptions.raise_compiler_error(
                 "fonte_lake: '" ~ nome_tabela ~ "' não tem meta.caminho em sources.yml") }}
+        {%- endif -%}
+
+        {#- `meta.mais_recente`: arquivo de nome fixo, numa pasta `load_id=` que muda de ambiente
+            para ambiente. Lê só a carga mais nova (a mesma remessa em duas cargas duplicaria as
+            linhas). Sem arquivo, fica o padrão, e a materialização acusa a fonte ausente. -#}
+        {%- if caminho.mais_recente -%}
+            {%- set achados = run_query(
+                "select * from duckdb.query($glob$select file from glob('s3://"
+                ~ bucket ~ "/" ~ caminho.valor
+                ~ "') order by split_part(split_part(file, 'load_id=', 2), '/', 1) desc, file limit 1$glob$)"
+            ).columns[0].values() -%}
+            {%- if achados -%}
+                {%- set caminho.valor = achados[0] | replace('s3://' ~ bucket ~ '/', '') -%}
+            {%- endif -%}
         {%- endif -%}
 
         {#- Ingestão nova (ADR-0005): o caminho cobre todas as cargas `load_id=*/`.

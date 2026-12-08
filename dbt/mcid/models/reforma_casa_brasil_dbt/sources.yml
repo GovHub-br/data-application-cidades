@@ -28,7 +28,8 @@ sources:
           Corte de pessoas do CadÚnico de 12/12/2025, com CPF/NIS em HMAC e
           identificadores diretos redigidos antes da staging.
         meta:
-          caminho: snh/staging/sftp/fabrica/GEFUS/CadUnico/ARQ_PESSOA_PBF_12122025_SB8.parquet
+          caminho: snh/staging/sftp/fabrica/GEFUS/CadUnico/**/ARQ_PESSOA_PBF_12122025_SB8.parquet
+          mais_recente: true
           dag: lake_transform_dag
       - name: cadunico_familia
         description: >
