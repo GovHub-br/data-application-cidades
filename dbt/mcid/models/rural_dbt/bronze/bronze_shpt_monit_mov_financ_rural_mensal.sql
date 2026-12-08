@@ -3,7 +3,7 @@
 -- Bronze: Liberacoes financeiras do Rural, decompostas por componente (obra, TS, ATEC,
 -- cisternas/efluentes, custos indiretos).
 -- Fonte: SHPT — sharepoint/Novo MCMV - Rural/
-{% set padrao = "s3://data-lake-mcid/snh/staging/**/*MONIT_MOV_FINANC_RURAL_MENSAL_*.parquet" %}
+{% set padrao = caminho_fonte_lake('shpt_monit_mov_financ_rural_mensal', 'lake_staging_rural') %}
 
 select *
 from read_parquet('{{ padrao }}', filename => true, union_by_name => true) as r

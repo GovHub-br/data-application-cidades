@@ -1,0 +1,42 @@
+version: 2
+
+# Os caminhos repetem a busca que os bronzes faziam com o caminho escrito no SQL:
+# o `**` acha o arquivo em qualquer pasta, e o bronze escolhe a remessa pela data
+# no nome. Passam para `load_id=*` quando o canal migrar para a ingestão nova.
+sources:
+  - name: lake_staging_fnhis
+    description: >
+      Arquivos do Novo MCMV FNHIS Sub-50 e da regularidade dos entes no SNHIS, que chegam pelo
+      SharePoint.
+    schema: staging
+    meta:
+      bucket: data-lake-mcid
+      camada: staging
+      governance:
+        product: fnhis_sub50
+        owner_key: mcid_data_engineering
+        classification: restricted
+        rag_publication: prohibited
+    tables:
+      - name: shpt_fnhis_sub50_propostas
+        description: >
+          Propostas apresentadas ao Novo MCMV FNHIS Sub-50, com o resultado da seleção, a
+          justificativa de não enquadramento e as unidades habitacionais propostas.
+        meta:
+          caminho: snh/staging/**/todas_propostas_FNHIS_v0_*.parquet
+          dag: lake_transform_dag
+      - name: shpt_fnhis_sub50_termos_compromisso
+        description: >
+          Termos de compromisso do Novo MCMV FNHIS Sub-50 no TransfereGov, um retrato por
+          mês: situação da contratação e do instrumento, repasse, contrapartida e empenho.
+        meta:
+          caminho: snh/staging/**/FNHIS SUB 50 Painel_TG_*.parquet
+          dag: lake_transform_dag
+      - name: shpt_snhis_regularidade_entes
+        description: >
+          Regularidade de estados e municípios no SNHIS, um retrato por semana: fundo
+          local de habitação, conselho gestor, termo de adesão, plano habitacional e
+          relatório de gestão.
+        meta:
+          caminho: snh/staging/**/FNHIS_SEMANAL_MCID_*.parquet
+          dag: lake_transform_dag

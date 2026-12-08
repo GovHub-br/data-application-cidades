@@ -1,5 +1,1 @@
-select *
-from
-    read_parquet(
-        's3://data-lake-mcid/snh/staging/sharepoint/Trabalho Social/MCMV_FDS_TS_CAIXA_ 202607.parquet'
-    )
+select * from {{ fonte_lake('shpt_mcmv_fds_ts_caixa_202607', 'trabalho_social_lake') }}

@@ -3,9 +3,9 @@ version: 2
 sources:
   - name: trabalho_social_lake
     description: >
-      Arquivos de acompanhamento do Trabalho Social na staging do MinIO. Só entra aqui o que
-      uma bronze lê por caminho_fonte_lake / fonte_lake; as bronzes de remessa única (jul/2026)
-      ainda leem o parquet direto.
+      Arquivos de acompanhamento do Trabalho Social no lake. As remessas de julho de 2026 e as
+      listas de empreendimentos sem indicação de demanda aparecem uma por arquivo, como são
+      lidas hoje.
     schema: staging
     meta:
       bucket: data-lake-mcid
@@ -37,3 +37,51 @@ sources:
         meta:
           caminho: snh/staging/sftp/fabrica/GEFUS/**/INT059_MinisterioCidades_FDS_CAIXA_EMPREENDIMENTOS_*.parquet
           dag: lake_transform_dag
+      - name: shpt_mcmv_far_ts_caixa_202607
+        description: >
+          Acompanhamento do Trabalho Social do FAR pela CAIXA, remessa de julho de 2026.
+        meta:
+          caminho: snh/staging/sharepoint/Trabalho Social/MCMV_FAR_TS_CAIXA_BB_ 202607__ts_af_caixa_far_07_26.parquet
+          dag: lake_transform_dag
+      - name: shpt_mcmv_fds_ts_caixa_202607
+        description: >
+          Acompanhamento do Trabalho Social do FDS pela CAIXA, remessa de julho de 2026.
+        meta:
+          caminho: snh/staging/sharepoint/Trabalho Social/MCMV_FDS_TS_CAIXA_ 202607.parquet
+          dag: lake_transform_dag
+      - name: shpt_mcmv_rural_ts_caixa_202607
+        description: >
+          Acompanhamento do Trabalho Social do Rural (PNHR) pela CAIXA, remessa de julho
+          de 2026.
+        meta:
+          caminho: snh/staging/sharepoint/Trabalho Social/MCMV_RURAL_TS_CAIXA_BB_ 202607__ts_af_caixa_pnhr_rural_07_26.parquet
+          dag: lake_transform_dag
+      - name: shpt_mcmv_rural_ts_caixa_bb_202607
+        description: >
+          Acompanhamento do Trabalho Social do Rural (PNHR) pelo Banco do Brasil, remessa
+          de julho de 2026.
+        meta:
+          caminho: snh/staging/sharepoint/Trabalho Social/MCMV_RURAL_TS_CAIXA_BB_ 202607__ts_af_bb_pnhr_07_26.parquet
+          dag: lake_transform_dag
+      - name: ts_empreendimentos_sem_indicacao_de_demanda_2026_09_02
+        description: >
+          Empreendimentos do FAR sem indicação de demanda, posição de 02/09/2026.
+        meta:
+          caminho: snh/staging/manueal_ts/empreendimentos-sem-indicacao-de-demanda-2026-09-02__analitico_far_pf_02_09_2026.parquet
+      - name: ts_empreendimentos_sem_indicacao_de_demanda_2026_10_06
+        description: >
+          Empreendimentos do FAR sem indicação de demanda, posição de 06/10/2026.
+        meta:
+          caminho: snh/staging/manueal_ts/empreendimentos-sem-indicacao-de-demanda-2026-10-06__analitico_far_pf_06_10_2026.parquet
+      - name: ts_trabalho_social_2026_07_ts_af_bb_far
+        description: >
+          Acompanhamento do Trabalho Social do FAR pelo Banco do Brasil, remessa de julho
+          de 2026.
+        meta:
+          caminho: snh/staging/manueal_ts/trabalho-social-2026-07__ts_af_bb_far_07_26.parquet
+      - name: ts_trabalho_social_2026_07_ts_af_caixa_far
+        description: >
+          Acompanhamento do Trabalho Social do FAR pela CAIXA, remessa de julho de 2026,
+          recebida fora da pasta do SharePoint.
+        meta:
+          caminho: snh/staging/manueal_ts/trabalho-social-2026-07__ts_af_caixa_far_07_26.parquet
