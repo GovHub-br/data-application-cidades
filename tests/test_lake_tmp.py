@@ -29,6 +29,12 @@ def test_esvazia_o_volume_sem_seguir_link(limpar, tmp_path):
     assert (fora / "fica.txt").exists()
 
 
+def test_lost_found_fica_e_nao_reprova(limpar, tmp_path):
+    (tmp_path / "lake_tmp" / "lost+found").mkdir()
+    limpar()
+    assert [p.name for p in (tmp_path / "lake_tmp").iterdir()] == ["lost+found"]
+
+
 def test_falha_numa_pasta_limpa_o_resto_e_reprova(limpar, tmp_path, monkeypatch):
     def rmtree(path, ignore_errors=False):
         if not ignore_errors:

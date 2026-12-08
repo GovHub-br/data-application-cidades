@@ -31,6 +31,8 @@ def limpar_lake_tmp_pvc() -> None:
         logging.info("%s antes: %s", base_dir, shutil.disk_usage(base_dir))
         falhas = []
         for item in base_dir.iterdir():
+            if item.name == "lost+found":  # do sistema de arquivos (ext4), só o root apaga
+                continue
             try:
                 if item.is_dir() and not item.is_symlink():
                     shutil.rmtree(item)
