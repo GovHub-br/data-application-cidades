@@ -248,6 +248,30 @@ def _paginas(contexto: dict[str, Any]) -> list[dict[str, Any]]:
     return paginas
 
 
+def _integrar_portal() -> None:
+    """Publica o portal e preserva as paginas tecnicas."""
+    from tooling.portal_data import exportar
+    from tooling.conjuntura_data import exportar_conjuntura
+
+    portal = SRC_DIR / "portal"
+
+    if not (portal / "index.html").is_file():
+        raise RuntimeError("Portal nao encontrado")
+
+    for arquivo in portal.rglob("*"):
+        if arquivo.is_file():
+            relativo = arquivo.relative_to(portal)
+            destino = SITE_DIR / relativo
+            if destino.exists() and relativo.as_posix() != "index.html":
+                raise RuntimeError(f"Colisao: {relativo}")
+
+    shutil.copy2(SITE_DIR / "index.html", SITE_DIR / "index-classico.html")
+
+    shutil.copytree(portal, SITE_DIR, dirs_exist_ok=True)
+    exportar()
+    exportar_conjuntura()
+
+
 def main() -> int:
     acervo = {
         "git": read_json("git_pr"),
@@ -301,6 +325,10 @@ def main() -> int:
     falhas = _validar_links(escritas) + _validar_markup(escritas)
     if falhas:
         log.error("%d problema(s) na saida; site nao publicavel", falhas)
+        return 1
+
+    _integrar_portal()
+    if _validar_links([SITE_DIR / "index.html"]):
         return 1
 
     log.info("site pronto em %s (%d páginas)", SITE_DIR, len(escritas))
