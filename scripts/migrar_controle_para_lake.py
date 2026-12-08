@@ -76,6 +76,9 @@ class S3:
     def get_key(self, key: str, bucket: str):
         return self.s3.Object(bucket, key)
 
+    def get_conn(self):
+        return self.s3.meta.client
+
     def load_bytes(self, data: bytes, key: str, bucket: str, replace: bool = False) -> None:
         self.s3.Object(bucket, key).put(Body=data)
 
@@ -92,6 +95,10 @@ class Memory:
     def get_key(self, key: str, bucket: str):
         body = self.objects[key]
         return SimpleNamespace(get=lambda: {"Body": io.BytesIO(body)})
+
+    def get_conn(self):
+        objects = self.objects
+        return SimpleNamespace(get_object=lambda Bucket, Key: {"Body": io.BytesIO(objects[Key])})
 
     def load_bytes(self, data: bytes, key: str, bucket: str, replace: bool = False) -> None:
         self.objects[key] = data

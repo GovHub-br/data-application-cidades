@@ -16,6 +16,11 @@ EXCEL = {".xlsx"}
 ACCESS = {".mdb", ".accdb"}
 
 
+class NoColumnsError(ValueError):
+    """A text file whose columns cannot be told apart (no header, no positional map): the
+    delivery itself must change, so `extract` refuses it until the CAIXA sends other bytes."""
+
+
 def _legacy_key(key: str) -> str:
     """The positional-columns map (files without header) is keyed by the old raw key."""
     return re.sub(r"/load_id=[^/]+/", "/", key)
@@ -43,7 +48,7 @@ def mask_file(src: str, key: str) -> tuple[str, dict]:
         positional = targets_por_posicao(_legacy_key(key))
         dialect = detectar_dialeto(sample, encoding)
         if dialect is None and not positional:
-            raise ValueError("no header and no positional map: the masking cannot be checked")
+            raise NoColumnsError("no header and no positional map: the masking cannot be checked")
         delim, lineterm, fully_quoted = dialect or (";", "\n", False)
         targets, _, total, changed = _mascarar_tabular(
             src, dst, delim, lineterm, fully_quoted, encoding, positional
