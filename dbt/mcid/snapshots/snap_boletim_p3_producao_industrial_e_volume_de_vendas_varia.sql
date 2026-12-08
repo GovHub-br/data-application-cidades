@@ -18,7 +18,7 @@
 #}
 {% snapshot snap_boletim_p3_producao_industrial_e_volume_de_vendas_varia %}
     {{ config(
-    target_schema='ouro',
+    schema='ouro',
     unique_key='chave',
     strategy='check',
     check_cols='all',

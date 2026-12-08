@@ -10,7 +10,7 @@
 select table_schema, table_name, column_name
 from information_schema.columns
 where
-    table_schema = 'ouro'
+    table_schema = '{{ generate_schema_name("ouro", none) }}'
     and table_name like 'ouro_reforma_casa_brasil_%'
     and
     {{ casa_regex(

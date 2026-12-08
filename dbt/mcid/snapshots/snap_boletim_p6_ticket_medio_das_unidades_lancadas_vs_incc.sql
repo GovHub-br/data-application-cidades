@@ -18,7 +18,7 @@
 #}
 {% snapshot snap_boletim_p6_ticket_medio_das_unidades_lancadas_vs_incc %}
     {{ config(
-    target_schema='ouro',
+    schema='ouro',
     unique_key='chave',
     strategy='check',
     check_cols='all',

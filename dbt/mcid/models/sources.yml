@@ -120,7 +120,7 @@ sources:
   # A procedência fica aqui, em comentário, e não nas descrições: o catálogo
   # descreve o dado, não como ele foi produzido.
   - name: conjuntura_manual
-    schema: bronze
+    schema: "{{ 'snh_' if target.dbname == 'mcid' else '' }}bronze"
     description: >-
       Séries do boletim de conjuntura habitacional que não vêm das bases
       administrativas: indicadores de mercado, balanços de construtoras e
