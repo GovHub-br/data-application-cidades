@@ -37,10 +37,17 @@ pg_duckdb_role: duckdb_users
 # Quem entra no role acima E recebe o secret S3 do lake.
 pg_duckdb_users:
   - "{{ postgres_dw_user }}"
-# Memória do DuckDB por conexão, em MB (o equivalente ao work_mem).
+# Memória do DuckDB por conexão, em MB (o equivalente ao work_mem). O valor é POR
+# CONEXÃO: duas consultas pesadas ao mesmo tempo usam o dobro. 4096 cabe na VM de 16 GB
+# do README; numa VM menor, baixe (com 4 GB, use 1536).
 pg_duckdb_max_memory_mb: 4096
 # Teto do spill em disco do DuckDB (fica em <data_dir>/pg_duckdb/temp).
 pg_duckdb_max_temp_directory_size: 50GB
+# Threads do DuckDB por conexão e workers paralelos do Postgres por scan. Valores
+# conservadores para o pg_duckdb fixado acima, que é um commit da main e não uma versão
+# lançada: uma thread, sem workers.
+pg_duckdb_threads: 1
+pg_duckdb_max_workers_per_postgres_scan: 0
 
 # --- Lake (RustFS) que o pg_duckdb lê --------------------------------------
 # host:porta, SEM http:// — o DuckDB monta a URL sozinho.
@@ -52,3 +59,18 @@ lake_s3_secret_key: "{{ lookup('file', lookup('env', 'HOME') ~ '/.clusterlab/cre
 
 # --- Porta (as redes autorizadas estão em group_vars/all.yaml) --------------
 postgres_port: 5432
+# O superusuário `postgres` só entra pelo socket local (`sudo -u postgres psql`), nunca
+# pela rede. É o único usuário que roda comandos no sistema operacional (COPY ... TO
+# PROGRAM) e o primeiro alvo de quem tenta adivinhar senhas.
+postgres_superuser_remote_login: false
+
+# --- Conexões abandonadas ---------------------------------------------------
+# Sem isto, depois de uma queda do Postgres as consultas da execução anterior do dbt
+# ficavam presas no servidor (o cliente já tinha morrido) e as 100 vagas acabavam
+# ("too many clients"). Basta um reload para mudar.
+postgres_client_connection_check_interval: 10s
+postgres_idle_in_transaction_session_timeout: 15min
+postgres_idle_session_timeout: 2h
+postgres_tcp_keepalives_idle: 60
+postgres_tcp_keepalives_interval: 10
+postgres_tcp_keepalives_count: 6
