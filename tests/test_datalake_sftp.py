@@ -1,6 +1,7 @@
 """The new SFTP ingestion (plugins/datalake): extract, transform and report, with fakes."""
 
 import io
+from contextlib import contextmanager
 import re
 import stat
 import zipfile
@@ -17,9 +18,38 @@ LOAD = "20261111T050000Z"
 CPF = "52998224725"
 
 
+class FakeRemoteFile:
+    def __init__(self, content: bytes, reads: list):
+        self.content, self.reads = content, reads
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def stat(self):
+        return SimpleNamespace(st_size=len(self.content))
+
+    def readv(self, chunks):
+        self.reads.append(list(chunks))
+        for offset, length in chunks:
+            yield self.content[offset : offset + length]
+
+
 class FakeSftp:
+    """SFTPHook: the listing, and `get_managed_conn` yielding the paramiko client (itself)."""
+
     def __init__(self, files: dict):
-        self.files, self.downloads = files, []
+        self.files, self.downloads, self.reads = files, [], []
+
+    @contextmanager
+    def get_managed_conn(self):
+        yield self
+
+    def open(self, path, mode="rb"):
+        self.downloads.append(path)
+        return FakeRemoteFile(self.files[path], self.reads)
 
     def list_directory_with_attr(self, folder):
         names = {
@@ -42,11 +72,6 @@ class FakeSftp:
                     SimpleNamespace(filename=name, st_mode=stat.S_IFDIR, st_size=0, st_mtime=0)
                 )
         return out
-
-    def retrieve_file(self, path, local):
-        self.downloads.append(path)
-        with open(local, "wb") as f:
-            f.write(self.files[path])
 
 
 class FakeControl:
@@ -618,16 +643,36 @@ def test_a_failing_control_write_does_not_drop_the_login(sftp_mod):
             "/home/fabrica/GEFUS/c.csv": b"A;B\n3;4\n",
         }
     )
-    real = sftp.retrieve_file
+    real = sftp.open
 
-    def boom(path, local):
+    def boom(path, mode="rb"):
         if path.endswith("c.csv"):
             raise ConnectionError("caiu")
-        real(path, local)
+        return real(path, mode)
 
-    sftp.retrieve_file = boom
+    sftp.open = boom
     result = sftp_mod.extract(
         sftp, lambda f, k: None, Throttled([]), LOAD, md5_file, folders=("/home/fabrica/GEFUS",)
     )
     assert result["keys"] == [f"snh/raw/sftp/fabrica/GEFUS/load_id={LOAD}/a.csv"]
     assert len(result["errors"]) == 2 and result["unsupported"] == ["/home/fabrica/GEFUS/b.xls"]
+
+
+def test_download_goes_in_windows_with_bounded_memory(sftp_mod, monkeypatch, tmp_path):
+    """O `get` do paramiko pré-busca o arquivo inteiro e guarda na memória o que ainda não foi
+    gravado: o zip de 11 GB do CadÚnico derrubava o pod. A cópia vai em janelas."""
+    monkeypatch.setattr(sftp_mod, "DOWNLOAD_WINDOW", 10)
+    monkeypatch.setattr(sftp_mod, "DOWNLOAD_CHUNK", 4)
+    content = bytes(range(256)) * 3 + b"fim"  # 771 bytes: the last window is partial
+    sftp = FakeSftp({"/x/CADUNICO.zip": content})
+    local = tmp_path / "CADUNICO.zip"
+    sftp_mod.download(sftp, "/x/CADUNICO.zip", str(local))
+    assert local.read_bytes() == content
+    assert len(sftp.reads) == 78  # ceil(771 / 10) windows, one readv each
+    assert all(sum(length for _, length in window) <= 10 for window in sftp.reads)
+
+
+def test_download_of_an_empty_file(sftp_mod, tmp_path):
+    sftp = FakeSftp({"/x/vazio.txt": b""})
+    sftp_mod.download(sftp, "/x/vazio.txt", str(tmp_path / "vazio.txt"))
+    assert (tmp_path / "vazio.txt").read_bytes() == b"" and sftp.reads == []

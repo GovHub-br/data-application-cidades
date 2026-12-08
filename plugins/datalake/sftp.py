@@ -15,10 +15,12 @@ from __future__ import annotations
 
 import gzip
 import json
+import logging
 import os
 import shutil
 import stat
 import tempfile
+import time
 import zipfile
 from datetime import datetime, timezone
 from functools import cached_property
@@ -51,6 +53,46 @@ MASKING_FIELDS = ["execution_id", "minio_key", "file_name", "source_hash", "mask
 # fail the run and are tried again once fixed, as do disk, network and lake errors.
 INVALID_CONTENT = (zipfile.BadZipFile, gzip.BadGzipFile, EOFError, NoColumnsError)
 GZIP_MAGIC = b"\x1f\x8b"
+# Download in windows: paramiko's `get` prefetches the whole file and keeps in memory what
+# was not written yet; the 11 GB CadÚnico zip got the worker pod killed with no error.
+DOWNLOAD_WINDOW = 64 * 1024 * 1024
+DOWNLOAD_CHUNK = 32 * 1024  # the largest read most SFTP servers answer
+
+
+def _peak_memory_gb() -> float:
+    try:
+        import resource  # not on Windows
+    except ImportError:
+        return 0.0
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024**2  # KB on Linux
+
+
+def download(sftp, remote: str, local: str) -> None:
+    """Copies `remote` to `local` with memory bounded by DOWNLOAD_WINDOW.
+
+    Each window is one `readv`: its reads go out together (the throughput of the prefetch)
+    and its data is written before the next window is asked for.
+    """
+    started = time.monotonic()
+    with sftp.get_managed_conn() as conn:  # the session of the login, already open
+        with conn.open(remote, "rb") as src, open(local, "wb") as dst:
+            size = src.stat().st_size
+            logging.info("baixando %s (%.2f GB)", remote, size / 1024**3)
+            for start in range(0, size, DOWNLOAD_WINDOW):
+                end = min(start + DOWNLOAD_WINDOW, size)
+                chunks = [
+                    (o, min(DOWNLOAD_CHUNK, end - o)) for o in range(start, end, DOWNLOAD_CHUNK)
+                ]
+                for data in src.readv(chunks):
+                    dst.write(data)
+    logging.info(
+        "baixado %s em %ds; pico de memória do processo: %.2f GB",
+        remote,
+        time.monotonic() - started,
+        _peak_memory_gb(),
+    )
+
+
 REJECTED = "rejected"
 
 
@@ -226,7 +268,7 @@ def _one(
     try:  # the workdir too: a full disk fails this file, not the login
         with tempfile.TemporaryDirectory(dir=tmpdir) as workdir:
             local = os.path.join(workdir, Path(path).name)
-            sftp.retrieve_file(path.removeprefix(root), local)  # the server path
+            download(sftp, path.removeprefix(root), local)  # the server path
             file_hash = md5(local)
             # landed first: bytes refused once and then forced through `files` are in the lake
             if file_hash in known_hashes:  # moved or re-sent without change
