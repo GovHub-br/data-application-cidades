@@ -248,7 +248,6 @@ def _paginas(contexto: dict[str, Any]) -> list[dict[str, Any]]:
     return paginas
 
 
-
 def _integrar_portal() -> None:
     """Publica o portal e preserva as paginas tecnicas."""
     from tooling.portal_data import exportar
@@ -266,14 +265,12 @@ def _integrar_portal() -> None:
             if destino.exists() and relativo.as_posix() != "index.html":
                 raise RuntimeError(f"Colisao: {relativo}")
 
-    shutil.copy2(
-        SITE_DIR / "index.html",
-        SITE_DIR / "index-classico.html"
-    )
+    shutil.copy2(SITE_DIR / "index.html", SITE_DIR / "index-classico.html")
 
     shutil.copytree(portal, SITE_DIR, dirs_exist_ok=True)
     exportar()
     exportar_conjuntura()
+
 
 def main() -> int:
     acervo = {

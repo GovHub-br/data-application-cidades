@@ -18,22 +18,11 @@ def exportar():
     modelos = dados.modelos_do_escopo(dbt, escopo)
     dags = dados.dags_do_escopo(airflow, escopo)
 
-    dominios = dados.montar_dominios(
-        curadoria,
-        modelos,
-        dags,
-        git.get("entregas", [])
-    )
+    dominios = dados.montar_dominios(curadoria, modelos, dags, git.get("entregas", []))
 
     entregas = dados.entregas_do_escopo(git, dominios)
 
-    metricas = dados.metricas(
-        dominios,
-        dags,
-        entregas,
-        escopo,
-        git
-    )
+    metricas = dados.metricas(dominios, dags, entregas, escopo, git)
 
     linhas = dados.montar_linhas(curadoria, dominios)
 
@@ -43,7 +32,7 @@ def exportar():
         "coletas": {
             "git": git.get("gerado_em"),
             "dbt": dbt.get("gerado_em"),
-            "airflow": airflow.get("gerado_em")
+            "airflow": airflow.get("gerado_em"),
         },
         "metricas": metricas,
         "camadas": dados.camadas_de(modelos),
@@ -56,7 +45,7 @@ def exportar():
                 "testes": d["testes"],
                 "total_dags": len(d["dags"]),
                 "total_entregas": len(d["entregas"]),
-                "href": d["href"]
+                "href": d["href"],
             }
             for d in dominios
         ],
@@ -67,10 +56,10 @@ def exportar():
                 "cobertura_declarada": linha["coberta"],
                 "possui_modelos": linha["modelos"] > 0,
                 "modelos": linha["modelos"],
-                "href": linha["href"]
+                "href": linha["href"],
             }
             for linha in linhas
-        ]
+        ],
     }
 
     destino = SITE_DIR / "data"
@@ -78,14 +67,7 @@ def exportar():
 
     arquivo = destino / "monitoramento.json"
 
-    arquivo.write_text(
-        json.dumps(
-            payload,
-            ensure_ascii=False,
-            indent=2
-        ),
-        encoding="utf-8"
-    )
+    arquivo.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print(f"Monitoramento exportado: {arquivo}")
     return payload

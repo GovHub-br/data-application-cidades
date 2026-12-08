@@ -11,11 +11,7 @@ def exportar_conjuntura():
     dbt = read_json("dbt")
     airflow = read_json("airflow")
 
-    modelos = [
-        m for m in dbt["modelos"]
-        if m["projeto"] == "mcid"
-        and m["dominio"] == "conjuntura"
-    ]
+    modelos = [m for m in dbt["modelos"] if m["projeto"] == "mcid" and m["dominio"] == "conjuntura"]
 
     camadas = Counter(m["camada"] for m in modelos)
 
@@ -32,10 +28,7 @@ def exportar_conjuntura():
             "camada": m["camada"],
         }
 
-        match = re.match(
-            r"ouro_conjuntura_boletim_p(\d+)_",
-            m["nome"]
-        )
+        match = re.match(r"ouro_conjuntura_boletim_p(\d+)_", m["nome"])
 
         if match and match.group(1) in paginas:
             paginas[match.group(1)].append(registro)
@@ -68,8 +61,7 @@ def exportar_conjuntura():
     destino.mkdir(parents=True, exist_ok=True)
 
     (destino / "conjuntura.json").write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2),
-        encoding="utf-8"
+        json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
     print("Inventario da Conjuntura exportado.")
