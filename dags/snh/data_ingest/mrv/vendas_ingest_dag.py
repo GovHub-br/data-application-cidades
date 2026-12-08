@@ -26,7 +26,7 @@ FOLDER = "mrv/vendas_liquidas"  # snh/raw/mrv/vendas_liquidas/load_id=<id>/plani
 FILE_NAME = "planilha_interativa.xlsx"
 
 
-def _run_dir() -> Path:
+def _run_dir(create: bool = True) -> Path:
     """LAKE_TMPDIR/<dag_id>/<run_id>/: os arquivos da execução, entre uma task e outra.
 
     shortcut: só funciona porque todo ambiente usa LocalExecutor com o LAKE_TMPDIR
@@ -35,7 +35,8 @@ def _run_dir() -> Path:
     ctx = get_current_context()
     run = re.sub(r"[^A-Za-z0-9_.-]", "_", ctx["run_id"])
     path = Path(os.environ.get("LAKE_TMPDIR") or "/tmp") / ctx["dag"].dag_id / run
-    path.mkdir(parents=True, exist_ok=True)
+    if create:
+        path.mkdir(parents=True, exist_ok=True)
     return path
 
 
@@ -193,7 +194,7 @@ def vendas_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro de
 
     @teardown  # roda sempre e não conta para o estado da execução
     def cleanup() -> None:
-        shutil.rmtree(_run_dir(), ignore_errors=True)
+        shutil.rmtree(_run_dir(create=False), ignore_errors=True)
 
     staged = upload_staging(verify_structural_data_drift(transform(upload_to_s3(extract()))))
     staged >> report() >> cleanup()
