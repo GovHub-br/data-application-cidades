@@ -31,5 +31,7 @@ from esperadas as e
 full outer join na_bronze as b on e.familia = b.familia and e.coluna = b.coluna
 where
     (e.coluna is null or b.coluna is null)
+    -- log vazio é cleansed que ainda não chegou (macros/fonte_ausente)
+    and exists (select 1 from esperadas)
     and coalesce(e.coluna, b.coluna)
     not in ('familia', 'saida', 'source_file', '_linha_origem', '_source_file', '_source_hash')

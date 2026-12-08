@@ -14,7 +14,10 @@ with
     )
 
 select 'linha 26 ausente da tabela de domínio' as problema
-where not exists (select 1 from linha_26)
+where
+    not exists (select 1 from linha_26)
+    -- tabela vazia é fonte que ainda não chegou (macros/fonte_ausente), não código reatribuído
+    and exists (select 1 from {{ ref("bronze_shpt_fgts_canal_tdom_linha") }})
 
 union all
 

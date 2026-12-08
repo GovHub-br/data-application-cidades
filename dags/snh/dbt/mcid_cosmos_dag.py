@@ -16,6 +16,10 @@ que depende dela.
 Os models da Reforma Casa Brasil rodam um por vez, no pool `pg_duckdb`, que o
 `dbt_project.yml` passa às tasks pelo `meta.cosmos.operator_kwargs`. O resto segue em
 paralelo.
+
+Fonte que ainda não chegou ao lake do ambiente não falha a task: a tabela fica como estava, ou
+nasce vazia (dbt/mcid/macros/fonte_ausente/). Para ver o que falta:
+`select * from lake._dbt_log where mensagem like 'FONTE AUSENTE%' order by executado_em desc`.
 """
 
 import os

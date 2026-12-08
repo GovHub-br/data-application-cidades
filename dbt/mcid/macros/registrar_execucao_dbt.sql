@@ -41,7 +41,9 @@
 
     {%- set pendentes = [] -%}
     {%- for r in results -%}
-        {%- if r.status | string not in ["success", "pass"] -%}
+        {%- if r.status | string not in ["success", "pass"] or (
+            r.message | string
+        ).startswith("FONTE AUSENTE") -%}
             {%- do pendentes.append(r) -%}
         {%- endif -%}
     {%- endfor -%}
