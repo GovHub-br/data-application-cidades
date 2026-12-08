@@ -84,12 +84,11 @@
         "host": "https://apicatalog.mziq.com",
         "extra": "{\"User-Agent\": \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36\", \"Accept\": \"application/json\", \"Content-Type\": \"application/json\", \"Origin\": \"https://ri.mrv.com.br\", \"Referer\": \"https://ri.mrv.com.br/\"}"
     },
-    "alphavantage": {
+    "b3": {
         "conn_type": "http",
-        "description": "API da Alpha Vantage (infomoney_imob): a chave no password, o ativo em symbol no extra",
-        "host": "https://www.alphavantage.co",
-        "password": "<api key>",
-        "extra": "{\"symbol\": \"<s\\u00edmbolo do ativo>\"}"
+        "description": "Estatísticas de índices da B3 (infomoney_imob): fechamentos diários do IMOB",
+        "host": "https://sistemaswebb3-listados.b3.com.br",
+        "extra": ""
     },
     "tesouro_imap": {
         "conn_type": "imap",

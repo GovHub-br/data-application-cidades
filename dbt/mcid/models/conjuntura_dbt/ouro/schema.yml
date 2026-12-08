@@ -193,6 +193,9 @@ models:
       - name: data
         description: >
           Primeiro dia do mês a que a observação se refere.
+        tests:
+          - not_null
+          - unique
       - name: concessoes_pf_rs_mi
         description: >
           Crédito imobiliário concedido a pessoa física no mês, em milhões
