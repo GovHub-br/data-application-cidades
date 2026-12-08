@@ -18,7 +18,7 @@
 #}
 {% snapshot snap_boletim_p3_novos_financiamentos_imobiliarios_por_banco_ %}
     {{ config(
-    target_schema='ouro',
+    schema='ouro',
     unique_key='chave',
     strategy='check',
     check_cols='all',

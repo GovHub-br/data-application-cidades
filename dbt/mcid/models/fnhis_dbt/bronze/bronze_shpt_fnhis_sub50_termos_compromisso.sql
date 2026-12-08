@@ -17,12 +17,12 @@
 -- ele mudar.
 {% set padrao = "s3://data-lake-mcid/snh/staging/**/FNHIS SUB 50 Painel_TG_*.parquet" %}
 {%- set arquivo = "s3://data-lake-mcid/__parse__" -%}
-{%- if execute -%}
+{%- if execute and not lake_tem_arquivo(padrao) -%}
+    {#- a materialização vê que o padrão não tem arquivo e trata a fonte como ausente -#}
+    {%- set arquivo = padrao -%}
+{%- elif execute -%}
     {%- set resultado = run_query("select " ~ arquivo_mais_recente(padrao) ~ " as arquivo") -%}
     {%- set arquivo = resultado.columns[0].values()[0] -%}
-    {%- if not arquivo -%}
-        {{ exceptions.raise_compiler_error("nenhum arquivo casou com " ~ padrao) }}
-    {%- endif -%}
 {%- endif %}
 
 select *

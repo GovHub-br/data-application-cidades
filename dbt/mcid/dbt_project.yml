@@ -112,14 +112,14 @@ seeds:
           frente: varchar
           faixa: varchar
           valor_col: varchar
-          piso: double
-          teto: double
+          piso: double precision
+          teto: double precision
       campos_obrigatorios:
         +column_types:
           modelo: varchar
           coluna: varchar
           obrigatoria: boolean
-          min_completude: double
+          min_completude: double precision
           origem: varchar
 
     # Seeds do Trabalho Social (trabalho_social_dbt): domínio de situação CAIXA × BB, réguas de
