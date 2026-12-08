@@ -160,13 +160,14 @@ def audit(root: Path) -> tuple[list[Finding], int, int]:
     )
 
 
-def auditar_ouro(root: Path) -> dict[str, list[str]]:
+def auditar_ouro(root: Path) -> dict[str, list[str]]:  # noqa: C901 - uma passada pelos YAML e SQL
     """Problemas de cada model da ouro; model sem problema fica de fora.
 
     A ouro é o que o painel e o catálogo mostram a quem não conhece o dado, e
     por isso é a única camada em que o contrato é exigido por inteiro.
     """
     achados: dict[str, list[str]] = {}
+    declarados: set[str] = set()
     for path in sorted(root.rglob("*.yml")):
         if "ouro" not in path.relative_to(root).parts:
             continue
@@ -197,6 +198,13 @@ def auditar_ouro(root: Path) -> dict[str, list[str]]:
                 problemas += [f"documentacao_{f.rule}" for f in check_text(path, nome, "", valor)]
             if problemas:
                 achados[nome] = problemas
+            declarados.add(nome)
+
+    # Model da ouro sem nenhuma entrada em YAML não aparece no laço acima e
+    # passaria pela catraca sem documentação alguma.
+    for sql in sorted(root.rglob("*.sql")):
+        if "ouro" in sql.relative_to(root).parts and sql.stem not in declarados:
+            achados[sql.stem] = ["sem_entrada_yaml"]
     return achados
 
 
