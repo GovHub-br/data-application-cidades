@@ -28,9 +28,10 @@ LOGINS = {
     "geavo": ("sftp_geavo", ("/home/caixa.geavo/GEAVO",), "/home/caixa.geavo"),
 }
 LAKE_CONN = "aws_default"
-# O storage do lake responde 429 (Too Many Requests) em rajada: o modo adaptativo do boto
-# espera mais entre as tentativas e reduz o ritmo das chamadas seguintes.
-LAKE_CLIENT = Config(retries={"mode": "adaptive", "max_attempts": 10})
+# O gateway do lake responde 429 (Too Many Requests) em rajada, com uma página HTML sem código
+# de erro do S3. Só o modo `legacy` do boto repete pelo status 429: `standard` e `adaptive`
+# olham o código e desistem na primeira. 8 repetições esperam uns 2 min em média (máx. ~4).
+LAKE_CLIENT = Config(retries={"mode": "legacy", "max_attempts": 8})
 # Erros do lake que passam sozinhos: vale tentar a task de novo, não esperar o dia seguinte
 TRANSIENT = {"429", "500", "503", "SlowDown", "Throttling", "InternalError", "RequestTimeout"}
 
