@@ -6,11 +6,13 @@ from airflow.providers.amazon.aws.hooks.s3 import S3Hook
 from airflow.providers.sftp.hooks.sftp import SFTPHook
 from airflow.sdk import Variable, dag, get_current_context, task
 from airflow.sdk.exceptions import AirflowFailException, AirflowSkipException
+from botocore.config import Config
+from botocore.exceptions import ClientError
 
 from plugins.datalake import contract
 from plugins.datalake.config import fail_fast_on_missing_config
 from plugins.datalake.keys import load_id
-from plugins.datalake.sftp import Control
+from plugins.datalake.sftp import Control, fresh_tmpdir
 from plugins.datalake.sftp import extract as extract_sftp
 from plugins.datalake.tasks import Lake, previous_rows, record, summary
 from plugins.datalake.tasks import transform as transform_key
@@ -26,12 +28,31 @@ LOGINS = {
     "geavo": ("sftp_geavo", ("/home/caixa.geavo/GEAVO",), "/home/caixa.geavo"),
 }
 LAKE_CONN = "aws_default"
+# O storage do lake responde 429 (Too Many Requests) em rajada: o modo adaptativo do boto
+# espera mais entre as tentativas e reduz o ritmo das chamadas seguintes.
+LAKE_CLIENT = Config(retries={"mode": "adaptive", "max_attempts": 10})
+# Erros do lake que passam sozinhos: vale tentar a task de novo, não esperar o dia seguinte
+TRANSIENT = {"429", "500", "503", "SlowDown", "Throttling", "InternalError", "RequestTimeout"}
 
 
 def _lake(dry_run: bool):
+    # a Config given to the hook replaces the config_kwargs of the connection Extra (the hook's
+    # wins in AwsConnectionWrapper): merge, so addressing_style and the like are kept
+    base = S3Hook(aws_conn_id=LAKE_CONN).conn_config.botocore_config
     return Lake(
-        S3Hook(aws_conn_id=LAKE_CONN), Variable.get("lake_bucket"), "dryrun/" if dry_run else ""
+        S3Hook(aws_conn_id=LAKE_CONN, config=base.merge(LAKE_CLIENT) if base else LAKE_CLIENT),
+        Variable.get("lake_bucket"),
+        "dryrun/" if dry_run else "",
     )
+
+
+def _transient(error: Exception) -> bool:
+    if isinstance(error, ClientError):
+        response = error.response or {}
+        code = str(response.get("Error", {}).get("Code", ""))
+        status = str(response.get("ResponseMetadata", {}).get("HTTPStatusCode", ""))
+        return code in TRANSIENT or status in TRANSIENT
+    return isinstance(error, (TimeoutError, ConnectionError))
 
 
 @dag(
@@ -67,8 +88,12 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
         ctx = get_current_context()
         dry = bool(ctx["params"]["dry_run"])
         forced = tuple(ctx["params"]["files"] or ())
-        result = {"keys": [], "errors": [], "unsupported": [], "duplicates": []}
+        result = {"keys": [], "errors": [], "unsupported": [], "duplicates": [], "rejected": []}
+        # max_active_runs=1: no other run of this DAG uses the folder while it is emptied
+        tmpdir = fresh_tmpdir(os.environ.get("LAKE_TMPDIR"), "sftp_ingest_dag")
         real = _lake(False)  # the control is read from the real lake even in the dry run
+        # one Control for every login: its log is read from the lake once per run, not per login
+        control = Control(real.hook, real.bucket, ctx["run_id"], write=not dry)
 
         for conn_id, folders, root in LOGINS.values():  # one login after the other
             files = tuple(f for f in forced if f.startswith(tuple(d + "/" for d in folders)))
@@ -80,16 +105,28 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
                     part = extract_sftp(
                         sftp,
                         _lake(dry).upload_arquivo,
-                        Control(real.hook, real.bucket, ctx["run_id"], write=not dry),
+                        control,
                         load_id(ctx["dag_run"].run_after),  # the same on a retry: same keys
                         md5_file,
-                        tmpdir=os.environ.get("LAKE_TMPDIR"),
+                        tmpdir=tmpdir,
                         limit=int(ctx["params"]["limit"] or 0),
                         folders=folders,
                         files=files,
                         root=root,
                     )
             except Exception as error:  # noqa: BLE001 — `report` fails the run
+                ti = ctx["ti"]
+                # Only the SSH session, the control read and the listing get here (`_one` raises
+                # nothing per file), so nothing of this login landed. With nothing landed by the
+                # earlier logins either, failing the task lets the Airflow retry it instead of
+                # leaving it for the next day; otherwise a retry would skip what landed and
+                # `transform` would never see it.
+                if (
+                    _transient(error)
+                    and not result["keys"]
+                    and ti.try_number <= getattr(ti, "max_tries", 0)
+                ):
+                    raise
                 result["errors"].append(f"{conn_id}: {type(error).__name__}: {error}"[:500])
                 continue
             for name, items in part.items():

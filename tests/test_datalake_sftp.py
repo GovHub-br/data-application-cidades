@@ -4,6 +4,7 @@ import io
 import re
 import stat
 import zipfile
+from pathlib import Path
 from types import SimpleNamespace
 
 import pyarrow.parquet as pq
@@ -49,9 +50,10 @@ class FakeSftp:
 
 
 class FakeControl:
-    def __init__(self, events, seen=(), hashes=()):
+    def __init__(self, events, seen=(), hashes=(), rejected=()):
         self.events, self.seen, self.known = events, set(seen), set(hashes)
-        self.rows = []
+        self.refused = set(rejected)
+        self.rows, self.hashed = [], []
 
     def ingested(self):
         return self.seen
@@ -59,8 +61,12 @@ class FakeControl:
     def hashes(self):
         return self.known
 
+    def rejected_hashes(self):
+        return self.refused
+
     def ingest(self, path, key, size, mtime, file_hash, status, error=None):
         self.rows.append((path, key, status))
+        self.hashed.append((path, file_hash, status))
 
     def mask(self, key, rec, source_hash, landed_hash):
         self.events.append(("mask", key, rec["status"]))
@@ -101,10 +107,17 @@ def test_masks_before_upload_and_the_original_never_lands(sftp_mod):
     assert ctl.rows == [("/home/fabrica/GEFUS/X.csv", key, "success")]
 
 
-def test_a_file_that_cannot_be_masked_does_not_land(sftp_mod):
-    result, landed, _, ctl, _ = run(sftp_mod, {"/home/fabrica/GEFUS/X.txt": b"sem colunas\n"})
-    assert not landed and result["errors"] and "header" in result["errors"][0]
-    assert ctl.rows[0][2] == "error"
+def test_a_file_that_cannot_be_masked_does_not_land_and_is_rejected_with_its_hash(sftp_mod):
+    import hashlib
+
+    content = b"sem colunas\n"
+    result, landed, _, ctl, _ = run(sftp_mod, {"/home/fabrica/GEFUS/X.txt": content})
+    assert not landed and not result["errors"]
+    [refused] = result["rejected"]
+    assert "header" in refused and hashlib.md5(content).hexdigest() in refused
+    assert ctl.hashed == [
+        ("/home/fabrica/GEFUS/X.txt", hashlib.md5(content).hexdigest(), "rejected")
+    ]
 
 
 def test_xls_seen_and_duplicates_are_not_landed(sftp_mod):
@@ -181,6 +194,35 @@ def test_a_missing_folder_is_an_error_and_the_others_go_on(sftp_mod):
     [error] = result["errors"]
     assert error.startswith("/home/sumiu: pasta inexistente")
     assert result["keys"] == [f"snh/raw/sftp/fabrica/GEFUS/load_id={LOAD}/X.csv"]
+
+
+def test_a_dropped_session_while_listing_keeps_what_landed(sftp_mod):
+    """Sessão SSH que cai vira SSHException no paramiko, que não é OSError: escapando do
+    `extract`, as chaves que a pasta anterior já pousou nunca chegariam ao `transform`."""
+    import paramiko
+    from scripts.lake_utils import md5_file
+
+    sftp = FakeSftp(
+        {
+            "/home/fabrica/Analise_SNH/a.csv": b"A;B\n1;2\n",
+            "/home/fabrica/GEFUS/b.csv": b"A;B\n3;4\n",
+        }
+    )
+    real = sftp.list_directory_with_attr
+
+    def listing(folder):
+        if folder.startswith("/home/fabrica/GEFUS"):
+            raise paramiko.SSHException("Server connection dropped: ")
+        return real(folder)
+
+    sftp.list_directory_with_attr = listing
+    folders = ("/home/fabrica/Analise_SNH", "/home/fabrica/GEFUS")
+    result = sftp_mod.extract(
+        sftp, lambda f, k: None, FakeControl([]), LOAD, md5_file, folders=folders
+    )
+    assert result["keys"] == [f"snh/raw/sftp/fabrica/Analise_SNH/load_id={LOAD}/a.csv"]
+    [error] = result["errors"]
+    assert error.startswith("/home/fabrica/GEFUS: ") and "SSHException" in error
 
 
 def test_access_lands_one_csv_per_table(sftp_mod, monkeypatch, tmp_path):
@@ -366,3 +408,226 @@ def test_jailed_login_talks_to_the_server_without_root(sftp_mod):
     assert sftp.downloads == ["/GEAVO/x.csv"]
     assert result["keys"] == [f"snh/raw/sftp/caixa.geavo/GEAVO/load_id={LOAD}/x.csv"]
     assert ctl.rows[0][0] == "/home/caixa.geavo/GEAVO/x.csv"
+
+
+def test_reading_the_control_does_not_head_each_file(sftp_mod):
+    """get_key faz um HeadObject antes do GET; com um Parquet por arquivo ingerido, isso
+    dobrava a rajada de chamadas no começo do extract e o storage respondia 429."""
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    class NoHead(FakeS3):
+        def get_key(self, key, bucket):
+            raise AssertionError("HeadObject")
+
+    s3 = NoHead()
+    sftp_mod.Control(s3, "bucket", "run").ingest("p", None, 1, 1, "h", "success")
+    assert sftp_mod.Control(s3, "bucket", "run2").hashes() == {"h"}
+
+
+def test_one_control_serves_both_logins_and_stays_current(sftp_mod):
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    s3 = FakeS3()
+    ctl = sftp_mod.Control(s3, "bucket", "run")
+    assert ctl.hashes() == set()  # read once, at the first login
+    ctl.ingest("/home/fabrica/GEFUS/a.csv", "k", 1, 1, "h", "success")
+    assert ctl.hashes() == {"h"} and ctl.ingested() == {("/home/fabrica/GEFUS/a.csv", 1)}
+
+
+def test_land_frees_the_zip_and_the_masked_originals(sftp_mod, tmp_path):
+    """O disco do worker acabou com o CadÚnico: o zip e os membros já mascarados saem do
+    disco assim que algo os substitui."""
+    zipped = tmp_path / "P.zip"
+    with zipfile.ZipFile(zipped, "w") as z:
+        z.writestr("A.csv", f"CPF;NOME\n{CPF};Ana\n")
+        z.writestr("B.csv", "COD;VALOR\n1;2\n")  # sem PII: o próprio membro sobe
+    landed = sftp_mod._land(str(zipped), "P.zip", "sftp/fabrica/GEFUS", LOAD, str(tmp_path))
+    assert not zipped.exists()
+    files = {Path(path).name: rec["status"] for _, path, rec in landed}
+    assert files == {"A.csv.masked.csv": "masked", "B.csv": "skipped_no_pii"}
+    left = {p.name for p in tmp_path.rglob("*") if p.is_file()}
+    assert left == {"A.csv.masked.csv", "B.csv"}
+
+
+def test_a_zip_that_is_not_a_zip_is_rejected_not_an_error(sftp_mod):
+    result, landed, _, ctl, _ = run(sftp_mod, {"/home/fabrica/GEFUS/A.TXT.zip": b"texto"})
+    assert not landed and not result["errors"]
+    assert "BadZipFile" in result["rejected"][0] and ctl.rows[0][2] == "rejected"
+
+
+def test_the_same_bytes_re_sent_stay_rejected_and_new_bytes_land(sftp_mod):
+    import hashlib
+
+    bad = b"texto"
+    result, landed, _, ctl, _ = run(
+        sftp_mod,
+        {"/home/fabrica/GEFUS/A.TXT.zip": bad, "/home/fabrica/GEFUS/B.csv": b"COD;VALOR\n1;2\n"},
+        rejected={hashlib.md5(bad).hexdigest()},
+    )
+    assert "reenviado sem correção" in result["rejected"][0]
+    assert list(landed) == [f"snh/raw/sftp/fabrica/GEFUS/load_id={LOAD}/B.csv"]
+
+
+def test_forcing_a_file_skips_the_refusal(sftp_mod):
+    """Depois de uma correção do nosso lado (ex.: mapa posicional), `files` reingere."""
+    import hashlib
+
+    good = b"COD;VALOR\n1;2\n"
+    result, landed, _, _, _ = run(
+        sftp_mod,
+        {"/home/fabrica/GEFUS/B.csv": good},
+        force=("/home/fabrica/GEFUS/B.csv",),
+        rejected={hashlib.md5(good).hexdigest()},
+    )
+    assert landed and not result["rejected"]
+
+
+def test_bytes_that_landed_after_a_refusal_are_a_duplicate_not_rejected(sftp_mod):
+    """Recusado, depois reingerido pelo `files`: os mesmos bytes noutro caminho já estão no
+    lake, então são duplicados, e não "reenviado sem correção"."""
+    import hashlib
+
+    from scripts.lake_utils import md5_file
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    good, s3 = b"COD;VALOR\n1;2\n", FakeS3()
+    sftp_mod.Control(s3, "bucket", "run1").ingest(
+        "/home/fabrica/GEFUS/A.csv", None, 14, 100, hashlib.md5(good).hexdigest(), "rejected"
+    )
+
+    def extract(run_id, files, force=()):
+        ctl = sftp_mod.Control(s3, "bucket", run_id)
+        folders = ("/home/fabrica/GEFUS",)
+        return sftp_mod.extract(
+            FakeSftp(files), lambda f, k: None, ctl, LOAD, md5_file, folders=folders, files=force
+        )
+
+    forced = extract("run2", {"/home/fabrica/GEFUS/A.csv": good}, ("/home/fabrica/GEFUS/A.csv",))
+    assert forced["keys"]
+    files = {"/home/fabrica/GEFUS/A.csv": good, "/home/fabrica/GEFUS/NOVO/A.csv": good}
+    again = extract("run3", files)
+    assert again["duplicates"] == ["/home/fabrica/GEFUS/NOVO/A.csv"] and not again["rejected"]
+
+
+def test_control_keeps_rejected_apart_and_skips_them_by_path_and_mtime(sftp_mod):
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    s3 = FakeS3()
+    sftp_mod.Control(s3, "bucket", "run").ingest(
+        "/home/fabrica/GEFUS/A.zip", None, 5, 100, "ruim", "rejected", "BadZipFile"
+    )
+    ctl = sftp_mod.Control(s3, "bucket", "run2")
+    assert ctl.rejected_hashes() == {"ruim"} and ctl.hashes() == set()
+    assert ctl.ingested() == {("/home/fabrica/GEFUS/A.zip", 100)}  # not downloaded again
+
+
+def test_report_lists_rejected_without_failing(tasks):
+    body, failed, notable = tasks.summary(
+        {"keys": [], "rejected": ["/x.zip (md5 h): BadZipFile"]}, []
+    )
+    assert not failed and notable and "pedir reenvio à CAIXA" in body
+
+
+def test_fresh_tmpdir_drops_what_a_killed_worker_left(sftp_mod, tmp_path):
+    left = tmp_path / "sftp_ingest_dag" / "tmpabc" / "CADUNICO.TXT"
+    left.parent.mkdir(parents=True)
+    left.write_text("x")
+    other = tmp_path / "outra_dag.txt"
+    other.write_text("fica")
+    path = sftp_mod.fresh_tmpdir(str(tmp_path), "sftp_ingest_dag")
+    assert Path(path).is_dir() and not any(Path(path).iterdir()) and other.exists()
+
+
+def test_a_gzip_named_zip_lands_as_the_text_inside(sftp_mod):
+    """Os ANDAMENTO_OBRA_*.TXT.zip de ANTERIORES/ são gzip (1f 8b), não zips quebrados."""
+    import gzip
+
+    content = gzip.compress(f"CPF;NOME\n{CPF};Ana\n".encode())
+    result, landed, _, _, _ = run(sftp_mod, {"/home/fabrica/GEFUS/A.TXT.zip": content})
+    key = f"snh/raw/sftp/fabrica/GEFUS/load_id={LOAD}/A.TXT"
+    assert result["keys"] == [key] and not result["rejected"] and not result["errors"]
+    assert CPF.encode() not in landed[key]
+
+
+def test_a_truncated_gzip_is_rejected(sftp_mod):
+    import gzip
+
+    cut = gzip.compress(b"CPF;NOME\n" * 1000)[:40]
+    result, landed, _, _, _ = run(sftp_mod, {"/home/fabrica/GEFUS/A.TXT.zip": cut})
+    assert not landed and "EOFError" in result["rejected"][0]
+
+
+def test_an_empty_member_of_a_zip_is_skipped(sftp_mod):
+    """FDS/Legislacao.zip tem um .xlsx de 0 byte; os outros membros pousam."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("vazio.xlsx", b"")
+        z.writestr("A.csv", "COD;VALOR\n1;2\n")
+    result, _, _, _, _ = run(sftp_mod, {"/home/fabrica/GEFUS/L.zip": buf.getvalue()})
+    assert result["keys"] == [f"snh/raw/sftp/fabrica/GEFUS/load_id={LOAD}/L.zip/A.csv"]
+    assert not result["rejected"] and not result["errors"]
+
+
+def test_our_own_value_errors_stay_errors_not_rejected(sftp_mod, monkeypatch):
+    """UnicodeDecodeError, ArrowInvalid... são ValueError, mas podem ser bug nosso."""
+
+    def broken(src, key):
+        raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "bug nosso")
+
+    monkeypatch.setattr(sftp_mod, "mask_file", broken)
+    result, _, _, ctl, _ = run(sftp_mod, {"/home/fabrica/GEFUS/X.csv": b"A;B\n1;2\n"})
+    assert not result["rejected"] and "UnicodeDecodeError" in result["errors"][0]
+    assert ctl.rows[0][2] == "error"
+
+
+def test_a_full_disk_fails_that_file_and_the_others_land(sftp_mod, monkeypatch):
+    """Em prod (07/12) o mkdtemp deu ENOSPC fora do try e derrubou o login inteiro."""
+    real, calls = sftp_mod.tempfile.TemporaryDirectory, []
+
+    def flaky(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 2:
+            raise OSError(28, "No space left on device")
+        return real(*args, **kwargs)
+
+    # only the workdir of `_one`: the masking makes its own temporary files
+    fake = SimpleNamespace(TemporaryDirectory=flaky, gettempdir=sftp_mod.tempfile.gettempdir)
+    monkeypatch.setattr(sftp_mod, "tempfile", fake)
+    files = {f"/home/fabrica/GEFUS/{n}.csv": f"A;B\n{n};2\n".encode() for n in ("a", "b", "c")}
+    result, landed, _, _, _ = run(sftp_mod, files)
+    assert sorted(k.rsplit("/", 1)[-1] for k in landed) == ["a.csv", "c.csv"]
+    [error] = result["errors"]
+    assert error.startswith("/home/fabrica/GEFUS/b.csv: OSError")
+
+
+def test_a_failing_control_write_does_not_drop_the_login(sftp_mod):
+    """A linha de erro (ou de formato sem suporte) recebendo 429 não pode escapar do arquivo."""
+
+    class Throttled(FakeControl):
+        def ingest(self, path, key, size, mtime, file_hash, status, error=None):
+            if status in ("error", "unsupported"):
+                raise RuntimeError("429")
+            super().ingest(path, key, size, mtime, file_hash, status, error)
+
+    from scripts.lake_utils import md5_file
+
+    sftp = FakeSftp(
+        {
+            "/home/fabrica/GEFUS/a.csv": b"A;B\n1;2\n",
+            "/home/fabrica/GEFUS/b.xls": b"x",
+            "/home/fabrica/GEFUS/c.csv": b"A;B\n3;4\n",
+        }
+    )
+    real = sftp.retrieve_file
+
+    def boom(path, local):
+        if path.endswith("c.csv"):
+            raise ConnectionError("caiu")
+        real(path, local)
+
+    sftp.retrieve_file = boom
+    result = sftp_mod.extract(
+        sftp, lambda f, k: None, Throttled([]), LOAD, md5_file, folders=("/home/fabrica/GEFUS",)
+    )
+    assert result["keys"] == [f"snh/raw/sftp/fabrica/GEFUS/load_id={LOAD}/a.csv"]
+    assert len(result["errors"]) == 2 and result["unsupported"] == ["/home/fabrica/GEFUS/b.xls"]
