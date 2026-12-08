@@ -12,7 +12,7 @@ mtime but the same hash: still rejected; a new hash: ingested as any new file.
 
 from __future__ import annotations
 
-import csv
+import gzip
 import json
 import os
 import shutil
@@ -25,7 +25,14 @@ from pathlib import Path
 from typing import Callable, Iterator, Optional
 
 from plugins.datalake.keys import LAKE_ROOT, raw_key
-from plugins.datalake.masking import ACCESS, EXCEL, TABULAR, export_access, mask_file
+from plugins.datalake.masking import (
+    ACCESS,
+    EXCEL,
+    TABULAR,
+    NoColumnsError,
+    export_access,
+    mask_file,
+)
 from plugins.datalake.tasks import read_rows, write_rows
 
 SUPPORTED = TABULAR | EXCEL | ACCESS | {".zip"}
@@ -37,10 +44,12 @@ INGEST_PREFIX = f"{LAKE_ROOT}_controle/ingest_log/"
 MASKING_PREFIX = f"{LAKE_ROOT}_controle/masking_log/"
 MASKING_FIELDS = ["execution_id", "minio_key", "file_name", "source_hash", "masked_hash",
                   "masked_columns", "registros_total", "registros_alterados", "status"]  # fmt: skip
-# Errors of the delivered content: trying again the same bytes gives the same error. Disk,
-# network and lake errors (OSError, ClientError...) are not here: those stay `error` and are
-# tried again on the next run.
-INVALID_CONTENT = (zipfile.BadZipFile, EOFError, NotImplementedError, ValueError, csv.Error)
+# Errors that only the CAIXA can fix: a broken or truncated archive, a text without columns.
+# Not ValueError as a whole (UnicodeDecodeError, ArrowInvalid... can be our bug) nor
+# NotImplementedError (a zip method Python cannot read is our limit): those stay `error`,
+# fail the run and are tried again once fixed, as do disk, network and lake errors.
+INVALID_CONTENT = (zipfile.BadZipFile, gzip.BadGzipFile, EOFError, NoColumnsError)
+GZIP_MAGIC = b"\x1f\x8b"
 REJECTED = "rejected"
 
 
@@ -138,6 +147,11 @@ def fresh_tmpdir(base: Optional[str], name: str) -> str:
     return path
 
 
+def _is_gzip(path: str) -> bool:
+    with open(path, "rb") as f:
+        return f.read(2) == GZIP_MAGIC
+
+
 def _discard(path: str) -> None:
     """Frees disk as soon as a temporary file is no longer needed: the CadÚnico arrives with
     tens of GB, and the worker disk ran out holding the zip, its members and the masked copies."""
@@ -156,12 +170,22 @@ def _land(
     else stands for it (the zip members, the Access tables, the masked copy).
     """
     ext = Path(name).suffix.lower()
+    if ext == ".zip" and _is_gzip(local):
+        # the ANDAMENTO_OBRA_*.TXT.zip of GEFUS/ANTERIORES are gzip named .zip: X.TXT.zip
+        # lands as X.TXT, like the plain .TXT of the same series
+        plain = os.path.join(workdir, Path(name).stem)
+        with gzip.open(local, "rb") as src, open(plain, "wb") as dst:
+            shutil.copyfileobj(src, dst, 1 << 20)
+        _discard(local)
+        return _land(plain, Path(name).stem, folder, load, workdir)
     if ext == ".zip":
         with zipfile.ZipFile(local) as archive:
-            members = [
-                m
-                for m in sorted(archive.namelist())
-                if not m.endswith("/") and Path(m).suffix.lower() in SUPPORTED - {".zip"}
+            members = [  # an empty member (a 0-byte .xlsx in FDS/Legislacao.zip) is skipped
+                i.filename
+                for i in sorted(archive.infolist(), key=lambda i: i.filename)
+                if i.file_size
+                and not i.is_dir()
+                and Path(i.filename).suffix.lower() in SUPPORTED - {".zip"}
             ]
             inner = [(m, archive.extract(m, os.path.join(workdir, "zip"))) for m in members]
         _discard(local)
@@ -191,12 +215,16 @@ def _reject(control, result, entry, file_hash, message) -> None:
 def _one(
     sftp, upload, control, load, md5, tmpdir, entry, known_hashes, result, root="", rejected=None
 ) -> None:
-    """Download, mask and land one delivered file; a failure is collected, never raised."""
+    """Download, mask and land one delivered file; a failure is collected, never raised.
+
+    Nothing of one file may escape: an exception here drops the whole login in the DAG, and
+    a retry would skip what this login already landed, so `transform` never sees its keys.
+    """
     path, size, mtime = entry
     rejected = set() if rejected is None else rejected
-    with tempfile.TemporaryDirectory(dir=tmpdir) as workdir:
-        local = os.path.join(workdir, Path(path).name)
-        try:
+    try:  # the workdir too: a full disk fails this file, not the login
+        with tempfile.TemporaryDirectory(dir=tmpdir) as workdir:
+            local = os.path.join(workdir, Path(path).name)
             sftp.retrieve_file(path.removeprefix(root), local)  # the server path
             file_hash = md5(local)
             if file_hash in rejected:  # re-sent, but the same bytes that were refused
@@ -219,9 +247,12 @@ def _one(
             control.ingest(path, first, size, mtime, file_hash, "success")
             known_hashes.add(file_hash)
             result["keys"] += [key for key, _, _ in landed]
-        except Exception as error:  # noqa: BLE001 — the run fails at the end, in `report`
-            result["errors"].append(f"{path}: {type(error).__name__}: {error}"[:500])
+    except Exception as error:  # noqa: BLE001 — the run fails at the end, in `report`
+        result["errors"].append(f"{path}: {type(error).__name__}: {error}"[:500])
+        try:  # an error row is not counted by ingested(): losing one changes nothing
             control.ingest(path, None, size, mtime, None, "error", str(error)[:500])
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def extract(
@@ -273,7 +304,10 @@ def extract(
                 continue
             if ext in UNSUPPORTED:
                 result["unsupported"].append(path)
-                control.ingest(path, None, size, mtime, None, "unsupported")
+                try:  # not recorded: listed again tomorrow, nothing lost
+                    control.ingest(path, None, size, mtime, None, "unsupported")
+                except Exception as error:  # noqa: BLE001 — out of `_one`, it would drop the login
+                    result["errors"].append(f"{path}: {type(error).__name__}: {error}"[:500])
                 continue
             if limit and done >= limit:
                 return result

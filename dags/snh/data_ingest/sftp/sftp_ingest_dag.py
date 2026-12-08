@@ -36,8 +36,11 @@ TRANSIENT = {"429", "500", "503", "SlowDown", "Throttling", "InternalError", "Re
 
 
 def _lake(dry_run: bool):
+    # a Config given to the hook replaces the config_kwargs of the connection Extra (the hook's
+    # wins in AwsConnectionWrapper): merge, so addressing_style and the like are kept
+    base = S3Hook(aws_conn_id=LAKE_CONN).conn_config.botocore_config
     return Lake(
-        S3Hook(aws_conn_id=LAKE_CONN, config=LAKE_CLIENT),
+        S3Hook(aws_conn_id=LAKE_CONN, config=base.merge(LAKE_CLIENT) if base else LAKE_CLIENT),
         Variable.get("lake_bucket"),
         "dryrun/" if dry_run else "",
     )
@@ -113,9 +116,11 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
                     )
             except Exception as error:  # noqa: BLE001 — `report` fails the run
                 ti = ctx["ti"]
-                # nothing landed yet in this try: failing the task lets the Airflow retry it
-                # (retry_delay) instead of leaving the login for the next day. Once something
-                # landed, a retry would skip it and `transform` would never see its keys.
+                # Only the SSH session, the control read and the listing get here (`_one` raises
+                # nothing per file), so nothing of this login landed. With nothing landed by the
+                # earlier logins either, failing the task lets the Airflow retry it instead of
+                # leaving it for the next day; otherwise a retry would skip what landed and
+                # `transform` would never see it.
                 if (
                     _transient(error)
                     and not result["keys"]
