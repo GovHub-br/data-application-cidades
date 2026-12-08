@@ -85,9 +85,12 @@ class Gate:
 def read_rows(hook, bucket: str, prefix: str) -> list[dict]:
     """Every row of the control Parquets below `prefix`."""
     # shortcut: reads every control file on each call; partition by folder if it grows large
+    # GetObject direto: o S3Hook.get_key faz um HeadObject antes de cada leitura (obj.load()),
+    # o que dobra as chamadas e já levou o storage a responder 429 (Too Many Requests)
+    client = hook.get_conn()
     rows = []
     for key in hook.list_keys(bucket, prefix) or []:
-        body = hook.get_key(key, bucket).get()["Body"].read()
+        body = client.get_object(Bucket=bucket, Key=key)["Body"].read()
         # sem threads: arquivos pequenos, e o pool do read_table aborta o processo na saída
         rows += pq.read_table(io.BytesIO(body), use_threads=False).to_pylist()
     return rows

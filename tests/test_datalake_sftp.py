@@ -4,6 +4,7 @@ import io
 import re
 import stat
 import zipfile
+from pathlib import Path
 from types import SimpleNamespace
 
 import pyarrow.parquet as pq
@@ -366,3 +367,42 @@ def test_jailed_login_talks_to_the_server_without_root(sftp_mod):
     assert sftp.downloads == ["/GEAVO/x.csv"]
     assert result["keys"] == [f"snh/raw/sftp/caixa.geavo/GEAVO/load_id={LOAD}/x.csv"]
     assert ctl.rows[0][0] == "/home/caixa.geavo/GEAVO/x.csv"
+
+
+def test_reading_the_control_does_not_head_each_file(sftp_mod):
+    """get_key faz um HeadObject antes do GET; com um Parquet por arquivo ingerido, isso
+    dobrava a rajada de chamadas no começo do extract e o storage respondia 429."""
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    class NoHead(FakeS3):
+        def get_key(self, key, bucket):
+            raise AssertionError("HeadObject")
+
+    s3 = NoHead()
+    sftp_mod.Control(s3, "bucket", "run").ingest("p", None, 1, 1, "h", "success")
+    assert sftp_mod.Control(s3, "bucket", "run2").hashes() == {"h"}
+
+
+def test_one_control_serves_both_logins_and_stays_current(sftp_mod):
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    s3 = FakeS3()
+    ctl = sftp_mod.Control(s3, "bucket", "run")
+    assert ctl.hashes() == set()  # read once, at the first login
+    ctl.ingest("/home/fabrica/GEFUS/a.csv", "k", 1, 1, "h", "success")
+    assert ctl.hashes() == {"h"} and ctl.ingested() == {("/home/fabrica/GEFUS/a.csv", 1)}
+
+
+def test_land_frees_the_zip_and_the_masked_originals(sftp_mod, tmp_path):
+    """O disco do worker acabou com o CadÚnico: o zip e os membros já mascarados saem do
+    disco assim que algo os substitui."""
+    zipped = tmp_path / "P.zip"
+    with zipfile.ZipFile(zipped, "w") as z:
+        z.writestr("A.csv", f"CPF;NOME\n{CPF};Ana\n")
+        z.writestr("B.csv", "COD;VALOR\n1;2\n")  # sem PII: o próprio membro sobe
+    landed = sftp_mod._land(str(zipped), "P.zip", "sftp/fabrica/GEFUS", LOAD, str(tmp_path))
+    assert not zipped.exists()
+    files = {Path(path).name: rec["status"] for _, path, rec in landed}
+    assert files == {"A.csv.masked.csv": "masked", "B.csv": "skipped_no_pii"}
+    left = {p.name for p in tmp_path.rglob("*") if p.is_file()}
+    assert left == {"A.csv.masked.csv", "B.csv"}

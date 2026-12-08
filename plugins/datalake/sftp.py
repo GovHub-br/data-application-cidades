@@ -92,8 +92,10 @@ class Control:
         now = datetime.now(timezone.utc)
         row = (path, Path(path).name, size, datetime.fromtimestamp(mtime, timezone.utc),
                file_hash, key, status, error, now, now)  # fmt: skip
-        write_rows(self.hook, self.bucket, INGEST_PREFIX, self.execution_id, path,
-                   [dict(zip(INGEST_FIELDS, row))])  # fmt: skip
+        record = dict(zip(INGEST_FIELDS, row))
+        write_rows(self.hook, self.bucket, INGEST_PREFIX, self.execution_id, path, [record])
+        if "_log" in self.__dict__:  # the same Control serves every login: keep it current
+            self._log.append(record)
 
     def mask(self, key: str, rec: dict, source_hash: str, landed_hash: str) -> None:
         """Written BEFORE the upload: no object reaches raw without a masking record."""
@@ -106,27 +108,48 @@ class Control:
                    [dict(zip(MASKING_FIELDS, row))])  # fmt: skip
 
 
+def _discard(path: str) -> None:
+    """Frees disk as soon as a temporary file is no longer needed: the CadÚnico arrives with
+    tens of GB, and the worker disk ran out holding the zip, its members and the masked copies."""
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+
+
 def _land(
     local: str, name: str, folder: str, load: str, workdir: str
 ) -> list[tuple[str, str, dict]]:
-    """(raw key, local file to upload, masking record) of one delivered file."""
+    """(raw key, local file to upload, masking record) of one delivered file.
+
+    `local` is consumed: the caller has already hashed it, so it is removed once something
+    else stands for it (the zip members, the Access tables, the masked copy).
+    """
     ext = Path(name).suffix.lower()
     if ext == ".zip":
-        out = []
         with zipfile.ZipFile(local) as archive:
-            for member in sorted(archive.namelist()):
-                if member.endswith("/") or Path(member).suffix.lower() not in SUPPORTED - {".zip"}:
-                    continue
-                inner = archive.extract(member, os.path.join(workdir, "zip"))
-                out += _land(inner, f"{name}/{member}", folder, load, workdir)
+            members = [
+                m
+                for m in sorted(archive.namelist())
+                if not m.endswith("/") and Path(m).suffix.lower() in SUPPORTED - {".zip"}
+            ]
+            inner = [(m, archive.extract(m, os.path.join(workdir, "zip"))) for m in members]
+        _discard(local)
+        out = []
+        for member, path in inner:
+            out += _land(path, f"{name}/{member}", folder, load, workdir)
         return out
     if ext in ACCESS:
+        tables = export_access(local, workdir)
+        _discard(local)
         return [
             (raw_key(folder, f"{name}/{table}.csv", load), path, rec)
-            for table, path, rec in export_access(local, workdir)
+            for table, path, rec in tables
         ]
     key = raw_key(folder, name, load)
     path, rec = mask_file(local, key)
+    if path != local:  # masked: the copy stands for the original; no PII: the original goes up
+        _discard(local)
     return [(key, path, rec)]
 
 
