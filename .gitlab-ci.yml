@@ -1,8 +1,8 @@
 # Pipeline do repositório snh-dags (GitLab do MCid). A VPN impede o GitHub de
 # alcançar o GitLab, então o próprio GitLab busca a branch prod do GitHub (repo
-# público) e força o push para a branch hmg, que é a produção do MCid. A prod só
-# avança por PR vindo da main depois da validação no homolog do lab.
-# Roda só pelo schedule (CI/CD → Schedules).
+# público) e leva para a branch hmg, que é a produção do MCid, só o que o Airflow
+# usa (PASTAS). A prod só avança por PR vindo da main depois da validação no
+# homolog do lab. Roda só pelo schedule (CI/CD → Schedules).
 
 mirror-github:
   tags:
@@ -14,8 +14,20 @@ mirror-github:
     - if: $CI_PIPELINE_SOURCE == "schedule"
   variables:
     GIT_STRATEGY: none
+    # Entradas da raiz da prod que vão para a hmg; docs-pages, infra, tests etc. ficam no GitHub.
+    PASTAS: .gitlab-ci.yml LICENSE README.md contracts dags dbt helpers plugins scripts
   script:
-    - git clone --bare --single-branch --branch prod https://github.com/GovHub-br/data-application-cidades.git repo.git
+    - git clone --bare --depth 1 --branch prod https://github.com/GovHub-br/data-application-cidades.git repo.git
     - cd repo.git
     # MIRROR_TOKEN: project access token com write_repository, em CI/CD → Variables
-    - git push --force "https://oauth2:${MIRROR_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git" prod:hmg
+    - gitlab="https://oauth2:${MIRROR_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+    - git fetch --depth 1 "$gitlab" hmg
+    - arvore=$(git ls-tree prod -- $PASTAS | git mktree)
+    - |
+      if [ "$arvore" = "$(git rev-parse 'FETCH_HEAD^{tree}')" ]; then
+        echo "hmg já tem o conteúdo da prod $(git rev-parse prod)"
+        exit 0
+      fi
+    # Um commit por mudança, em cima da hmg: o push não precisa de --force
+    - commit=$(git -c user.name=mirror-github -c user.email=mirror-github@noreply commit-tree "$arvore" -p FETCH_HEAD -m "prod $(git rev-parse prod)" -m "https://github.com/GovHub-br/data-application-cidades/commit/$(git rev-parse prod)")
+    - git push "$gitlab" "$commit:refs/heads/hmg"
