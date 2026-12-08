@@ -22,6 +22,7 @@ escopo:
   sigla: MCID
   projetos_dbt: [mcid]
   grupos_dag:
+    - snh
     - data_ingest/abecip
     - data_ingest/bacen
     - data_ingest/fgv
@@ -173,13 +174,13 @@ linhas:
     fundo: FAR / OGU
     publico: Faixas 1 e 2, urbana
     curador: DPH
-    dominio: empreendimento_far
+    dominio: far
   - nome: Entidades
     vertente: Subsidiada
     fundo: FDS / OGU
     publico: Faixa 1 urbana, via entidades organizadoras
     curador: DPSM
-    dominio: entidades
+    dominio: fds
   - nome: Rural (PNHR)
     vertente: Subsidiada
     fundo: OGU
@@ -279,7 +280,7 @@ dominios:
         lancamentos,
       ]
 
-  - slug: empreendimento_far
+  - slug: far
     rotulo: Empreendimento FAR
     subtitulo: A maior linha do MCMV subsidiado, obra a obra
     no_relatorio:
@@ -324,7 +325,7 @@ dominios:
     # 'mcmv' fica fora: as duas linhas sao MCMV, e a chave casaria as duas.
     chaves: [far, empreendimento, obra, panorama, mapa nacional, sftp]
 
-  - slug: entidades
+  - slug: fds
     rotulo: Entidades
     subtitulo: Produção habitacional conduzida por quem mora
     no_relatorio:
