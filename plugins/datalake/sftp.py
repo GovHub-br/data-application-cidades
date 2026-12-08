@@ -7,7 +7,8 @@ on, and the run fails at the end (the `report` task).
 A file whose CONTENT cannot be read (a .zip that is not a zip, a text without header nor
 positional map...) is `rejected`: it goes to the control with its hash and is not tried again
 until the CAIXA sends something else. Same path and mtime: skipped without download; new
-mtime but the same hash: still rejected; a new hash: ingested as any new file.
+mtime but the same hash: still rejected, or a duplicate once those bytes landed through
+`files`; a new hash: ingested as any new file.
 """
 
 from __future__ import annotations
@@ -227,12 +228,13 @@ def _one(
             local = os.path.join(workdir, Path(path).name)
             sftp.retrieve_file(path.removeprefix(root), local)  # the server path
             file_hash = md5(local)
-            if file_hash in rejected:  # re-sent, but the same bytes that were refused
-                _reject(control, result, entry, file_hash, "reenviado sem correção")
-                return
+            # landed first: bytes refused once and then forced through `files` are in the lake
             if file_hash in known_hashes:  # moved or re-sent without change
                 result["duplicates"].append(path)
                 control.ingest(path, None, size, mtime, file_hash, "duplicate")
+                return
+            if file_hash in rejected:  # re-sent, but the same bytes that were refused
+                _reject(control, result, entry, file_hash, "reenviado sem correção")
                 return
             try:
                 landed = _land(local, Path(path).name, mirror(path), load, workdir)
@@ -292,8 +294,11 @@ def extract(
     for folder in folders:
         try:  # listing first: a vanished folder must not stop the others
             listed = [(root + p, s, m) for p, s, m in walk(sftp, folder.removeprefix(root) or "/")]
-        except OSError as error:
-            result["errors"].append(f"{folder}: pasta inexistente ou sem acesso ({error})")
+        # any error, not only OSError: a dropped session is paramiko's SSHException, and out of
+        # `extract` it would drop the login with what the earlier folders already landed
+        except Exception as error:  # noqa: BLE001
+            reason = f"{type(error).__name__}: {error}"
+            result["errors"].append(f"{folder}: pasta inexistente ou sem acesso ({reason})"[:500])
             continue
         for path, size, mtime in listed:
             ext = Path(path).suffix.lower()

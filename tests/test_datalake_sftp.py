@@ -196,6 +196,35 @@ def test_a_missing_folder_is_an_error_and_the_others_go_on(sftp_mod):
     assert result["keys"] == [f"snh/raw/sftp/fabrica/GEFUS/load_id={LOAD}/X.csv"]
 
 
+def test_a_dropped_session_while_listing_keeps_what_landed(sftp_mod):
+    """Sessão SSH que cai vira SSHException no paramiko, que não é OSError: escapando do
+    `extract`, as chaves que a pasta anterior já pousou nunca chegariam ao `transform`."""
+    import paramiko
+    from scripts.lake_utils import md5_file
+
+    sftp = FakeSftp(
+        {
+            "/home/fabrica/Analise_SNH/a.csv": b"A;B\n1;2\n",
+            "/home/fabrica/GEFUS/b.csv": b"A;B\n3;4\n",
+        }
+    )
+    real = sftp.list_directory_with_attr
+
+    def listing(folder):
+        if folder.startswith("/home/fabrica/GEFUS"):
+            raise paramiko.SSHException("Server connection dropped: ")
+        return real(folder)
+
+    sftp.list_directory_with_attr = listing
+    folders = ("/home/fabrica/Analise_SNH", "/home/fabrica/GEFUS")
+    result = sftp_mod.extract(
+        sftp, lambda f, k: None, FakeControl([]), LOAD, md5_file, folders=folders
+    )
+    assert result["keys"] == [f"snh/raw/sftp/fabrica/Analise_SNH/load_id={LOAD}/a.csv"]
+    [error] = result["errors"]
+    assert error.startswith("/home/fabrica/GEFUS: ") and "SSHException" in error
+
+
 def test_access_lands_one_csv_per_table(sftp_mod, monkeypatch, tmp_path):
     table = tmp_path / "t.csv"
     table.write_text("A\n1\n")
@@ -451,6 +480,33 @@ def test_forcing_a_file_skips_the_refusal(sftp_mod):
         rejected={hashlib.md5(good).hexdigest()},
     )
     assert landed and not result["rejected"]
+
+
+def test_bytes_that_landed_after_a_refusal_are_a_duplicate_not_rejected(sftp_mod):
+    """Recusado, depois reingerido pelo `files`: os mesmos bytes noutro caminho já estão no
+    lake, então são duplicados, e não "reenviado sem correção"."""
+    import hashlib
+
+    from scripts.lake_utils import md5_file
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    good, s3 = b"COD;VALOR\n1;2\n", FakeS3()
+    sftp_mod.Control(s3, "bucket", "run1").ingest(
+        "/home/fabrica/GEFUS/A.csv", None, 14, 100, hashlib.md5(good).hexdigest(), "rejected"
+    )
+
+    def extract(run_id, files, force=()):
+        ctl = sftp_mod.Control(s3, "bucket", run_id)
+        folders = ("/home/fabrica/GEFUS",)
+        return sftp_mod.extract(
+            FakeSftp(files), lambda f, k: None, ctl, LOAD, md5_file, folders=folders, files=force
+        )
+
+    forced = extract("run2", {"/home/fabrica/GEFUS/A.csv": good}, ("/home/fabrica/GEFUS/A.csv",))
+    assert forced["keys"]
+    files = {"/home/fabrica/GEFUS/A.csv": good, "/home/fabrica/GEFUS/NOVO/A.csv": good}
+    again = extract("run3", files)
+    assert again["duplicates"] == ["/home/fabrica/GEFUS/NOVO/A.csv"] and not again["rejected"]
 
 
 def test_control_keeps_rejected_apart_and_skips_them_by_path_and_mtime(sftp_mod):
