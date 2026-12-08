@@ -28,9 +28,11 @@ LOGINS = {
     "geavo": ("sftp_geavo", ("/home/caixa.geavo/GEAVO",), "/home/caixa.geavo"),
 }
 LAKE_CONN = "aws_default"
-# O storage do lake responde 429 (Too Many Requests) em rajada: o modo adaptativo do boto
-# espera mais entre as tentativas e reduz o ritmo das chamadas seguintes.
-LAKE_CLIENT = Config(retries={"mode": "adaptive", "max_attempts": 10})
+# O RustFS responde 429 (Too Many Requests) sem código de erro no corpo. Os modos
+# standard/adaptive do boto só tentam de novo um 429 com código de throttling conhecido
+# (SlowDown, Throttling...), então desistem na hora; o legacy tenta de novo por status HTTP
+# (429, 500, 502, 503, 504), com espera exponencial.
+LAKE_CLIENT = Config(retries={"mode": "legacy", "max_attempts": 10})
 # Erros do lake que passam sozinhos: vale tentar a task de novo, não esperar o dia seguinte
 TRANSIENT = {"429", "500", "503", "SlowDown", "Throttling", "InternalError", "RequestTimeout"}
 
