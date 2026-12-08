@@ -89,3 +89,9 @@ dbt/mcid/target_lake/
 
 # Bundles do git usados para trocar PRs fora do GitHub
 *.bundle
+
+# Artefatos gerados pelo portal GovHub
+/docs-pages/src/_data/
+/docs-pages/src/_diagramas/
+/docs-pages/site/
+/docs-pages/.venv/
