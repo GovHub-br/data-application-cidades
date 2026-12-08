@@ -53,7 +53,10 @@ def test_every_competence_in_one_text_staging(consolidar):
     assert resumo == {"competencias": 2, "de": "2026-09", "ate": "2026-10", "linhas": 2}
     table = pq.read_table(
         io.BytesIO(
-            consolidar.s3.objects["snh/staging/abecip/financiamentos_por_instituicao.parquet"]
+            consolidar.s3.objects[
+                "snh/staging/abecip/financiamentos_por_instituicao/"
+                "load_id=20261124T070000Z/financiamentos_por_instituicao.parquet"
+            ]
         )
     )
     assert all(str(f.type) == "string" for f in table.schema)

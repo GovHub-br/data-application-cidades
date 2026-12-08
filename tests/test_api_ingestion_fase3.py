@@ -148,17 +148,25 @@ class _FakeFTP:
         write(b"7z")
 
 
-def test_caged_pdet_extract_downloads_only_what_is_not_in_raw(monkeypatch, tmp_path):
+def test_caged_pdet_extract_downloads_what_is_not_in_raw_and_resumes_what_has_no_staging(
+    monkeypatch, tmp_path
+):
     mod = importlib.import_module("dags.snh.data_ingest.novo_caged.pdet_ingest_dag")
     ctx = {"run_id": "manual__1", "dag": SimpleNamespace(dag_id="pdet"),
            "params": {"dry_run": False, "limit": 0}}  # fmt: skip
-    landed = ["snh/raw/novo_caged/pdet/2026/202609/load_id=20261101T000000Z/CAGEDMOV202609.7z"]
-    hook = SimpleNamespace(list_keys=lambda bucket, prefix: landed)
+    folder = "novo_caged/pdet/2026/202609/load_id=20261101T000000Z"
+    stuck = f"snh/raw/{folder}/CAGEDEXC202609.7z"  # pousou na raw e a execução parou
+    lake = [f"snh/raw/{folder}/CAGEDMOV202609.7z", stuck,
+            f"snh/staging/{folder}/CAGEDMOV202609.parquet"]  # fmt: skip
+    hook = SimpleNamespace(list_keys=lambda b, prefix: [k for k in lake if k.startswith(prefix)])
     monkeypatch.setenv("LAKE_TMPDIR", str(tmp_path))
     monkeypatch.setattr(mod, "get_current_context", lambda: ctx)
     monkeypatch.setattr(mod, "S3Hook", lambda aws_conn_id: hook)
     monkeypatch.setattr(mod, "Variable", SimpleNamespace(get=lambda key: "bucket"))
     monkeypatch.setattr(mod.ftplib, "FTP", _FakeFTP)
     paths = mod.dag_instance.get_task("extract").python_callable()
-    assert [p.rsplit("/", 1)[-1] for p in paths] == ["CAGEDFOR202609.7z"]  # 2023 fica fora
+    assert paths[0] == stuck
+    assert [p.rsplit("/", 1)[-1] for p in paths[1:]] == ["CAGEDFOR202609.7z"]  # 2023 fica fora
+    # a chave da raw passa direto pelo upload, sem carga nova
+    assert mod.dag_instance.get_task("upload_to_s3").python_callable(stuck) == stuck
     assert mod._folder("CAGEDFOR202609.7z") == "novo_caged/pdet/2026/202609"

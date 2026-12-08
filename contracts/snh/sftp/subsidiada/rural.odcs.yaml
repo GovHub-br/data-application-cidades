@@ -238,3 +238,238 @@ schema:
     logicalType: string
   - name: origem
     logicalType: string
+- name: rural_familias_bb
+  physicalName: rural_familias_bb
+  description: 'INT058: famílias (contratos PF) do PNHR (Rural) operadas pelo BB. Retrato completo por
+    remessa; a bronze lê só a mais recente.'
+  customProperties:
+  - property: path
+    value: snh/staging/sftp/fabrica/GEFUS/INT058_MinisterioCidades_PNHR_BB_PF_*.parquet
+  - property: file_pattern
+    value: INT058_MinisterioCidades_PNHR_BB_PF_\d{8}(_CONTINGENCIA)?\.TXT
+  - property: load_type
+    value: full
+  - property: dag
+    value: sftp_ingest_dag
+  - property: dbt_tables
+    value:
+    - bronze_sftp_int058_pnhr_bb_familias
+  properties:
+  - name: dt_movimento
+    logicalType: string
+  - name: co_agente_financeiro
+    logicalType: string
+  - name: nu_contrato_empreendimento
+    logicalType: string
+  - name: nu_contrato_individual
+    logicalType: string
+  - name: co_natureza
+    logicalType: string
+  - name: co_grupo_renda
+    logicalType: string
+  - name: dt_contrato
+    logicalType: string
+  - name: co_municipio_ibge
+    logicalType: string
+  - name: no_municipio
+    logicalType: string
+  - name: sg_uf
+    logicalType: string
+  - name: no_beneficiario
+    logicalType: string
+    classification: restricted
+  - name: nu_cpf_beneficiario
+    logicalType: string
+    classification: restricted
+  - name: co_sexo_beneficiario
+    logicalType: string
+  - name: dt_nascimento
+    logicalType: string
+    classification: restricted
+  - name: co_estado_civil
+    logicalType: string
+  - name: no_estado_civil
+    logicalType: string
+  - name: no_tipo_beneficiario
+    logicalType: string
+  - name: vr_investimento
+    logicalType: string
+  - name: vr_operacao
+    logicalType: string
+  - name: vr_edificacao
+    logicalType: string
+  - name: vr_atec
+    logicalType: string
+  - name: vr_ts
+    logicalType: string
+  - name: vr_custo_originacao
+    logicalType: string
+  - name: vr_taxa_administracao
+    logicalType: string
+  - name: vr_diferencial_juros
+    logicalType: string
+  - name: vr_taxa_risco_credito
+    logicalType: string
+  - name: vr_cisterna
+    logicalType: string
+  - name: vr_efluentes
+    logicalType: string
+  - name: vr_atec_ts_cisterna
+    logicalType: string
+  - name: vr_tx_adm_cisterna
+    logicalType: string
+  - name: vr_contrapartida
+    logicalType: string
+  - name: vr_emprestimo
+    logicalType: string
+  - name: vr_subsidio
+    logicalType: string
+  - name: vr_liberado
+    logicalType: string
+  - name: ic_cisterna
+    logicalType: string
+  - name: qt_dias_atraso
+    logicalType: string
+  - name: vr_inadimplente
+    logicalType: string
+  - name: vr_parcela_mensal_beneficiario
+    logicalType: string
+  - name: dt_efetiva_conclusao
+    logicalType: string
+  - name: origem
+    logicalType: string
+- name: rural_familias_caixa
+  physicalName: rural_familias_caixa
+  description: 'INT064: famílias (contratos PF) do PNHR (Rural) operadas pela CAIXA. Retrato completo
+    por remessa; a bronze lê só a mais recente.'
+  customProperties:
+  - property: path
+    value: snh/staging/sftp/fabrica/GEFUS/INT064_MinisterioCidades_PNHR_CAIXA_PF_*.parquet
+  - property: file_pattern
+    value: INT064_MinisterioCidades_PNHR_CAIXA_PF_\d{8}(_CONTINGENCIA)?\.TXT
+  - property: load_type
+    value: full
+  - property: dag
+    value: sftp_ingest_dag
+  - property: dbt_tables
+    value:
+    - bronze_sftp_int064_pnhr_caixa_familias
+  properties:
+  - name: dt_movimento
+    logicalType: string
+  - name: co_agente_financeiro
+    logicalType: string
+  - name: nu_contrato_emprendimento
+    logicalType: string
+  - name: nu_apf
+    logicalType: string
+  - name: nu_contrato_individual
+    logicalType: string
+  - name: co_tipo_contratacao
+    logicalType: string
+  - name: co_natureza
+    logicalType: string
+  - name: co_grupo_renda
+    logicalType: string
+  - name: dt_contrato
+    logicalType: string
+  - name: co_municipio_ibge
+    logicalType: string
+  - name: no_municipio
+    logicalType: string
+  - name: sg_uf
+    logicalType: string
+  - name: no_beneficiario
+    logicalType: string
+    classification: restricted
+  - name: nu_cpf_beneficiario
+    logicalType: string
+    classification: restricted
+  - name: co_sexo_beneficiario
+    logicalType: string
+  - name: dt_nascimento
+    logicalType: string
+    classification: restricted
+  - name: no_estado_civil
+    logicalType: string
+  - name: co_tipo_beneficiario
+    logicalType: string
+  - name: no_tipo_beneficiario
+    logicalType: string
+  - name: vr_investimento_pnhr
+    logicalType: string
+  - name: vr_operacao
+    logicalType: string
+  - name: vr_edificcacao
+    logicalType: string
+  - name: vr_atec
+    logicalType: string
+  - name: vr_ts
+    logicalType: string
+  - name: vr_custo_originacao
+    logicalType: string
+  - name: vr_taxa_administracao
+    logicalType: string
+  - name: vr_diferencial_juros
+    logicalType: string
+  - name: vr_taxa_risco_credito
+    logicalType: string
+  - name: vr_cisterna
+    logicalType: string
+  - name: vr_efluentes
+    logicalType: string
+  - name: vr_atec_ts_cisterna
+    logicalType: string
+  - name: vr_tx_adm_cisterna
+    logicalType: string
+  - name: vr_contrapartida
+    logicalType: string
+  - name: vr_emprestimo
+    logicalType: string
+  - name: vr_subsidio_fgts
+    logicalType: string
+  - name: vr_liberado
+    logicalType: string
+  - name: ic_cisterna
+    logicalType: string
+  - name: vr_imovel
+    logicalType: string
+  - name: vr_renda_familiar
+    logicalType: string
+  - name: qt_dias_atraso
+    logicalType: string
+  - name: vr_inadimplente
+    logicalType: string
+  - name: vr_parcela_mensal_beneficiario
+    logicalType: string
+  - name: dt_efetiva_conclusao
+    logicalType: string
+  - name: origem
+    logicalType: string
+- name: andamento_obra_caixa
+  physicalName: andamento_obra_caixa
+  description: Andamento de obra informado pela CAIXA (GEHIS), com APFs do Rural, do FAR e do Entidades.
+    A bronze guarda todas as remessas, porque usa a trajetória da obra.
+  customProperties:
+  - property: path
+    value: snh/staging/sftp/fabrica/GEFUS/CAIXA_AF_GEHIS_ANDAMENTO_OBRA_M*.parquet
+  - property: file_pattern
+    value: CAIXA_AF_GEHIS_ANDAMENTO_OBRA_M\d{8}\.(TXT|txt)
+  - property: load_type
+    value: full
+  - property: dag
+    value: sftp_ingest_dag
+  - property: dbt_tables
+    value:
+    - bronze_sftp_gehis_andamento_obra
+  properties:
+  - name: anomes
+    logicalType: string
+  - name: nu_apf
+    logicalType: string
+  - name: dt_prevista_conclusao
+    logicalType: string
+  - name: dt_prevista_inauguracao
+    logicalType: string
+  - name: situacao_obra
+    logicalType: string

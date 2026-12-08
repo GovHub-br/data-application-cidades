@@ -39,7 +39,7 @@ sources:
       - name: abecip_instituicoes
         description: "Financiamentos SBPE por instituição financeira e modalidade. Extração do relatório mensal — UMA competência por arquivo, não série."
         meta:
-          caminho: snh/staging/abecip/financiamentos_por_instituicao.parquet
+          caminho: snh/staging/abecip/financiamentos_por_instituicao/load_id=*/*.parquet
           linhas_minimas: 16   # metade do observado em 2026-08-29 (33)
       - name: abecip_poupanca_sbpe
         description: "Depósitos, retiradas, captação líquida, rendimento e saldo da poupança SBPE."
@@ -80,31 +80,32 @@ sources:
       - name: gefus_fundo_social
         description: "Registros operacionais do Fundo Social destinados à agregação de indicadores habitacionais."
         meta:
-          caminho: snh/staging/sftp/fabrica/GEFUS/**/PMCMV_FAIXA3_MCID_2026_11_20.parquet
+          caminho: snh/staging/sftp/fabrica/GEFUS/**/PMCMV_FAIXA3_MCID_2*.parquet
           mais_recente: true
           linhas_minimas: 68745   # metade do observado em 2026-08-29 (137.491)
       - name: geavo_cci_analitico
         description: "Carta de Crédito Individual (CCI) — contratos PF do Canal FGTS/GEAVO. Fonte do 'Financiamento PF MCMV' por faixa do boletim, junto com o CCA."
         meta:
-          caminho: snh/staging/sftp/caixa.geavo/GEAVO/load_id=*/MC20261119.zip/MCidades_CCI_CCA_2026.mdb/CCI_Analitico.parquet
+          # o .mdb é anual (só contratos do ano do nome): o ano fica fixo de propósito
+          caminho: snh/staging/sftp/caixa.geavo/GEAVO/load_id=*/MC*.zip/MCidades_CCI_CCA_2026.mdb/CCI_Analitico.parquet
           mais_recente: true
           linhas_minimas: 1
       - name: geavo_cca_analitico
         description: "Carta de Crédito Associativo (CCA) — contratos PF do Canal FGTS/GEAVO. Complementa o CCI no 'Financiamento PF MCMV' por faixa."
         meta:
-          caminho: snh/staging/sftp/caixa.geavo/GEAVO/load_id=*/MC20261119.zip/MCidades_CCI_CCA_2026.mdb/CCA_Analitico.parquet
+          caminho: snh/staging/sftp/caixa.geavo/GEAVO/load_id=*/MC*.zip/MCidades_CCI_CCA_2026.mdb/CCA_Analitico.parquet
           mais_recente: true
           linhas_minimas: 1
       - name: geavo_fgts_pf
         description: "Base analítica de contratos FGTS pessoa física (GEAVO/Caixa). ~10,8 M linhas."
         meta:
-          caminho: snh/staging/sftp/caixa.geavo/GEAVO/load_id=*/Base_PF_FGTS_20261007.zip/Base_PF_FGTS_20261007.parquet
+          caminho: snh/staging/sftp/caixa.geavo/GEAVO/load_id=*/Base_PF_FGTS_*.zip/Base_PF_FGTS_*.parquet
           mais_recente: true
           linhas_minimas: 5409461   # metade do observado em 2026-08-29 (10818923)
       - name: geavo_fgts_pj
         description: "Base de contratos FGTS pessoa jurídica — Apoio à Produção (GEAVO/Caixa)."
         meta:
-          caminho: snh/staging/sftp/caixa.geavo/GEAVO/load_id=*/Base_PJ_FGTS_20261007.zip/Base_PJ_FGTS_20261007.parquet
+          caminho: snh/staging/sftp/caixa.geavo/GEAVO/load_id=*/Base_PJ_FGTS_*.zip/Base_PJ_FGTS_*.parquet
           mais_recente: true
           linhas_minimas: 9936   # metade do observado em 2026-08-29 (19873)
       - name: ibge_paic_obras

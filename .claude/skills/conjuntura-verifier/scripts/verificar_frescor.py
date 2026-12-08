@@ -344,7 +344,7 @@ def indicadores(env: dict, sem_fonte: bool):
             "ABECIP – por banco (PDF/OCR)",
             f(abecip_pdf),
             (
-                f"{st}/abecip/financiamentos_por_instituicao.parquet",
+                f"{st}/abecip/financiamentos_por_instituicao/load_id=*/*.parquet",
                 "competencia_referencia",
                 "true",
             ),

@@ -5,9 +5,10 @@ instituição — a tabela que o boletim publica na seção de crédito. Ela é
 extraída por outro time, que grava uma competência por diretório em
 `snh/raw/abecip/<AAAA-MM>/financiamentos_por_instituicao.json`.
 
-A DAG lê TODAS as competências presentes no raw e reescreve o parquet inteiro.
-Reescrever é de propósito: a ABECIP revisa competências já publicadas, e uma
-carga incremental preservaria o número velho ao lado do corrigido.
+A DAG lê TODAS as competências presentes no raw e grava uma carga completa em
+`load_id=` (ADR-0005); a prata usa só a última. Completa de propósito: a ABECIP
+revisa competências já publicadas, e uma carga incremental preservaria o número
+velho ao lado do corrigido.
 
 Não busca nada na internet: consome o que o pipeline de extração já depositou. A
 staging sai pelo mesmo escritor das outras ingestões (texto + linhagem, ADR-0002).
@@ -33,7 +34,6 @@ from plugins.datalake.keys import RAW_PREFIX, STAGING_PREFIX, load_id
 
 PREFIX = f"{RAW_PREFIX}abecip/"
 DATASET = "financiamentos_por_instituicao"
-STAGING_KEY = f"{STAGING_PREFIX}abecip/{DATASET}.parquet"
 RAW_KEY = re.compile(rf"^{PREFIX}(\d{{4}}-\d{{2}})/{DATASET}\.json$")
 
 
@@ -47,7 +47,7 @@ RAW_KEY = re.compile(rf"^{PREFIX}(\d{{4}}-\d{{2}})/{DATASET}\.json$")
     tags=["conjuntura", "abecip", "ingestao"],
     description=(
         "Consolida snh/raw/abecip/<competência>/financiamentos_por_instituicao.json "
-        "em snh/staging/abecip/financiamentos_por_instituicao.parquet"
+        "em snh/staging/abecip/financiamentos_por_instituicao/load_id=<id>/"
     ),
 )
 def abecip_instituicoes_ingest_dag() -> None:
@@ -83,13 +83,15 @@ def abecip_instituicoes_ingest_dag() -> None:
                 # divergente do caminho em extrações anteriores
                 registros.append({**linha, "competencia_referencia": competencia})
 
+        load = load_id(get_current_context()["dag_run"].run_after)  # o mesmo num retry
         with tempfile.TemporaryDirectory(dir=os.environ.get("LAKE_TMPDIR")) as work:
             dst = os.path.join(work, f"{DATASET}.parquet")
             write_text_parquet(
                 pd.DataFrame(registros), dst, f"{PREFIX}*/{DATASET}.json", digest.hexdigest(),
-                load_id(get_current_context()["dag_run"].run_after),
+                load,
             )  # fmt: skip
-            hook.load_file(dst, STAGING_KEY, bucket, replace=True)
+            key = f"{STAGING_PREFIX}abecip/{DATASET}/load_id={load}/{DATASET}.parquet"
+            hook.load_file(dst, key, bucket, replace=True)
 
         return {
             "competencias": len(competencias),
