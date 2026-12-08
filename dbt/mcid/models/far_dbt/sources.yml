@@ -45,5 +45,6 @@ sources:
           Casa Brasil) tem só metade das famílias das pessoas do mesmo corte.
           Endereço, entrevistador e texto livre chegam protegidos.
         meta:
-          caminho: snh/staging/sftp/fabrica/GEFUS/CadUnico/ARQ_FAMILIA_PBF_09012026_SB8.parquet
+          caminho: snh/staging/sftp/fabrica/GEFUS/CadUnico/**/ARQ_FAMILIA_PBF_09012026_SB8.parquet
+          mais_recente: true
           dag: lake_transform_dag
