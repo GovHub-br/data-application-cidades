@@ -172,6 +172,9 @@ def aplicar(modelo: str, coluna: str | None, nova: str, raiz: Path = MODELS) -> 
     """Aplica a sugestão e devolve o arquivo alterado."""
     if not nova.strip():
         raise SugestaoInvalida("sugestão vazia")
+    # o dbt renderiza a descrição: Jinja inválido derrubaria o parse do projeto
+    if re.search(r"\{[{%#]", nova):
+        raise SugestaoInvalida("sugestão com Jinja")
     caminho = arquivo_do_model(modelo, raiz)
     if caminho is None:
         sql = sql_do_model(modelo, raiz)
