@@ -47,11 +47,19 @@
 
     select
         *,
+        -- Sem pessoas no domicílio declaradas, a densidade usa os membros da família: no
+        -- domicílio mora pelo menos a família. Sem isso, a densidade ficava nula e o
+        -- indicador também, mesmo com o resto do domicílio adequado (7 famílias de domicílio
+        -- particular permanente no arquivo de 12/2025, que quebravam o not_null em 12/2026).
         case
             when quantidade_dormitorios > 0
-            then quantidade_pessoas_domicilio::double / quantidade_dormitorios
+            then
+                coalesce(quantidade_pessoas_domicilio, quantidade_membros)::double
+                / quantidade_dormitorios
         end as pessoas_por_dormitorio,
         -- Proxy operacional; não substitui o conceito oficial de inadequação habitacional.
+        -- Fica nulo em domicílio improvisado ou coletivo: o CadÚnico não pergunta as
+        -- características do domicílio nesses casos, então não há como responder.
         (
             codigo_agua_canalizada = '2'
             or codigo_banheiro = '2'
@@ -59,7 +67,9 @@
             or codigo_escoamento_sanitario in ('3', '4', '5', '6')
             or (
                 quantidade_dormitorios > 0
-                and quantidade_pessoas_domicilio::double / quantidade_dormitorios > 3
+                and coalesce(quantidade_pessoas_domicilio, quantidade_membros)::double
+                / quantidade_dormitorios
+                > 3
             )
         ) as indicador_inadequacao_observavel,
         current_timestamp as dt_prata
