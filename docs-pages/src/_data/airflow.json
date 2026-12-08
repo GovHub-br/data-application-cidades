@@ -1,21 +1,18 @@
 {
-  "gerado_em": "2026-11-10T20:03:36.037049+00:00",
+  "gerado_em": "2026-12-07T23:02:16.552036+00:00",
   "resumo": {
-    "total_dags": 22,
-    "total_clientes": 15,
+    "total_dags": 21,
+    "total_clientes": 2,
     "por_grupo": {
-      "data_ingest": 19,
-      "conjuntura": 1,
-      "dbt": 1,
-      ".": 1
+      "snh": 21
     }
   },
   "dags": [
     {
       "arquivo": "dags/snh/conjuntura/conjuntura_dag.py",
-      "grupo": "conjuntura",
+      "grupo": "snh/conjuntura",
       "dag_id": "conjuntura_dag",
-      "schedule": "dinamico",
+      "schedule": "0 8 * * 1",
       "tags": [
         "conjuntura",
         "dbt",
@@ -24,23 +21,37 @@
       "descricao": "DAG guarda-chuva do boletim de conjuntura."
     },
     {
+      "arquivo": "dags/snh/dados_historicos/dados_historicos_dag.py",
+      "grupo": "snh/dados_historicos",
+      "dag_id": "dados_historicos_dag",
+      "schedule": null,
+      "tags": [
+        "dados_historicos",
+        "mcmv",
+        "lake"
+      ],
+      "descricao": "Dados históricos do MCMV: snh/raw/dados_historicos/ -> staging -> analytics -> cleansed."
+    },
+    {
       "arquivo": "dags/snh/data_ingest/abecip/abecip_financiamentos_ingest_dag.py",
-      "grupo": "data_ingest/abecip",
+      "grupo": "snh/data_ingest/abecip",
       "dag_id": "abecip_financiamentos_ingest_dag",
-      "schedule": "dinamico",
+      "schedule": "@daily",
       "tags": [
         "abecip",
         "financiamentos",
         "sbpe",
-        "conjuntura"
+        "conjuntura",
+        "data-lake",
+        "ingest"
       ],
-      "descricao": "Ingestão da série mensal de financiamentos SBPE por modalidade (ABECIP)."
+      "descricao": "Financiamentos SBPE por modalidade (ABECIP) para o lake (ADR-0004)."
     },
     {
       "arquivo": "dags/snh/data_ingest/abecip/abecip_instituicoes_ingest_dag.py",
-      "grupo": "data_ingest/abecip",
+      "grupo": "snh/data_ingest/abecip",
       "dag_id": "abecip_instituicoes_ingest_dag",
-      "schedule": "dinamico",
+      "schedule": "0 7 * * *",
       "tags": [
         "conjuntura",
         "abecip",
@@ -50,106 +61,108 @@
     },
     {
       "arquivo": "dags/snh/data_ingest/abecip/abecip_poupanca_trimestral_ingest_dag.py",
-      "grupo": "data_ingest/abecip",
+      "grupo": "snh/data_ingest/abecip",
       "dag_id": "abecip_poupanca_trimestral_ingest_dag",
-      "schedule": "dinamico",
+      "schedule": "@daily",
       "tags": [
         "abecip",
-        "poupanca"
+        "poupanca",
+        "conjuntura",
+        "data-lake",
+        "ingest"
       ],
-      "descricao": "DAG de ingestão incremental trimestral da Caderneta de Poupança ABECIP."
+      "descricao": "Caderneta de poupança SBPE (ABECIP) para o lake (ADR-0004)."
     },
     {
       "arquivo": "dags/snh/data_ingest/bacen/bacen_sgs_ingest_dag.py",
-      "grupo": "data_ingest/bacen",
+      "grupo": "snh/data_ingest/bacen",
       "dag_id": "bacen_sgs_ingest_dag",
-      "schedule": "dinamico",
+      "schedule": "@daily",
       "tags": [
         "bacen",
         "sgs",
-        "financiamento_imobiliario"
+        "financiamento_imobiliario",
+        "conjuntura",
+        "data-lake",
+        "ingest"
       ],
-      "descricao": "DAG para ingestão de séries temporais do SGS/BACEN no PostgreSQL."
+      "descricao": "Séries do SGS do Banco Central listadas no BACEN_SERIES para o lake (ADR-0004)."
     },
     {
       "arquivo": "dags/snh/data_ingest/bacen/credito_pib_ingest_dag.py",
-      "grupo": "data_ingest/bacen",
+      "grupo": "snh/data_ingest/bacen",
       "dag_id": "bacen_credito_pib_ingest_dag",
-      "schedule": "dinamico",
+      "schedule": "@monthly",
       "tags": [
         "bacen",
         "imobiliario",
         "credito_pib",
-        "conjuntura"
+        "conjuntura",
+        "data-lake",
+        "ingest"
       ],
-      "descricao": "Ingestão do Crédito Imobiliário / PIB (BCB Olinda MercadoImobiliario)."
+      "descricao": "Crédito imobiliário / PIB (BCB Olinda, MercadoImobiliario) para o lake (ADR-0004)."
     },
     {
       "arquivo": "dags/snh/data_ingest/fgv/icst_ingest_dag.py",
-      "grupo": "data_ingest/fgv",
+      "grupo": "snh/data_ingest/fgv",
       "dag_id": "icst_ingest_dag",
-      "schedule": "dinamico",
+      "schedule": "@daily",
       "tags": [
         "fgv",
         "icst",
         "construcao",
-        "confianca"
+        "data-lake",
+        "ingest"
       ],
-      "descricao": "DAG para ingestão de dados históricos do ICST da FGV no PostgreSQL."
+      "descricao": "ICST (FGV-IBRE): a série histórica do FGVDados para o lake (ADR-0004)."
     },
     {
       "arquivo": "dags/snh/data_ingest/fgv/incc_m_ingest_dag.py",
-      "grupo": "data_ingest/fgv",
+      "grupo": "snh/data_ingest/fgv",
       "dag_id": "incc_m_ingest_dag",
-      "schedule": "dinamico",
+      "schedule": "@daily",
       "tags": [
         "fgv",
         "incc_m",
         "construcao",
-        "custos"
+        "data-lake",
+        "ingest"
       ],
-      "descricao": "DAG para ingestão de dados do INCC-M da FGV no PostgreSQL."
+      "descricao": "INCC-M (FGV, publicado pelo Sinduscon-PR) para o lake (ADR-0004)."
     },
     {
       "arquivo": "dags/snh/data_ingest/fipe/fipezap_trimestral_ingest_dag.py",
-      "grupo": "data_ingest/fipe",
+      "grupo": "snh/data_ingest/fipe",
       "dag_id": "fipezap_trimestral_ingest_dag",
-      "schedule": "dinamico",
+      "schedule": "@daily",
       "tags": [
         "fipezap",
-        "locacao"
+        "locacao",
+        "conjuntura",
+        "data-lake",
+        "ingest"
       ],
-      "descricao": "DAG de ingestão incremental trimestral do Índice FipeZAP."
+      "descricao": "Índice FipeZAP de locação residencial para o lake (ADR-0004)."
     },
     {
       "arquivo": "dags/snh/data_ingest/ibge/ibge_ingest_dag.py",
-      "grupo": "data_ingest/ibge",
+      "grupo": "snh/data_ingest/ibge",
       "dag_id": "ibge_ingest_dag",
-      "schedule": "dinamico",
+      "schedule": "@daily",
       "tags": [
         "ibge",
         "pib_construcao",
-        "sinapi"
+        "sinapi",
+        "conjuntura",
+        "data-lake",
+        "ingest"
       ],
-      "descricao": "DAG para ingestão de dados do IBGE no PostgreSQL."
-    },
-    {
-      "arquivo": "dags/snh/data_ingest/ibge/pnad_construcao_sidra_ingest_dag.py",
-      "grupo": "data_ingest/ibge",
-      "dag_id": "ibge_pnad_construcao_sidra_ingest_dag",
-      "schedule": "dinamico",
-      "tags": [
-        "ibge",
-        "pnad",
-        "construcao",
-        "sidra",
-        "conjuntura"
-      ],
-      "descricao": "PNAD-C construção (ocupados + rendimento médio real) via SIDRA — pág. 3."
+      "descricao": "Agregados do IBGE (API v3) listados no IBGE_CONFIGURACOES para o lake (ADR-0004)."
     },
     {
       "arquivo": "dags/snh/data_ingest/infomoney/imob_ingest_dag.py",
-      "grupo": "data_ingest/infomoney",
+      "grupo": "snh/data_ingest/infomoney",
       "dag_id": "infomoney_imob",
       "schedule": "@daily",
       "tags": [
@@ -157,9 +170,11 @@
         "infomoney",
         "imob",
         "cotações",
-        "conjuntura"
+        "conjuntura",
+        "data-lake",
+        "ingest"
       ],
-      "descricao": "DAG para extração de séries temporais do índice IMOB.SA"
+      "descricao": "Cotações diárias do IMOB (B3) pela Alpha Vantage para o lake (ADR-0004)."
     },
     {
       "arquivo": "dags/snh/data_ingest/lake/lake_transform_dag.py",
@@ -176,104 +191,95 @@
     },
     {
       "arquivo": "dags/snh/data_ingest/mrv/lancamentos_ingest_dag.py",
-      "grupo": "data_ingest/mrv",
+      "grupo": "snh/data_ingest/mrv",
       "dag_id": "lancamentos_ingest_dag",
-      "schedule": "dinamico",
+      "schedule": "@daily",
       "tags": [
         "mrv",
         "lancamentos",
         "operacionais",
-        "custos"
+        "data-lake",
+        "ingest"
       ],
-      "descricao": "DAG para ingestão de dados dos Lançamentos da Empresa MRV no PostgreSQL."
+      "descricao": "Lançamentos da MRV (Planilha Interativa da Central de Resultados) para o lake (ADR-0004)."
     },
     {
       "arquivo": "dags/snh/data_ingest/mrv/vendas_ingest_dag.py",
-      "grupo": "data_ingest/mrv",
+      "grupo": "snh/data_ingest/mrv",
       "dag_id": "vendas_ingest_dag",
-      "schedule": "dinamico",
+      "schedule": "@daily",
       "tags": [
         "mrv",
         "vendas",
         "operacionais",
-        "custos"
+        "data-lake",
+        "ingest"
       ],
-      "descricao": "DAG para ingestão de dados das Vendas Líquidas da Empresa MRV"
+      "descricao": "Vendas líquidas da MRV (Planilha Interativa da Central de Resultados) para o lake (ADR-0004)."
     },
     {
-      "arquivo": "dags/snh/data_ingest/novo_caged/saldo_estoque_construcao_edificios_ingest_dag.py",
-      "grupo": "data_ingest/novo_caged",
-      "dag_id": "novo_caged_construcao_edificios",
-      "schedule": "dinamico",
+      "arquivo": "dags/snh/data_ingest/novo_caged/pdet_ingest_dag.py",
+      "grupo": "snh/data_ingest/novo_caged",
+      "dag_id": "novo_caged_pdet_ingest_dag",
+      "schedule": "0 9 * * *",
       "tags": [
         "cidades",
         "novo_caged",
         "construcao",
-        "saldo",
-        "estoque"
+        "data-lake",
+        "ingest"
       ],
-      "descricao": "DAG para buscar e armazenar dados de saldo e estoque na construção"
-    },
-    {
-      "arquivo": "dags/snh/data_ingest/novo_caged/saldo_estoque_servicos_especializados_construcao_ingest_dag.py",
-      "grupo": "data_ingest/novo_caged",
-      "dag_id": "novo_caged_servicos_especializados_construcao",
-      "schedule": "dinamico",
-      "tags": [
-        "cidades",
-        "novo_caged",
-        "construcao",
-        "saldo",
-        "estoque"
-      ],
-      "descricao": "DAG para buscar e armazenar dados de saldo e estoque em serviços"
-    },
-    {
-      "arquivo": "dags/snh/data_ingest/novo_caged/saldo_estoque_total_construcao_ingest_dag.py",
-      "grupo": "data_ingest/novo_caged",
-      "dag_id": "novo_caged_total_construcao",
-      "schedule": "dinamico",
-      "tags": [
-        "cidades",
-        "novo_caged",
-        "construcao",
-        "saldo",
-        "estoque"
-      ],
-      "descricao": "DAG para buscar e armazenar dados de saldo e estoque no total da"
+      "descricao": "Microdados do Novo CAGED (PDET/MTE) para o lake (ADR-0004), no lugar do painel Power BI."
     },
     {
       "arquivo": "dags/snh/data_ingest/sftp/sftp_ingest_dag.py",
-      "grupo": "data_ingest/sftp",
+      "grupo": "snh/data_ingest/sftp",
       "dag_id": "sftp_ingest_dag",
-      "schedule": "dinamico",
+      "schedule": "0 2 * * *",
       "tags": [
         "sftp",
-        "minio",
         "mcid",
         "cidades",
         "data-lake",
         "ingest"
       ],
-      "descricao": "Ingestão do SFTP do MCid para a camada raw/ do data lake (MinIO)."
+      "descricao": "Ingestão do SFTP do MCid (ADR-0004): extract -> transform (um por arquivo) -> report."
     },
     {
       "arquivo": "dags/snh/data_ingest/tesouro_gerencial/dotacao_execucao_outras_fontes_mcid_ingest_dag.py",
-      "grupo": "data_ingest/tesouro_gerencial",
+      "grupo": "snh/data_ingest/tesouro_gerencial",
       "dag_id": "dotacao_execucao_outras_fontes_mcid_ingest_dag",
-      "schedule": "dinamico",
+      "schedule": "0 12 * * *",
       "tags": [
         "email",
         "mcid",
         "tesouro",
         "dotacao",
-        "execucao"
+        "execucao",
+        "data-lake",
+        "ingest"
       ],
-      "descricao": "Processa e ingere dados de execução de outras fontes de MCID"
+      "descricao": "Dotação e execução orçamentária do MCID (Tesouro Gerencial, por e-mail) para o lake."
+    },
+    {
+      "arquivo": "dags/snh/data_ingest/tesouro_gerencial/orcamento_mcid_por_acao_com_data_ingest_dag.py",
+      "grupo": "snh/data_ingest/tesouro_gerencial",
+      "dag_id": "orcamento_mcid_por_acao_com_data_ingest_dag",
+      "schedule": "0 12 * * *",
+      "tags": [
+        "email",
+        "mcid",
+        "tesouro",
+        "orcamento",
+        "acao",
+        "data-lake",
+        "ingest"
+      ],
+      "descricao": "Orçamento do MCID por ação, com o dia do lançamento (Tesouro Gerencial, por e-mail)."
     },
     {
       "arquivo": "dags/snh/dbt/mcid_cosmos_dag.py",
-      "grupo": "dbt",
+      "grupo": "snh/dbt",
       "dag_id": "mcid_cosmos_dag",
       "schedule": "0 1 * * *",
       "tags": [],
@@ -281,9 +287,9 @@
     },
     {
       "arquivo": "dags/snh/openmetadata_ingestion_dag.py",
-      "grupo": ".",
+      "grupo": "snh",
       "dag_id": "openmetadata_ingestion_dag",
-      "schedule": "dinamico",
+      "schedule": "@daily",
       "tags": [
         "openmetadata",
         "dbt",
@@ -295,187 +301,6 @@
     }
   ],
   "clientes": [
-    {
-      "sistema": "abecip",
-      "arquivo": "plugins/cliente_abecip.py",
-      "classes": [
-        "ClienteAbecip"
-      ],
-      "metodos": [
-        "fetch_and_transform_poupanca",
-        "fetch_and_transform_financiamentos"
-      ],
-      "total_metodos": 2,
-      "descricao": ""
-    },
-    {
-      "sistema": "bacen",
-      "arquivo": "plugins/cliente_bacen.py",
-      "classes": [
-        "ClienteBacen"
-      ],
-      "metodos": [
-        "get_serie"
-      ],
-      "total_metodos": 1,
-      "descricao": ""
-    },
-    {
-      "sistema": "bacen_imobiliario",
-      "arquivo": "plugins/cliente_bacen_imobiliario.py",
-      "classes": [
-        "ClienteBacenImobiliario"
-      ],
-      "metodos": [
-        "obter_serie",
-        "obter_credito_pib"
-      ],
-      "total_metodos": 2,
-      "descricao": "Cliente da API Olinda 'MercadoImobiliario' do BCB (OData)."
-    },
-    {
-      "sistema": "base",
-      "arquivo": "plugins/cliente_base.py",
-      "classes": [
-        "LayoutFonteMudou",
-        "ClienteBase"
-      ],
-      "metodos": [
-        "request"
-      ],
-      "total_metodos": 1,
-      "descricao": ""
-    },
-    {
-      "sistema": "email",
-      "arquivo": "plugins/cliente_email.py",
-      "classes": [],
-      "metodos": [],
-      "total_metodos": 0,
-      "descricao": ""
-    },
-    {
-      "sistema": "fgv",
-      "arquivo": "plugins/cliente_fgv.py",
-      "classes": [
-        "LegacySSLAdapter",
-        "ClienteSinduscon",
-        "ClienteFGVDados"
-      ],
-      "metodos": [
-        "init_poolmanager",
-        "fetch_and_transform_incc",
-        "fetch_icst_historico"
-      ],
-      "total_metodos": 3,
-      "descricao": ""
-    },
-    {
-      "sistema": "fipe",
-      "arquivo": "plugins/cliente_fipe.py",
-      "classes": [
-        "ClienteFipeZap"
-      ],
-      "metodos": [
-        "fetch_and_transform"
-      ],
-      "total_metodos": 1,
-      "descricao": ""
-    },
-    {
-      "sistema": "ibge",
-      "arquivo": "plugins/cliente_ibge.py",
-      "classes": [
-        "ClienteIBGE"
-      ],
-      "metodos": [
-        "get_dados_agregados",
-        "transformar_resposta"
-      ],
-      "total_metodos": 2,
-      "descricao": ""
-    },
-    {
-      "sistema": "ibge_sidra",
-      "arquivo": "plugins/cliente_ibge_sidra.py",
-      "classes": [
-        "ClienteIbgeSidra"
-      ],
-      "metodos": [
-        "obter"
-      ],
-      "total_metodos": 1,
-      "descricao": "Cliente da API SIDRA do IBGE (apisidra.ibge.gov.br)."
-    },
-    {
-      "sistema": "infomoney",
-      "arquivo": "plugins/cliente_infomoney.py",
-      "classes": [
-        "ClienteInfomoney"
-      ],
-      "metodos": [
-        "get_daily_series"
-      ],
-      "total_metodos": 1,
-      "descricao": ""
-    },
-    {
-      "sistema": "mrv",
-      "arquivo": "plugins/cliente_mrv.py",
-      "classes": [
-        "ClienteMRV"
-      ],
-      "metodos": [
-        "fetch_dados_lancamentos",
-        "fetch_dados_vendas"
-      ],
-      "total_metodos": 2,
-      "descricao": ""
-    },
-    {
-      "sistema": "novo_caged",
-      "arquivo": "plugins/cliente_novo_caged.py",
-      "classes": [
-        "ClienteNovoCaged"
-      ],
-      "metodos": [
-        "obter_dados_mensais",
-        "obter_historico"
-      ],
-      "total_metodos": 2,
-      "descricao": ""
-    },
-    {
-      "sistema": "postgres",
-      "arquivo": "plugins/cliente_postgres.py",
-      "classes": [
-        "ClientPostgresDB"
-      ],
-      "metodos": [
-        "create_table_if_not_exists",
-        "insert_data",
-        "execute_query",
-        "get_contratos_ids",
-        "get_id_programas",
-        "get_id_planos_acao",
-        "drop_table_if_exists",
-        "insert_csv_data",
-        "get_programacao_financeira",
-        "alter_table",
-        "get_nota_credito",
-        "remove_duplicates",
-        "get_codigo_unidade",
-        "execute_non_query",
-        "get_dashboard_kpis",
-        "get_dashboard_genero",
-        "get_dashboard_raca_cor",
-        "get_dashboard_situacao_funcional",
-        "get_dashboard_mapa_uf",
-        "get_dashboard_tabela_servidores"
-      ],
-      "total_metodos": 20,
-      "descricao": ""
-    },
     {
       "sistema": "s3",
       "arquivo": "plugins/cliente_s3.py",
@@ -530,10 +355,9 @@
         "fechar",
         "reconectar",
         "is_conn_error",
-        "listar_arquivos",
-        "baixar_para_tempfile"
+        "listar_arquivos"
       ],
-      "total_metodos": 6,
+      "total_metodos": 5,
       "descricao": ""
     }
   ]

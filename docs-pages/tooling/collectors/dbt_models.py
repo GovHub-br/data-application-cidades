@@ -10,6 +10,7 @@ Saida: docs-pages/src/_data/dbt.json
 """
 
 import re
+from functools import lru_cache
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -20,9 +21,16 @@ from tooling.common import DBT_DIR, ROOT_DIR, log
 
 RE_REF = re.compile(r"""ref\(\s*['"]([^'"]+)['"]\s*\)""")
 RE_SOURCE = re.compile(r"""source\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]\s*\)""")
-CAMADAS = ("bronze", "silver", "gold")
+CAMADAS = {
+    "bronze": "bronze",
+    "prata": "silver",
+    "silver": "silver",
+    "ouro": "gold",
+    "gold": "gold",
+}
 
 
+@lru_cache(maxsize=None)
 def _descricoes(pasta: Path) -> dict[str, str]:
     """Extrai descricoes de modelos do schema.yml da pasta, se houver."""
     schema = pasta / "schema.yml"
@@ -40,6 +48,7 @@ def _descricoes(pasta: Path) -> dict[str, str]:
     }
 
 
+@lru_cache(maxsize=None)
 def _testes(pasta: Path) -> dict[str, int]:
     """Conta testes declarados por modelo no schema.yml da pasta."""
     schema = pasta / "schema.yml"
@@ -66,7 +75,7 @@ def _classificar(relativo: Path) -> tuple[str, str]:
     if not partes:
         return "geral", "outros"
     dominio = partes[0].removesuffix("_dbt")
-    camada = next((p for p in partes if p in CAMADAS), "outros")
+    camada = next((CAMADAS[p] for p in partes if p in CAMADAS), "outros")
     return dominio, camada
 
 
