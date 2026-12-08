@@ -50,9 +50,10 @@ class FakeSftp:
 
 
 class FakeControl:
-    def __init__(self, events, seen=(), hashes=()):
+    def __init__(self, events, seen=(), hashes=(), rejected=()):
         self.events, self.seen, self.known = events, set(seen), set(hashes)
-        self.rows = []
+        self.refused = set(rejected)
+        self.rows, self.hashed = [], []
 
     def ingested(self):
         return self.seen
@@ -60,8 +61,12 @@ class FakeControl:
     def hashes(self):
         return self.known
 
+    def rejected_hashes(self):
+        return self.refused
+
     def ingest(self, path, key, size, mtime, file_hash, status, error=None):
         self.rows.append((path, key, status))
+        self.hashed.append((path, file_hash, status))
 
     def mask(self, key, rec, source_hash, landed_hash):
         self.events.append(("mask", key, rec["status"]))
@@ -102,10 +107,17 @@ def test_masks_before_upload_and_the_original_never_lands(sftp_mod):
     assert ctl.rows == [("/home/fabrica/GEFUS/X.csv", key, "success")]
 
 
-def test_a_file_that_cannot_be_masked_does_not_land(sftp_mod):
-    result, landed, _, ctl, _ = run(sftp_mod, {"/home/fabrica/GEFUS/X.txt": b"sem colunas\n"})
-    assert not landed and result["errors"] and "header" in result["errors"][0]
-    assert ctl.rows[0][2] == "error"
+def test_a_file_that_cannot_be_masked_does_not_land_and_is_rejected_with_its_hash(sftp_mod):
+    import hashlib
+
+    content = b"sem colunas\n"
+    result, landed, _, ctl, _ = run(sftp_mod, {"/home/fabrica/GEFUS/X.txt": content})
+    assert not landed and not result["errors"]
+    [refused] = result["rejected"]
+    assert "header" in refused and hashlib.md5(content).hexdigest() in refused
+    assert ctl.hashed == [
+        ("/home/fabrica/GEFUS/X.txt", hashlib.md5(content).hexdigest(), "rejected")
+    ]
 
 
 def test_xls_seen_and_duplicates_are_not_landed(sftp_mod):
@@ -406,3 +418,65 @@ def test_land_frees_the_zip_and_the_masked_originals(sftp_mod, tmp_path):
     assert files == {"A.csv.masked.csv": "masked", "B.csv": "skipped_no_pii"}
     left = {p.name for p in tmp_path.rglob("*") if p.is_file()}
     assert left == {"A.csv.masked.csv", "B.csv"}
+
+
+def test_a_zip_that_is_not_a_zip_is_rejected_not_an_error(sftp_mod):
+    result, landed, _, ctl, _ = run(sftp_mod, {"/home/fabrica/GEFUS/A.TXT.zip": b"texto"})
+    assert not landed and not result["errors"]
+    assert "BadZipFile" in result["rejected"][0] and ctl.rows[0][2] == "rejected"
+
+
+def test_the_same_bytes_re_sent_stay_rejected_and_new_bytes_land(sftp_mod):
+    import hashlib
+
+    bad = b"texto"
+    result, landed, _, ctl, _ = run(
+        sftp_mod,
+        {"/home/fabrica/GEFUS/A.TXT.zip": bad, "/home/fabrica/GEFUS/B.csv": b"COD;VALOR\n1;2\n"},
+        rejected={hashlib.md5(bad).hexdigest()},
+    )
+    assert "reenviado sem correção" in result["rejected"][0]
+    assert list(landed) == [f"snh/raw/sftp/fabrica/GEFUS/load_id={LOAD}/B.csv"]
+
+
+def test_forcing_a_file_skips_the_refusal(sftp_mod):
+    """Depois de uma correção do nosso lado (ex.: mapa posicional), `files` reingere."""
+    import hashlib
+
+    good = b"COD;VALOR\n1;2\n"
+    result, landed, _, _, _ = run(
+        sftp_mod,
+        {"/home/fabrica/GEFUS/B.csv": good},
+        force=("/home/fabrica/GEFUS/B.csv",),
+        rejected={hashlib.md5(good).hexdigest()},
+    )
+    assert landed and not result["rejected"]
+
+
+def test_control_keeps_rejected_apart_and_skips_them_by_path_and_mtime(sftp_mod):
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    s3 = FakeS3()
+    sftp_mod.Control(s3, "bucket", "run").ingest(
+        "/home/fabrica/GEFUS/A.zip", None, 5, 100, "ruim", "rejected", "BadZipFile"
+    )
+    ctl = sftp_mod.Control(s3, "bucket", "run2")
+    assert ctl.rejected_hashes() == {"ruim"} and ctl.hashes() == set()
+    assert ctl.ingested() == {("/home/fabrica/GEFUS/A.zip", 100)}  # not downloaded again
+
+
+def test_report_lists_rejected_without_failing(tasks):
+    body, failed, notable = tasks.summary(
+        {"keys": [], "rejected": ["/x.zip (md5 h): BadZipFile"]}, []
+    )
+    assert not failed and notable and "pedir reenvio à CAIXA" in body
+
+
+def test_fresh_tmpdir_drops_what_a_killed_worker_left(sftp_mod, tmp_path):
+    left = tmp_path / "sftp_ingest_dag" / "tmpabc" / "CADUNICO.TXT"
+    left.parent.mkdir(parents=True)
+    left.write_text("x")
+    other = tmp_path / "outra_dag.txt"
+    other.write_text("fica")
+    path = sftp_mod.fresh_tmpdir(str(tmp_path), "sftp_ingest_dag")
+    assert Path(path).is_dir() and not any(Path(path).iterdir()) and other.exists()

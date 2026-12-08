@@ -12,7 +12,7 @@ from botocore.exceptions import ClientError
 from plugins.datalake import contract
 from plugins.datalake.config import fail_fast_on_missing_config
 from plugins.datalake.keys import load_id
-from plugins.datalake.sftp import Control
+from plugins.datalake.sftp import Control, fresh_tmpdir
 from plugins.datalake.sftp import extract as extract_sftp
 from plugins.datalake.tasks import Lake, previous_rows, record, summary
 from plugins.datalake.tasks import transform as transform_key
@@ -85,7 +85,9 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
         ctx = get_current_context()
         dry = bool(ctx["params"]["dry_run"])
         forced = tuple(ctx["params"]["files"] or ())
-        result = {"keys": [], "errors": [], "unsupported": [], "duplicates": []}
+        result = {"keys": [], "errors": [], "unsupported": [], "duplicates": [], "rejected": []}
+        # max_active_runs=1: no other run of this DAG uses the folder while it is emptied
+        tmpdir = fresh_tmpdir(os.environ.get("LAKE_TMPDIR"), "sftp_ingest_dag")
         real = _lake(False)  # the control is read from the real lake even in the dry run
         # one Control for every login: its log is read from the lake once per run, not per login
         control = Control(real.hook, real.bucket, ctx["run_id"], write=not dry)
@@ -103,7 +105,7 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
                         control,
                         load_id(ctx["dag_run"].run_after),  # the same on a retry: same keys
                         md5_file,
-                        tmpdir=os.environ.get("LAKE_TMPDIR"),
+                        tmpdir=tmpdir,
                         limit=int(ctx["params"]["limit"] or 0),
                         folders=folders,
                         files=files,

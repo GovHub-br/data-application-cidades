@@ -186,6 +186,8 @@ def summary(extracted: dict, records: list[dict], lost: int = 0) -> tuple[str, b
         ("Erros na extração (arquivo não pousou)", extracted.get("errors")),
         ("Formato sem suporte (ficou no SFTP)", extracted.get("unsupported")),
         ("Duplicados (mesmo conteúdo já ingerido)", extracted.get("duplicates")),
+        # not a failure: the file waits for the CAIXA, recorded with its hash in the control
+        ("Recusados por conteúdo inválido (pedir reenvio à CAIXA)", extracted.get("rejected")),
     ):
         if items:
             lines += [f"{title}: {len(items)}", *(f"  {i}" for i in items), ""]
@@ -204,5 +206,9 @@ def summary(extracted: dict, records: list[dict], lost: int = 0) -> tuple[str, b
         elif status != "approved":
             lines += [f"  {r['raw_key']} {r.get('error_message') or ''}".rstrip() for r in recs]
     landed = len(extracted.get("keys") or [])
-    notable = failed or bool(extracted.get("unsupported")) or set(by_status) - {"approved"}
+    notable = (
+        failed
+        or bool(extracted.get("unsupported") or extracted.get("rejected"))
+        or set(by_status) - {"approved"}
+    )
     return "\n".join([f"Arquivos pousados em raw: {landed}", "", *lines]), failed, bool(notable)

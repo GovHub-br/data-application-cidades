@@ -3,12 +3,19 @@
 The DAG builds the hooks (SFTPHook, S3Hook) and this module calls their
 methods, so it is tested with in-memory fakes of them. A file whose masking fails is not uploaded: the other files go
 on, and the run fails at the end (the `report` task).
+
+A file whose CONTENT cannot be read (a .zip that is not a zip, a text without header nor
+positional map...) is `rejected`: it goes to the control with its hash and is not tried again
+until the CAIXA sends something else. Same path and mtime: skipped without download; new
+mtime but the same hash: still rejected; a new hash: ingested as any new file.
 """
 
 from __future__ import annotations
 
+import csv
 import json
 import os
+import shutil
 import stat
 import tempfile
 import zipfile
@@ -30,6 +37,11 @@ INGEST_PREFIX = f"{LAKE_ROOT}_controle/ingest_log/"
 MASKING_PREFIX = f"{LAKE_ROOT}_controle/masking_log/"
 MASKING_FIELDS = ["execution_id", "minio_key", "file_name", "source_hash", "masked_hash",
                   "masked_columns", "registros_total", "registros_alterados", "status"]  # fmt: skip
+# Errors of the delivered content: trying again the same bytes gives the same error. Disk,
+# network and lake errors (OSError, ClientError...) are not here: those stay `error` and are
+# tried again on the next run.
+INVALID_CONTENT = (zipfile.BadZipFile, EOFError, NotImplementedError, ValueError, csv.Error)
+REJECTED = "rejected"
 
 
 def walk(sftp, folder: str, depth: int = 0) -> Iterator[tuple[str, int, int]]:
@@ -84,7 +96,16 @@ class Control:
         }
 
     def hashes(self) -> set:
-        return {r["file_hash"] for r in self._log if r["file_hash"] is not None}
+        """Hashes of content already landed: the same bytes again are a duplicate."""
+        return {
+            r["file_hash"]
+            for r in self._log
+            if r["file_hash"] is not None and r["status"] != REJECTED
+        }
+
+    def rejected_hashes(self) -> set:
+        """Hashes of content refused as invalid: the same bytes again stay refused."""
+        return {r["file_hash"] for r in self._log if r["status"] == REJECTED and r["file_hash"]}
 
     def ingest(self, path, key, size, mtime, file_hash, status, error=None) -> None:
         if not self.write:
@@ -106,6 +127,15 @@ class Control:
                rec["registros_alterados"], rec["status"])  # fmt: skip
         write_rows(self.hook, self.bucket, MASKING_PREFIX, self.execution_id, key,
                    [dict(zip(MASKING_FIELDS, row))])  # fmt: skip
+
+
+def fresh_tmpdir(base: Optional[str], name: str) -> str:
+    """<base>/<name>, emptied: what a killed worker left behind does not fill the volume for the
+    next run. Only safe for a DAG with max_active_runs=1 that alone uses this folder."""
+    path = os.path.join(base or tempfile.gettempdir(), name)
+    shutil.rmtree(path, ignore_errors=True)
+    os.makedirs(path, exist_ok=True)
+    return path
 
 
 def _discard(path: str) -> None:
@@ -143,8 +173,7 @@ def _land(
         tables = export_access(local, workdir)
         _discard(local)
         return [
-            (raw_key(folder, f"{name}/{table}.csv", load), path, rec)
-            for table, path, rec in tables
+            (raw_key(folder, f"{name}/{table}.csv", load), path, rec) for table, path, rec in tables
         ]
     key = raw_key(folder, name, load)
     path, rec = mask_file(local, key)
@@ -153,19 +182,36 @@ def _land(
     return [(key, path, rec)]
 
 
-def _one(sftp, upload, control, load, md5, tmpdir, entry, known_hashes, result, root="") -> None:
+def _reject(control, result, entry, file_hash, message) -> None:
+    path, size, mtime = entry
+    result["rejected"].append(f"{path} (md5 {file_hash}): {message}"[:500])
+    control.ingest(path, None, size, mtime, file_hash, REJECTED, message[:500])
+
+
+def _one(
+    sftp, upload, control, load, md5, tmpdir, entry, known_hashes, result, root="", rejected=None
+) -> None:
     """Download, mask and land one delivered file; a failure is collected, never raised."""
     path, size, mtime = entry
+    rejected = set() if rejected is None else rejected
     with tempfile.TemporaryDirectory(dir=tmpdir) as workdir:
         local = os.path.join(workdir, Path(path).name)
         try:
             sftp.retrieve_file(path.removeprefix(root), local)  # the server path
             file_hash = md5(local)
+            if file_hash in rejected:  # re-sent, but the same bytes that were refused
+                _reject(control, result, entry, file_hash, "reenviado sem correção")
+                return
             if file_hash in known_hashes:  # moved or re-sent without change
                 result["duplicates"].append(path)
                 control.ingest(path, None, size, mtime, file_hash, "duplicate")
                 return
-            landed = _land(local, Path(path).name, mirror(path), load, workdir)
+            try:
+                landed = _land(local, Path(path).name, mirror(path), load, workdir)
+            except INVALID_CONTENT as error:
+                _reject(control, result, entry, file_hash, f"{type(error).__name__}: {error}")
+                rejected.add(file_hash)
+                return
             for key, file, rec in landed:
                 control.mask(key, rec, file_hash, md5(file))
                 upload(file, key)
@@ -198,13 +244,19 @@ def extract(
     the lake keys and the control tables use the canonical path (root + server path); only
     the listing and the download go to the server without `root`.
     Returns {"keys": landed raw keys, "errors": [...], "unsupported": [...],
-    "duplicates": [...]}; only keys travel between tasks, never content.
+    "duplicates": [...], "rejected": [...]}; only keys travel between tasks, never content.
     """
     wanted, missing = frozenset(files), set(files)
-    seen, known_hashes = (set(), set()) if wanted else (control.ingested(), control.hashes())
+    # forced files skip every check, the refusal included: after a fix on our side (e.g. a
+    # positional map for a text without header) the same bytes can be ingested again
+    seen, known_hashes, rejected = (
+        (set(), set(), set())
+        if wanted
+        else (control.ingested(), control.hashes(), control.rejected_hashes())
+    )
     if wanted:  # only the folders that hold a forced file
         folders = tuple(f for f in folders if any(w.startswith(f + "/") for w in wanted))
-    result = {"keys": [], "errors": [], "unsupported": [], "duplicates": []}
+    result = {"keys": [], "errors": [], "unsupported": [], "duplicates": [], "rejected": []}
     done = 0
     for folder in folders:
         try:  # listing first: a vanished folder must not stop the others
@@ -237,6 +289,7 @@ def extract(
                 known_hashes,
                 result,
                 root,
+                rejected,
             )
     result["errors"] += [
         f"{path}: não encontrado nas pastas monitoradas" for path in sorted(missing)
