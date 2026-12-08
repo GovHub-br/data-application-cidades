@@ -37,6 +37,7 @@ from plugins.datalake.masking import (
     mask_file,
 )
 from plugins.datalake.tasks import read_rows, write_rows
+from plugins.datalake.watch import stage
 
 SUPPORTED = TABULAR | EXCEL | ACCESS | {".zip"}
 UNSUPPORTED = {".xls"}  # neither the masking nor the conversion reads it (no xlrd)
@@ -268,6 +269,7 @@ def _one(
     try:  # the workdir too: a full disk fails this file, not the login
         with tempfile.TemporaryDirectory(dir=tmpdir) as workdir:
             local = os.path.join(workdir, Path(path).name)
+            stage(f"download de {path}")
             download(sftp, path.removeprefix(root), local)  # the server path
             file_hash = md5(local)
             # landed first: bytes refused once and then forced through `files` are in the lake
@@ -279,12 +281,14 @@ def _one(
                 _reject(control, result, entry, file_hash, "reenviado sem correção")
                 return
             try:
+                stage(f"extração e mascaração de {path}")
                 landed = _land(local, Path(path).name, mirror(path), load, workdir)
             except INVALID_CONTENT as error:
                 _reject(control, result, entry, file_hash, f"{type(error).__name__}: {error}")
                 rejected.add(file_hash)
                 return
             for key, file, rec in landed:
+                stage(f"upload de {key}")
                 control.mask(key, rec, file_hash, md5(file))
                 upload(file, key)
             first = landed[0][0] if landed else None

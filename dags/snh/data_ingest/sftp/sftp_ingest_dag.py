@@ -16,6 +16,7 @@ from plugins.datalake.sftp import Control, fresh_tmpdir
 from plugins.datalake.sftp import extract as extract_sftp
 from plugins.datalake.tasks import Lake, previous_rows, record, summary
 from plugins.datalake.tasks import transform as transform_key
+from plugins.datalake.watch import ResourceWatch, stage
 from scripts.lake_utils import md5_file
 
 # Um usuário do SFTP da CAIXA por Connection (a autenticação é do provider SFTP), cada um
@@ -97,42 +98,47 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
         # one Control for every login: its log is read from the lake once per run, not per login
         control = Control(real.hook, real.bucket, ctx["run_id"], write=not dry)
 
-        for conn_id, folders, root in LOGINS.values():  # one login after the other
-            files = tuple(f for f in forced if f.startswith(tuple(d + "/" for d in folders)))
-            if forced and not files:  # the forced files are all of another login
-                continue
-            sftp = SFTPHook(ssh_conn_id=conn_id)
-            try:  # a login that fails must not lose what the others landed
-                with sftp.get_managed_conn():  # one SSH session per login
-                    part = extract_sftp(
-                        sftp,
-                        _lake(dry).upload_arquivo,
-                        control,
-                        load_id(ctx["dag_run"].run_after),  # the same on a retry: same keys
-                        md5_file,
-                        tmpdir=tmpdir,
-                        limit=int(ctx["params"]["limit"] or 0),
-                        folders=folders,
-                        files=files,
-                        root=root,
-                    )
-            except Exception as error:  # noqa: BLE001 — `report` fails the run
-                ti = ctx["ti"]
-                # Only the SSH session, the control read and the listing get here (`_one` raises
-                # nothing per file), so nothing of this login landed. With nothing landed by the
-                # earlier logins either, failing the task lets the Airflow retry it instead of
-                # leaving it for the next day; otherwise a retry would skip what landed and
-                # `transform` would never see it.
-                if (
-                    _transient(error)
-                    and not result["keys"]
-                    and ti.try_number <= getattr(ti, "max_tries", 0)
-                ):
-                    raise
-                result["errors"].append(f"{conn_id}: {type(error).__name__}: {error}"[:500])
-                continue
-            for name, items in part.items():
-                result[name] += items
+        # memória e disco no log a cada 30 s: se o pod morrer sem erro, as últimas linhas mostram
+        # o que encostou no limite (o log da task sobrevive à morte do pod)
+        disks = {"lake_tmp": tmpdir, "disco do pod (/)": "/"}
+        with ResourceWatch(disks, every=30):
+            for conn_id, folders, root in LOGINS.values():  # one login after the other
+                files = tuple(f for f in forced if f.startswith(tuple(d + "/" for d in folders)))
+                if forced and not files:  # the forced files are all of another login
+                    continue
+                stage(f"sessão, controle e listagem do {conn_id}")
+                sftp = SFTPHook(ssh_conn_id=conn_id)
+                try:  # a login that fails must not lose what the others landed
+                    with sftp.get_managed_conn():  # one SSH session per login
+                        part = extract_sftp(
+                            sftp,
+                            _lake(dry).upload_arquivo,
+                            control,
+                            load_id(ctx["dag_run"].run_after),  # the same on a retry: same keys
+                            md5_file,
+                            tmpdir=tmpdir,
+                            limit=int(ctx["params"]["limit"] or 0),
+                            folders=folders,
+                            files=files,
+                            root=root,
+                        )
+                except Exception as error:  # noqa: BLE001 — `report` fails the run
+                    ti = ctx["ti"]
+                    # Only the SSH session, the control read and the listing get here (`_one` raises
+                    # nothing per file), so nothing of this login landed. With nothing landed by the
+                    # earlier logins either, failing the task lets the Airflow retry it instead of
+                    # leaving it for the next day; otherwise a retry would skip what landed and
+                    # `transform` would never see it.
+                    if (
+                        _transient(error)
+                        and not result["keys"]
+                        and ti.try_number <= getattr(ti, "max_tries", 0)
+                    ):
+                        raise
+                    result["errors"].append(f"{conn_id}: {type(error).__name__}: {error}"[:500])
+                    continue
+                for name, items in part.items():
+                    result[name] += items
         seen = tuple(d + "/" for _, folders, _ in LOGINS.values() for d in folders)
         result["errors"] += [
             f"{f}: fora das pastas monitoradas" for f in forced if not f.startswith(seen)
