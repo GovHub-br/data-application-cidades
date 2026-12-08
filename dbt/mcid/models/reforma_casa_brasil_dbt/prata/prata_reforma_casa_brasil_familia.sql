@@ -48,9 +48,8 @@
     select
         *,
         -- Sem pessoas no domicílio declaradas, a densidade usa os membros da família: no
-        -- domicílio mora pelo menos a família. Sem isso, a densidade ficava nula e o
-        -- indicador também, mesmo com o resto do domicílio adequado (7 famílias de domicílio
-        -- particular permanente no arquivo de 12/2025, que quebravam o not_null em 12/2026).
+        -- domicílio mora pelo menos a família. Sem isso, densidade e indicador ficariam nulos
+        -- mesmo com o resto do domicílio adequado.
         case
             when quantidade_dormitorios > 0
             then

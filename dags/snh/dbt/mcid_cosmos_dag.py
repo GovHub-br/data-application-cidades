@@ -93,15 +93,9 @@ with DAG(
         ),
     )
 
-    # Teardown: roda quando o dbt termina, com ou sem falha, e não conta para o estado da
-    # execução. Roda sempre porque a ingestão do OpenMetadata gera os próprios artefatos do
-    # dbt (docs generate numa cópia do projeto) e lê o catálogo do banco, então não depende
-    # de o dbt ter passado inteiro; antes, uma falha qualquer deixava descrições e linhagem
-    # do catálogo paradas. Não conta porque, com all_done, ela era a única folha da DAG e
-    # toda execução saía verde: em 12/2026 um teste da Reforma e um model da ABECIP
-    # falhavam havia uma semana sem ninguém ver. Sem setup, a regra do teardown
-    # (all_done_setup_success) equivale a all_done. NÃO passar on_failure_fail_dagrun=True:
-    # ele volta a fazer desta task a única folha.
+    # Teardown: roda sempre que o dbt termina, com ou sem falha, e fica fora do estado da
+    # execução, mesmo quando ela própria falha (o OpenMetadata também roda pelo seu agendamento).
+    # Não passar on_failure_fail_dagrun=True: ela viraria a única folha e decidiria o estado.
     publicar_linhagem_openmetadata = TriggerDagRunOperator(
         task_id="publicar_linhagem_openmetadata",
         trigger_dag_id="openmetadata_ingestion_dag",

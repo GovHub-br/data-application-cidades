@@ -237,13 +237,10 @@ def openmetadata_ingestion_dag() -> None:
                     f"{resultado.stdout[-1500:]}\n{resultado.stderr[-2000:]}"
                 )
 
-    # Vigia do estado da execução. Com `all_done`, a reaplicar_governanca roda depois de
-    # uma falha e, como era a única folha, decidia sozinha o estado: de 18 a 24/11/2026 a
-    # DAG saiu verde todo dia com a postgres_metadata falhando e a dbt_metadata e as
-    # seguintes em upstream_failed, e o catálogo ficou uma semana parado. Ela não pode virar
-    # teardown, que tira a task do veredito, porque a falha dela também tem de aparecer.
-    # A vigia depende de todas as tasks e roda só se alguma falhou (`one_failed`), para
-    # falhar de propósito; sem falha, é pulada e a execução fica verde.
+    # Vigia: depende de todas as tasks e só roda se alguma falhou (`one_failed`), para falhar
+    # de propósito; sem falha, é pulada. Sem ela, a única folha seria a reaplicar_governanca,
+    # que usa `all_done` e sai verde mesmo depois de uma falha. Essa task não pode ser
+    # teardown porque a falha dela também tem de deixar a execução vermelha.
     @task(task_id="vigia", trigger_rule="one_failed", retries=0)
     def vigia() -> None:
         raise AirflowFailException(
