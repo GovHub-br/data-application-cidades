@@ -93,15 +93,14 @@ with DAG(
         ),
     )
 
-    # all_done: a ingestão do OpenMetadata gera os próprios artefatos do dbt (docs generate
-    # numa cópia do projeto) e lê o catálogo do banco, então não depende de o dbt ter passado
-    # inteiro. Antes, uma falha qualquer deixava descrições e linhagem do catálogo paradas.
+    # Teardown: roda sempre que o dbt termina, com ou sem falha, e fica fora do estado da
+    # execução, mesmo quando ela própria falha (o OpenMetadata também roda pelo seu agendamento).
+    # Não passar on_failure_fail_dagrun=True: ela viraria a única folha e decidiria o estado.
     publicar_linhagem_openmetadata = TriggerDagRunOperator(
         task_id="publicar_linhagem_openmetadata",
         trigger_dag_id="openmetadata_ingestion_dag",
         wait_for_completion=False,
         reset_dag_run=False,
-        trigger_rule="all_done",
-    )
+    ).as_teardown()
 
     dominios_postgres >> publicar_linhagem_openmetadata
