@@ -57,7 +57,7 @@
         {% if piso %}
             {% do linhas.append(
                 "select '" ~ no.name ~ "'::text as fonte, count(*)::bigint as linhas, "
-                ~ piso ~ "::bigint as minimo from bronze.bronze_" ~ no.name
+                ~ piso ~ "::bigint as minimo from " ~ generate_schema_name("bronze", none) ~ ".bronze_" ~ no.name
             ) %}
         {% endif %}
     {% endfor %}

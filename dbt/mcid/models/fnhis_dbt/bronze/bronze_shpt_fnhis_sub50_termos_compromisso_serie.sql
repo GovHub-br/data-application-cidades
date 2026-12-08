@@ -29,12 +29,12 @@
         ) -%}
         {%- do cols_por_arquivo.update({arq: sch.columns[0].values() | map('lower') | list}) -%}
     {%- endfor -%}
-    {%- if arquivos | length == 0 -%}
-        {{ exceptions.raise_compiler_error("nenhum arquivo casou com " ~ padrao) }}
-    {%- endif -%}
 {%- endif %}
 
 {% if not execute %} select null::varchar as filename
+{% elif not arquivos %}
+    -- a materialização vê que o padrão não tem arquivo e trata a fonte como ausente
+    select * from read_parquet('{{ padrao }}') as r
 {% else %}
     {% for arq in arquivos %}
         select

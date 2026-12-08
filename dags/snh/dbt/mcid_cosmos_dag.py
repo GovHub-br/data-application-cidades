@@ -16,6 +16,10 @@ que depende dela.
 Os models da Reforma Casa Brasil rodam um por vez, no pool `pg_duckdb`, que o
 `dbt_project.yml` passa às tasks pelo `meta.cosmos.operator_kwargs`. O resto segue em
 paralelo.
+
+Model cuja fonte não está no lake (ou no banco, nas tabelas manuais) fica `skipped`, e o que
+depende dele também (dbt/mcid/macros/fonte_ausente.sql). Para ver o que falta:
+`select * from lake._dbt_log where mensagem like '%FONTE AUSENTE%' order by executado_em desc`.
 """
 
 import os
@@ -26,6 +30,8 @@ from airflow.sdk import DAG
 from cosmos import DbtTaskGroup, ExecutionConfig, ProfileConfig, ProjectConfig, RenderConfig
 from cosmos.constants import DBT_LOG_PATH_ENVVAR
 from cosmos.profiles import PostgresUserPasswordProfileMapping
+
+from helpers.dbt_fonte_ausente import pular_fonte_ausente
 
 dbt_log_path = "/tmp/dbt_logs"  # NOSONAR
 os.makedirs(dbt_log_path, exist_ok=True)
@@ -73,6 +79,7 @@ with DAG(
         project_config=project_config,
         profile_config=profile_config,
         execution_config=execution_config,
+        operator_args={"callback": pular_fonte_ausente},
         render_config=RenderConfig(
             selector=SELETOR,
             # Profile real também no parse: o dbt descarta o partial parse quando host,
