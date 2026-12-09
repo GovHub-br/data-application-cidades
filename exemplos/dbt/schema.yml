@@ -1,0 +1,42 @@
+# Descrição e testes de cada tabela do exemplo.
+# Os testes rodam com `dbt test` e avisam quando o dado chega errado.
+version: 2
+
+models:
+  - name: bronze_exemplo_ibge_municipios
+    description: Espelho do JSON de municípios do Sul que a exemplo_ibge_api_dag gravou no RustFS.
+
+  - name: bronze_exemplo_sftp_empreendimentos
+    description: Espelho do CSV de empreendimentos que a exemplo_sftp_dag copiou do SFTP.
+
+  - name: prata_exemplo_municipios_sul
+    description: Municípios de PR, SC e RS, um por linha, da carga mais recente do IBGE.
+    columns:
+      - name: cod_ibge_municipio
+        description: Código IBGE do município, com 7 dígitos.
+        data_tests: [unique, not_null]
+      - name: uf
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["PR", "SC", "RS"]
+
+  - name: prata_exemplo_empreendimentos
+    description: Empreendimentos do arquivo do SFTP, com cada coluna no tipo certo.
+    columns:
+      - name: cod_ibge_municipio
+        data_tests:
+          - not_null
+          # todo empreendimento precisa estar num município do Sul
+          - relationships:
+              arguments:
+                to: ref('prata_exemplo_municipios_sul')
+                field: cod_ibge_municipio
+
+  - name: ouro_exemplo_uh_por_municipio_sul
+    description: UH contratadas e entregues por município do Sul. É a tabela que o Superset lê.
+    columns:
+      - name: cod_ibge_municipio
+        data_tests: [unique, not_null]
+      - name: uh_entregues
+        description: UH já entregues às famílias.
