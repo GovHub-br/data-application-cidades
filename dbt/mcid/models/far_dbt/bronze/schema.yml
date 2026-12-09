@@ -1018,3 +1018,34 @@ models:
           - MCID.Identificadores.APF
     - name: portaria
       description: Portaria de seleção por extenso.
+
+  - name: bronze_seed_ibge_municipio
+    description: >
+      Municípios do IBGE: código de 7 dígitos, nome oficial e UF, como estão no seed
+      ibge_municipio. Uma linha por município. Sem transformação; existe para a prata ler
+      bronze, não o seed.
+    meta:
+      tags:
+      - bronze
+    data_tests:
+    - sem_drift_de_colunas:
+        arguments:
+          colunas:
+          - cod_ibge
+          - municipio
+          - uf
+
+  - name: bronze_seed_far_portaria_apf
+    description: >
+      Portaria normativa de cada empreendimento FAR, por APF, como está no seed
+      far_portaria_apf. Sem transformação; existe para a prata ler bronze, não o seed.
+    meta:
+      tags:
+      - bronze
+    data_tests:
+    - sem_drift_de_colunas:
+        arguments:
+          colunas:
+          - co_hash
+          - apf
+          - portaria
