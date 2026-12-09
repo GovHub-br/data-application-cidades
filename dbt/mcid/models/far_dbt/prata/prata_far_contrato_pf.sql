@@ -6,7 +6,7 @@
 -- Inadimplente = contrato ativo com prestação vencida há mais de 90 dias, a mesma
 -- regra do IC_CONTRATO_INADIMP do layout 015.
 with
-    dominio as (select campo, codigo, rotulo from {{ ref("dominio_far_perguntas") }}),
+    dominio as (select campo, codigo, rotulo from {{ ref("bronze_seed_dominio_far_perguntas") }}),
 
     demanda_empreendimento as (
         select apf, lpad(co_tipo_demanda::text, 3, '0') as co_tipo_demanda

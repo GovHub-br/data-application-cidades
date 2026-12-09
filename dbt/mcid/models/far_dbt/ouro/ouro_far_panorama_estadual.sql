@@ -17,7 +17,7 @@ with
             ) m(municipio)
     ),
 
-    ibge_uf as (select sigla, upper(nome) as estado from {{ ref('api_ibge_uf') }}),
+    ibge_uf as (select sigla, upper(estado_nome) as estado from {{ ref("prata_rural_uf_ibge") }}),
 
     -- Seção 1: header — grandes números por UF
     header as (

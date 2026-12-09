@@ -1049,3 +1049,17 @@ models:
           - co_hash
           - apf
           - portaria
+
+  - name: bronze_seed_far_situacao_obra
+    description: >
+      Rótulo de cada código de situação da obra do FAR, como está no seed far_situacao_obra.
+      Uma linha por código. Sem transformação; existe para a prata ler bronze, não o seed.
+    meta:
+      tags:
+      - bronze
+    data_tests:
+    - sem_drift_de_colunas:
+        arguments:
+          colunas:
+          - co_situacao_obra
+          - situacao_obra
