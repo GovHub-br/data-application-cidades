@@ -2,19 +2,50 @@
 
 -- SQL do DuckDB, que roda no pg_duckdb dentro do envelope duckdb_query(), no mesmo motor em
 -- que rodava no antigo target prod_duckdb. As tabelas do banco entram por rel_pgduckdb().
+--
+-- As pessoas são filtradas pelos CPFs e NIS dos contratos ANTES do row_number, e só com as
+-- colunas usadas. Ordenar o CadÚnico inteiro (~95 milhões de pessoas, 19 GB) estourava o
+-- duckdb.max_memory, e o pg_duckdb não deixa o DuckDB usar o disco (09/12). O filtro mantém
+-- partições inteiras de cada CPF/NIS, então a pessoa escolhida é a mesma de antes.
+{% set colunas_pessoa %}
+    id_pessoa,
+    codigo_familiar,
+    codigo_sexo,
+    codigo_raca_cor,
+    codigo_deficiencia,
+    codigo_parentesco_responsavel
+{% endset %}
 {% call duckdb_query() %}
     with
         pessoas_cpf as (
-            select *, row_number() over (partition by cpf_hmac order by id_pessoa) as rn
+            select
+                cpf_hmac,
+                {{ colunas_pessoa }},
+                row_number() over (partition by cpf_hmac order by id_pessoa) as rn
             from {{ rel_pgduckdb(ref('prata_reforma_casa_brasil_pessoa')) }}
-            where cpf_hmac is not null
+            where
+                cpf_hmac in (
+                    select cpf_hmac
+                    from {{ rel_pgduckdb(ref('prata_reforma_casa_brasil_contrato')) }}
+                    where cpf_hmac is not null
+                )
         ),
         pessoas_nis as (
-            select *, row_number() over (partition by nis_hmac order by id_pessoa) as rn
+            select
+                nis_hmac,
+                {{ colunas_pessoa }},
+                row_number() over (partition by nis_hmac order by id_pessoa) as rn
             from {{ rel_pgduckdb(ref('prata_reforma_casa_brasil_pessoa')) }}
-            where nis_hmac is not null
+            where
+                nis_hmac in (
+                    select nis_hmac
+                    from {{ rel_pgduckdb(ref('prata_reforma_casa_brasil_contrato')) }}
+                    where nis_hmac is not null
+                )
         ),
-        integrada as (
+        -- materialized: a integrada é lida duas vezes (no filtro das famílias e no select
+        -- final), e recalculá-la voltaria a ler o CadÚnico inteiro de novo
+        integrada as materialized (
             select
                 c.*,
                 coalesce(pc.id_pessoa, pn.id_pessoa) as id_pessoa_cadunico,
@@ -35,6 +66,15 @@
             from {{ rel_pgduckdb(ref('prata_reforma_casa_brasil_contrato')) }} c
             left join pessoas_cpf pc on c.cpf_hmac = pc.cpf_hmac and pc.rn = 1
             left join pessoas_nis pn on pc.id_pessoa is null and c.nis_hmac = pn.nis_hmac and pn.rn = 1
+        ),
+        -- só as famílias dos contratos: juntar as ~9 milhões inteiras também pesa na memória
+        familias as (
+            select *
+            from {{ rel_pgduckdb(ref('prata_reforma_casa_brasil_familia')) }}
+            where
+                codigo_familiar in (
+                    select codigo_familiar from integrada where codigo_familiar is not null
+                )
         )
 
     select
@@ -66,5 +106,5 @@
         f.indicador_inadequacao_observavel,
         current_timestamp as dt_integracao
     from integrada i
-    left join {{ rel_pgduckdb(ref('prata_reforma_casa_brasil_familia')) }} f on i.codigo_familiar = f.codigo_familiar
+    left join familias f on i.codigo_familiar = f.codigo_familiar
 {% endcall %}
