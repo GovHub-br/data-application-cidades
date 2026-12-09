@@ -1,3 +1,8 @@
+-- materialized="table": a cada `dbt run` o dbt apaga a tabela e cria de novo com
+-- o resultado do select. Simples e sempre certo; serve bem para tabela pequena
+-- como esta (1.191 municípios).
+{{ config(materialized="table") }}
+
 -- PRATA: os municípios do Sul limpos, um por linha.
 --
 -- O que a prata faz aqui:

@@ -1,3 +1,7 @@
+-- A ouro é a tabela que o Superset lê: fica como "table" para o painel não
+-- precisar refazer as junções a cada clique.
+{{ config(materialized="table") }}
+
 -- OURO: a resposta pronta para o painel.
 --
 -- Pergunta: quantas unidades habitacionais (UH) foram contratadas e entregues

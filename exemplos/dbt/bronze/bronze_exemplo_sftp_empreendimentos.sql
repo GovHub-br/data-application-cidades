@@ -1,3 +1,5 @@
+{{ config(materialized="view") }}
+
 -- BRONZE: espelho do CSV que a exemplo_sftp_dag copiou do SFTP para o RustFS.
 --
 -- Tudo entra como texto (all_varchar): quem decide o tipo de cada coluna é a

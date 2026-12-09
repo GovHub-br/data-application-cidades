@@ -50,7 +50,7 @@ Pontos para reparar:
 | Bronze | [`bronze_exemplo_ibge_municipios.sql`](dbt/bronze/bronze_exemplo_ibge_municipios.sql) | Lê o JSON do IBGE direto do bucket |
 | Bronze | [`bronze_exemplo_sftp_empreendimentos.sql`](dbt/bronze/bronze_exemplo_sftp_empreendimentos.sql) | Lê o CSV do SFTP, tudo como texto |
 | Prata | [`prata_exemplo_municipios_sul.sql`](dbt/prata/prata_exemplo_municipios_sul.sql) | Tira a UF da coluna aninhada, dá nomes e tipos |
-| Prata | [`prata_exemplo_empreendimentos.sql`](dbt/prata/prata_exemplo_empreendimentos.sql) | Converte números e a data `dd/mm/aaaa` |
+| Prata | [`prata_exemplo_empreendimentos.sql`](dbt/prata/prata_exemplo_empreendimentos.sql) | Converte números e a data `dd/mm/aaaa`; incremental |
 | Ouro | [`ouro_exemplo_uh_por_municipio_sul.sql`](dbt/ouro/ouro_exemplo_uh_por_municipio_sul.sql) | UH contratadas e entregues por município |
 | Testes | [`schema.yml`](dbt/schema.yml) | Código único, UF válida, empreendimento em município do Sul |
 
@@ -62,6 +62,38 @@ A regra de cada camada, em uma frase:
 
 O `ref()` liga um model ao outro. É com ele que o dbt sabe a ordem de execução
 (bronze antes da prata, prata antes da ouro) e desenha a linhagem.
+
+### Materialização: como cada model vira objeto no banco
+
+O `{{ config(materialized=...) }}` no topo de cada SQL diz ao dbt o que criar:
+
+| Materialização | O que o dbt cria | Onde está no exemplo | Quando usar |
+|---|---|---|---|
+| `view` | Só a consulta salva; o dado é lido na hora | As duas bronzes | Espelho barato de um arquivo |
+| `table` | Tabela recriada do zero a cada `dbt run` | `prata_exemplo_municipios_sul` e a ouro | Padrão do projeto; simples e sempre certo |
+| `incremental` | Tabela que só recebe as cargas novas | `prata_exemplo_empreendimentos` | Tabela grande, que demora para refazer |
+
+No incremental, o bloco `{% if is_incremental() %}` filtra só o que chegou depois
+da última rodada, e o `unique_key` troca a linha antiga quando o mesmo
+empreendimento chega de novo, sem duplicar.
+
+> No `dbt/mcid/` de verdade quase tudo é `table`. Não use `materialized_view`:
+> ela já derrubou o banco do projeto.
+
+### Comandos do dia a dia
+
+```bash
+dbt run  --select bronze_exemplo_sftp_empreendimentos     # um model só
+dbt run  --select +ouro_exemplo_uh_por_municipio_sul      # a ouro e tudo que vem antes dela
+dbt run  --select prata_exemplo_empreendimentos+          # a prata e tudo que depende dela
+dbt run  --select prata_exemplo_empreendimentos --full-refresh   # incremental refeito do zero
+dbt test --select +ouro_exemplo_uh_por_municipio_sul      # testes do schema.yml
+dbt build --select +ouro_exemplo_uh_por_municipio_sul     # run + test, na ordem do grafo
+```
+
+O `--full-refresh` é o botão de "começar de novo" do incremental: apaga a tabela e
+lê todas as cargas. Use quando mudar uma regra do SQL, porque o incremental
+sozinho não reprocessa o que já foi gravado.
 
 ### O resultado na ouro
 
