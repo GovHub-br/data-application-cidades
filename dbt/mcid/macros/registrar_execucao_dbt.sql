@@ -70,10 +70,17 @@
             {#- Um teste que falha devolve as linhas do problema, mas o `results` só
                 traz a CONTAGEM delas. Reexecutar o SQL já compilado do teste é o que
                 põe no log qual coluna divergiu, em vez de só "houve 1 divergência".
-                Só para teste, e só quando houve falha: model com erro não roda aqui. -#}
+                Só para teste, e só quando houve falha: model com erro não roda aqui.
+                O `limit` fica no banco: o `run_query` traz para a memória do dbt tudo o
+                que a consulta devolve. Em 09/12 o `relationships` pessoa → família do
+                Reforma achou ~65 milhões de linhas, o processo morreu sem memória e nada
+                chegou ao log. O teste já roda dentro de um `select ... from (...)` no
+                próprio dbt, então o SQL compilado aceita a subconsulta. -#}
             {%- set detalhe = "" -%}
             {%- if r.node.resource_type | string == "test" and r.failures and r.node.compiled_code -%}
-                {%- set achados = run_query(r.node.compiled_code) -%}
+                {%- set achados = run_query(
+                    "select * from (\n" ~ r.node.compiled_code ~ "\n) as amostra limit 10"
+                ) -%}
                 {%- set partes = [] -%}
                 {%- for linha in achados.rows[:10] -%}
                     {%- do partes.append(linha | join(" ")) -%}
