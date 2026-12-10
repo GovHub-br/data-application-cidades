@@ -40,7 +40,7 @@ with
             apf_ancora::text as apf_ancora,
             nome_empreendimento,
             arquivo_origem as origem
-        from {{ ref("seed_apf_fase_fds") }}
+        from {{ ref("bronze_seed_apf_fase_fds") }}
     ),
 
     -- Eventos de mudanca de fase (ic_mudanca_fase do cadastro NOVO).
@@ -115,7 +115,7 @@ with
             fase_corrigida,
             dt_correcao::date as dt_correcao,
             arquivo_origem as origem_correcao
-        from {{ ref("seed_correcao_fase_projeto") }}
+        from {{ ref("bronze_seed_correcao_fase_projeto") }}
     )
 
 select

@@ -621,3 +621,40 @@ models:
               - _ingested_at
               - _source_hash
               - filename
+
+  - name: bronze_seed_apf_fase_fds
+    description: >
+      Fase de cada empreendimento do FDS, por APF, com a APF âncora e o nome do
+      empreendimento, como está no seed seed_apf_fase_fds. Sem transformação; existe para a
+      prata ler bronze, não o seed.
+    meta:
+      tags:
+      - bronze
+    tests:
+      - sem_drift_de_colunas:
+          arguments:
+            colunas:
+              - apf
+              - fase_empreendimento
+              - apf_ancora
+              - nome_empreendimento
+              - arquivo_origem
+
+  - name: bronze_seed_correcao_fase_projeto
+    description: >
+      Correções da fase de projeto de empreendimentos do FDS, com a situação anterior, a fase
+      corrigida e as datas, como está no seed seed_correcao_fase_projeto. Sem transformação;
+      existe para a prata ler bronze, não o seed.
+    meta:
+      tags:
+      - bronze
+    tests:
+      - sem_drift_de_colunas:
+          arguments:
+            colunas:
+              - apf
+              - situacao_anterior
+              - fase_corrigida
+              - dt_movimento
+              - dt_correcao
+              - arquivo_origem

@@ -40,4 +40,4 @@ select
         then 'Nenhuma fonte conhecida'
         else 'Já respondida'
     end as onde_conseguir_rotulo
-from {{ ref("cobertura_perguntas_far") }}
+from {{ ref("prata_far_cobertura_perguntas") }}

@@ -829,3 +829,20 @@ models:
               - _ingested_at
               - _source_hash
               - _load_id
+  - name: bronze_seed_boletim_gabarito
+    description: >
+      Valores impressos nas edições publicadas do boletim: uma linha por célula, com a página,
+      o modelo correspondente, o rótulo da linha, a coluna, o valor impresso e a tolerância da
+      comparação. Como está no seed boletim_gabarito, sem transformação.
+    tests:
+      - sem_drift_de_colunas:
+          name: sem_drift_de_colunas_bronze_seed_boletim_gabarito
+          arguments:
+            colunas:
+              - edicao
+              - pagina
+              - modelo
+              - linha
+              - coluna
+              - esperado
+              - tolerancia

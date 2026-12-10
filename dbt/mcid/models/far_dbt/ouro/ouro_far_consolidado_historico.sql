@@ -3,7 +3,7 @@
 -- Ouro: propostas do consolidado GFAR em cada remessa semanal, por fase, etapa,
 -- status, fluxo, UF e tipo de demanda. Dá o passado da seleção, não só a foto atual.
 -- Fase, etapa e status sem rótulo no seed aparecem pelo código.
-with dominio as (select campo, codigo, rotulo from {{ ref("dominio_far_perguntas") }})
+with dominio as (select campo, codigo, rotulo from {{ ref("prata_far_dominio_perguntas") }})
 
 select
     s.dt_remessa,
