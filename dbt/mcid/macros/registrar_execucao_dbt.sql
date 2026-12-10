@@ -72,10 +72,9 @@
                 põe no log qual coluna divergiu, em vez de só "houve 1 divergência".
                 Só para teste, e só quando houve falha: model com erro não roda aqui.
                 O `limit` fica no banco: o `run_query` traz para a memória do dbt tudo o
-                que a consulta devolve. Em 09/12 o `relationships` pessoa → família do
-                Reforma achou ~65 milhões de linhas, o processo morreu sem memória e nada
-                chegou ao log. O teste já roda dentro de um `select ... from (...)` no
-                próprio dbt, então o SQL compilado aceita a subconsulta. -#}
+                que a consulta devolve, e um teste pode achar milhões de linhas. O teste
+                já roda dentro de um `select ... from (...)` no próprio dbt, então o SQL
+                compilado aceita a subconsulta. -#}
             {%- set detalhe = "" -%}
             {%- if r.node.resource_type | string == "test" and r.failures and r.node.compiled_code -%}
                 {%- set achados = run_query(

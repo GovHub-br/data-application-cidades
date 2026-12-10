@@ -4,9 +4,10 @@
 -- que rodava no antigo target prod_duckdb. As tabelas do banco entram por rel_pgduckdb().
 --
 -- As pessoas são filtradas pelos CPFs e NIS dos contratos ANTES do row_number, e só com as
--- colunas usadas. Ordenar o CadÚnico inteiro (~95 milhões de pessoas, 19 GB) estourava o
--- duckdb.max_memory, e o pg_duckdb não deixa o DuckDB usar o disco (09/12). O filtro mantém
--- partições inteiras de cada CPF/NIS, então a pessoa escolhida é a mesma de antes.
+-- colunas usadas. Ordenar o CadÚnico inteiro (~95 milhões de pessoas, 19 GB) não cabe no
+-- duckdb.max_memory, e o pg_duckdb não deixa o DuckDB usar o disco. O filtro mantém
+-- partições inteiras de cada CPF/NIS, então o row_number escolhe a mesma pessoa que
+-- escolheria no CadÚnico inteiro.
 {% set colunas_pessoa %}
     id_pessoa,
     codigo_familiar,

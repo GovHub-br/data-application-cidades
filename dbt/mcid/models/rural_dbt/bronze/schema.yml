@@ -660,7 +660,7 @@ models:
   - name: bronze_seed_api_ibge_uf
     description: >
       Referência do IBGE com as UFs (id, sigla, nome, região), como está em seeds.api_ibge_uf
-      (seed `api_ibge_uf`). Sem transformação. Uma linha por UF; a origem já trouxe cada UF duplicada.
+      (seed `api_ibge_uf`). Sem transformação.
     meta:
       tags:
       - bronze

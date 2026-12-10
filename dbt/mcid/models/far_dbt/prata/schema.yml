@@ -176,11 +176,11 @@ models:
           - not_null
       - name: co_situacao_obra
         description: >
-          Código da situação da obra; o rótulo está no seed far_situacao_obra.
+          Código da situação da obra; o rótulo está na prata_far_situacao_obra.
         tests:
           - relationships:
               arguments:
-                to: ref('far_situacao_obra')
+                to: ref('prata_far_situacao_obra')
                 field: co_situacao_obra
               config:
                 severity: warn
@@ -256,8 +256,8 @@ models:
                 values: ["monit", "caixa", "carregado"]
       - name: situacao_obra
         description: >
-          Rótulo de `co_situacao_obra`, pelo dicionário do LAYOUT do MONIT (seed
-          far_situacao_obra).
+          Rótulo de `co_situacao_obra`, pelo dicionário do LAYOUT do MONIT
+          (far_situacao_obra).
       - name: vr_liberado_acum
         description: Soma das liberações do APF até o mês.
         tests:
