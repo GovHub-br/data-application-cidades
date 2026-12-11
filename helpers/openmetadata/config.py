@@ -40,6 +40,9 @@ class RecipeDefinition:
     segredos: Mapping[str, str] = field(default_factory=dict)
     dbt_project_dir: str = ""
     enabled: bool = True
+    #: grupos de credencial que a task exporta antes de rodar (ver CREDENCIAIS_*); só
+    #: os que a recipe usa, para que uma Connection de outra recipe não a derrube
+    credenciais: tuple[str, ...] = ()
 
 
 def _flag(nome: str, *, default: bool) -> bool:
@@ -56,12 +59,19 @@ def _flag(nome: str, *, default: bool) -> bool:
     return bruto.strip().lower() in {"1", "true", "yes", "on", "sim"}
 
 
-#: Metadados de tabela e de dbt são o núcleo e vêm ligados.
-INGERIR_POSTGRES = _flag("OM_INGEST_POSTGRES", default=True)
+#: Não há recipe de metadados do Postgres: a ingestão base das tabelas do serviço
+#: `Cidades` é do Metadata Agent do próprio OpenMetadata (domingo 00:00). Rodar a
+#: mesma ingestão aqui, no mesmo serviço e com outro filtro, fazia um marcar como
+#: apagado o que o outro tinha ingerido.
+#:
+#: O dbt é o núcleo do que esta DAG faz e vem ligado.
 INGERIR_DBT = _flag("OM_INGEST_DBT", default=True)
-#: O Airflow é serviço compartilhado do laboratório; a ingestão dele traz as
-#: DAGs de todos os projetos, não só as nossas.
-INGERIR_AIRFLOW = _flag("OM_INGEST_AIRFLOW", default=True)
+#: O conector do Airflow lê o banco de metadados do Airflow. No Airflow 3 a task não
+#: tem mais acesso a ele pela configuração (`sql_alchemy_conn` vem mascarada), então
+#: a credencial sai da Connection `airflow_metadata_db`, só de leitura, que precisa ser
+#: criada antes de ligar. Desligado por padrão. O Airflow é serviço compartilhado do
+#: laboratório: a ingestão traz as DAGs de todos os projetos, não só as nossas.
+INGERIR_AIRFLOW = _flag("OM_INGEST_AIRFLOW", default=False)
 #: Superset exige credencial própria; desligado até ela existir.
 INGERIR_SUPERSET = _flag("OM_INGEST_SUPERSET", default=False)
 #: Profiler e classifier leem LINHAS do banco. Ficam desligados por padrão:
@@ -84,17 +94,25 @@ INGERIR_CLASSIFIER = _flag("OM_INGEST_CLASSIFIER", default=False)
 SINCRONIZAR_RELACOES_SEMANTICAS = _flag("OM_SYNC_RELACOES_SEMANTICAS", default=True)
 
 
-#: Marcador da recipe -> variável de ambiente que o preenche. Os valores não vêm do
-#: `.env`: a DAG lê as Connections (`postgres_default`, `openmetadata_default`,
-#: `superset`) e a configuração do próprio Airflow dentro da task e exporta essas
-#: variáveis no processo dela, que as recipes, o `dbt docs generate` e os scripts de
-#: `scripts/governance/` herdam. Nada é lido no parse da DAG.
-COMMON_REPLACEMENTS = {
+#: Grupos de credencial que a task exporta no processo dela. Cada um sai de uma
+#: Connection (a DAG faz o mapeamento) e vira as variáveis que as recipes, o
+#: `dbt docs generate` e os scripts de `scripts/governance/` herdam. Nada é lido no
+#: parse da DAG, e nada vem do `.env`.
+CREDENCIAIS_OPENMETADATA = "openmetadata"  # openmetadata_default
+CREDENCIAIS_DW = "dw"  # postgres_default
+CREDENCIAIS_SUPERSET = "superset"  # superset
+CREDENCIAIS_BANCO_AIRFLOW = "banco_airflow"  # airflow_metadata_db
+
+#: Marcador da recipe -> variável de ambiente que o preenche. Separado por origem:
+#: cada recipe pede só o que usa, e a task falha se algum deles vier vazio.
+REPLACEMENTS_DW = {
     "DB_DW_HOST": "DB_DW_HOST_MCID",
     "DB_DW_PORT": "DB_DW_PORT_MCID",
     "DB_DW_USER": "DB_DW_USER_MCID",
     "DB_DW_PASSWORD": "DB_DW_PASSWORD_MCID",
     "DB_DW_DBNAME": "DB_DW_DBNAME_MCID",
+}
+REPLACEMENTS_BANCO_AIRFLOW = {
     "AIRFLOW_HOST_PORT": "AIRFLOW_HOST_PORT",
     "AIRFLOW_DB_HOST_PORT": "AIRFLOW_DB_HOST_PORT",
     "AIRFLOW_DB_USERNAME": "AIRFLOW_DB_USERNAME",
@@ -120,17 +138,9 @@ AIRFLOW_METADATA_RECIPE = RecipeDefinition(
     enabled=INGERIR_AIRFLOW,
     recipe_path=f"{OPENMETADATA_RECIPES_DIR}/airflow_metadata.yaml",
     command="ingest",
-    replacements=COMMON_REPLACEMENTS,
+    replacements=REPLACEMENTS_BANCO_AIRFLOW,
     segredos=SEGREDOS_INGESTAO,
-)
-
-POSTGRES_METADATA_RECIPE = RecipeDefinition(
-    task_id="postgres_metadata",
-    enabled=INGERIR_POSTGRES,
-    recipe_path=f"{OPENMETADATA_RECIPES_DIR}/postgres_metadata.yaml",
-    command="ingest",
-    replacements=COMMON_REPLACEMENTS,
-    segredos=SEGREDOS_INGESTAO,
+    credenciais=(CREDENCIAIS_OPENMETADATA, CREDENCIAIS_BANCO_AIRFLOW),
 )
 
 DBT_METADATA_RECIPE = RecipeDefinition(
@@ -138,9 +148,11 @@ DBT_METADATA_RECIPE = RecipeDefinition(
     enabled=INGERIR_DBT,
     recipe_path=f"{OPENMETADATA_RECIPES_DIR}/dbt_metadata.yaml",
     command="ingest",
-    replacements=COMMON_REPLACEMENTS,
+    replacements={},
     segredos=SEGREDOS_INGESTAO,
     dbt_project_dir=DBT_MCID_DIR,
+    # o `dbt docs generate` que gera os artefatos lê o DW pelas DB_DW_*_MCID
+    credenciais=(CREDENCIAIS_OPENMETADATA, CREDENCIAIS_DW),
 )
 
 POSTGRES_PROFILER_RECIPE = RecipeDefinition(
@@ -148,8 +160,9 @@ POSTGRES_PROFILER_RECIPE = RecipeDefinition(
     enabled=INGERIR_PROFILER,
     recipe_path=f"{OPENMETADATA_RECIPES_DIR}/postgres_profiler.yaml",
     command="profile",
-    replacements=COMMON_REPLACEMENTS,
+    replacements=REPLACEMENTS_DW,
     segredos=SEGREDOS_PROFILER,
+    credenciais=(CREDENCIAIS_OPENMETADATA, CREDENCIAIS_DW),
 )
 
 POSTGRES_CLASSIFIER_RECIPE = RecipeDefinition(
@@ -157,8 +170,9 @@ POSTGRES_CLASSIFIER_RECIPE = RecipeDefinition(
     enabled=INGERIR_CLASSIFIER,
     recipe_path=f"{OPENMETADATA_RECIPES_DIR}/postgres_classifier.yaml",
     command="classify",
-    replacements=COMMON_REPLACEMENTS,
+    replacements=REPLACEMENTS_DW,
     segredos=SEGREDOS_CLASSIFIER,
+    credenciais=(CREDENCIAIS_OPENMETADATA, CREDENCIAIS_DW),
 )
 
 SUPERSET_METADATA_RECIPE = RecipeDefinition(
@@ -166,13 +180,13 @@ SUPERSET_METADATA_RECIPE = RecipeDefinition(
     enabled=INGERIR_SUPERSET,
     recipe_path=f"{OPENMETADATA_RECIPES_DIR}/superset_metadata.yaml",
     command="ingest",
-    replacements=COMMON_REPLACEMENTS,
+    replacements={},
     segredos=SEGREDOS_SUPERSET,
+    credenciais=(CREDENCIAIS_OPENMETADATA, CREDENCIAIS_SUPERSET),
 )
 
 _RECIPES_DEFINIDAS = (
     AIRFLOW_METADATA_RECIPE,
-    POSTGRES_METADATA_RECIPE,
     DBT_METADATA_RECIPE,
     POSTGRES_PROFILER_RECIPE,
     POSTGRES_CLASSIFIER_RECIPE,
@@ -181,17 +195,17 @@ _RECIPES_DEFINIDAS = (
 
 ALL_RECIPES = tuple(recipe for recipe in _RECIPES_DEFINIDAS if recipe.enabled)
 
-#: A ORDEM É OBRIGATÓRIA. `postgres_metadata` cria as tabelas no catálogo;
-#: `dbt_metadata` só ANEXA descrição, tier, domínio e linhagem a tabela que já
-#: existe — ele não cria nada. Profiler e classifier só têm o que medir depois
-#: das duas. Inverter faz o dbt anexar a nada e não dá erro nenhum.
+#: A ORDEM É OBRIGATÓRIA. As tabelas já existem no catálogo, criadas pelo Metadata
+#: Agent do OpenMetadata; `dbt_metadata` só ANEXA descrição, tier, domínio e
+#: linhagem a tabela que já existe — ele não cria nada. Tabela que o agente ainda
+#: não ingeriu fica sem o dbt até a próxima execução, sem erro. Profiler e
+#: classifier só têm o que medir depois do dbt.
 #:
 #: `airflow_metadata` vai por ÚLTIMO porque nenhuma outra depende dele, e a
-#: corrente é sequencial: na frente, uma falha dele marcava `postgres_metadata`
-#: e `dbt_metadata` como `upstream_failed`, e o catálogo do banco parava de
-#: atualizar por causa de um conector secundário.
+#: corrente é sequencial: na frente, uma falha dele marcava `dbt_metadata` como
+#: `upstream_failed`, e o catálogo parava de atualizar por causa de um conector
+#: secundário.
 RECIPE_PIPELINE = (
-    "postgres_metadata",
     "dbt_metadata",
     "postgres_profiler",
     "postgres_classifier",

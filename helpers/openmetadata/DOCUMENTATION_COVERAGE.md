@@ -127,9 +127,9 @@ documentação para suas sete colunas: `schema_name`, `table_name`,
   `mcmv_historico_dbt` com `conferir_colunas.py`: o item 5 nunca foi verificado
   neles sob o layout atual, e foi exatamente o que estava quebrado em
   `pro_moradia` e `fnhis`.
-- As allowlists de modelos aprovados vivem em `postgres_metadata.yaml`,
-  `postgres_profiler.yaml` e `postgres_classifier.yaml` e devem permanecer
-  idênticas entre si.
+- As allowlists de modelos aprovados vivem em `postgres_profiler.yaml` e
+  `postgres_classifier.yaml` e devem permanecer idênticas entre si. A ingestão
+  base das tabelas é do Metadata Agent do OpenMetadata, configurado no serviço.
 
 ## Modelos novos de 2026-11-17
 

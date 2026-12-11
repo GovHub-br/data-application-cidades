@@ -1,17 +1,20 @@
-"""Ingestão de metadados do MCID no OpenMetadata, pelos conectores nativos.
+"""Ingestão de metadados do MCID no OpenMetadata: dbt, glossário, relações e governança.
 
-Roda as recipes do OpenMetadata na ordem em que uma depende da outra e
-sincroniza o glossário e as relações semânticas do MCID. O código de apoio vive
-em `helpers/openmetadata/`.
+A ingestão BASE do Postgres (criar e atualizar as tabelas do serviço `Cidades`) não
+é feita aqui: é do Metadata Agent do próprio OpenMetadata, configurado no serviço
+(domingo 00:00), junto com os agentes de Usage e Lineage. Esta DAG roda o que os
+agentes não cobrem, nesta ordem:
 
-Esta DAG é o que mantém o catálogo em dia. Sem ela, a ingestão do serviço
-`Cidades` parou em 21-23/07 e o catálogo passou a descrever um recorte antigo
-do banco — foi assim que descrição de tabela, test case e chart do Superset
-ficaram para trás sem ninguém perceber.
+1. sincroniza o glossário do MCID (os FQNs que os `schema.yml` do dbt referenciam);
+2. roda a recipe do dbt, que anexa descrição, tier, domínio e linhagem às tabelas
+   que o agente já ingeriu (e, se ligadas, as de Airflow, Superset, profiler e
+   classifier);
+3. sincroniza as relações semânticas do MCID;
+4. reaplica a governança de `scripts/governance/`: produto de dados, permissão de
+   uso, certificação, o lake e a linhagem de coluna. Por último, porque o conector
+   dbt apaga a certificação.
 
-Complementa `scripts/governance/`, que aplica o que o conector não conhece:
-produto de dados, permissão de uso, certificação, o lake e a linhagem de
-coluna.
+O código de apoio vive em `helpers/openmetadata/`.
 """
 
 from datetime import datetime, timedelta
@@ -22,69 +25,122 @@ from airflow.sdk.exceptions import AirflowFailException
 
 from openmetadata.config import (
     ALL_RECIPES,
-    INGERIR_SUPERSET,
+    CREDENCIAIS_BANCO_AIRFLOW,
+    CREDENCIAIS_DW,
+    CREDENCIAIS_OPENMETADATA,
+    CREDENCIAIS_SUPERSET,
     OPENMETADATA_GLOSSARY_PATH,
     OPENMETADATA_SEMANTIC_RELATIONSHIPS_PATH,
     RECIPE_PIPELINE,
     SINCRONIZAR_RELACOES_SEMANTICAS,
 )
 
+# Cada função lê UMA Connection, dentro da task (nunca no parse), e devolve as variáveis
+# que exporta. Tudo sai de Connection, nada do `.env` nem da configuração do Airflow: no
+# Airflow 3 a task não alcança o banco de metadados, e `database.sql_alchemy_conn` lida
+# dentro dela não é a URL real — era o que derrubava a DAG inteira.
 
-def _exportar_credenciais() -> None:
-    """Exporta no processo da task as variáveis que recipes, dbt e governança leem.
 
-    Tudo sai de Connections do Airflow e da configuração dele, nunca do `.env`:
-    - `openmetadata_default` (tipo `openmetadata`, pelo OpenMetadataHook do provider que
-      vem no openmetadata-ingestion): host, porta, esquema e o token JWT no password; o
-      serviço e o banco do catálogo no extra (`database_service`, `database_name`);
-    - `postgres_default`: o DW que as recipes de Postgres e o `dbt docs` leem;
-    - o banco de metadados e a URL do próprio Airflow, da configuração dele;
-    - `superset`, só quando a recipe do Superset está ligada.
+def _credenciais_openmetadata() -> dict[str, str | None]:
+    """`openmetadata_default` (tipo `openmetadata`, pelo OpenMetadataHook do provider que
+    vem no openmetadata-ingestion): host, porta, esquema e o token JWT no password; o
+    serviço e o banco do catálogo no extra (`database_service`, `database_name`).
     """
-    import os
-
-    from airflow.configuration import conf
-    from airflow.sdk import BaseHook
     from airflow_provider_openmetadata.hooks.openmetadata import OpenMetadataHook
-    from sqlalchemy.engine import make_url
 
-    om_hook = OpenMetadataHook(openmetadata_conn_id="openmetadata_default")
-    om = om_hook.get_connection(om_hook.openmetadata_conn_id)
-    dw = BaseHook.get_connection(conn_id="postgres_default")
-    meta = make_url(conf.get("database", "sql_alchemy_conn"))
-    valores = {
+    hook = OpenMetadataHook(openmetadata_conn_id="openmetadata_default")
+    om = hook.get_connection(hook.openmetadata_conn_id)
+    return {
         # sem o /api: as recipes e os scripts acrescentam (ver openmetadata/rendering.py)
-        "OPENMETADATA_URL": om_hook.get_conn().hostPort.removesuffix("/api"),
+        "OPENMETADATA_URL": hook.get_conn().hostPort.removesuffix("/api"),
         "OPENMETADATA_JWT_TOKEN": om.password,
         "OPENMETADATA_DATABASE_SERVICE": om.extra_dejson.get("database_service"),
         "OPENMETADATA_DATABASE_NAME": om.extra_dejson.get("database_name"),
+    }
+
+
+def _credenciais_dw() -> dict[str, str | None]:
+    """`postgres_default`: o DW que o `dbt docs generate`, o profiler e o classifier leem."""
+    from airflow.sdk import BaseHook
+
+    dw = BaseHook.get_connection(conn_id="postgres_default")
+    return {
         "DB_DW_HOST_MCID": dw.host,
         "DB_DW_PORT_MCID": str(dw.port or 5432),
         "DB_DW_USER_MCID": dw.login,
         "DB_DW_PASSWORD_MCID": dw.password,
         "DB_DW_DBNAME_MCID": dw.schema,
+    }
+
+
+def _credenciais_superset() -> dict[str, str | None]:
+    """`superset`: só a recipe `superset_metadata` (OM_INGEST_SUPERSET=true) pede."""
+    from airflow.sdk import BaseHook
+
+    superset = BaseHook.get_connection(conn_id="superset")
+    return {
+        "SUPERSET_HOST_PORT": superset.host + (f":{superset.port}" if superset.port else ""),
+        "SUPERSET_USERNAME": superset.login,
+        "SUPERSET_PASSWORD": superset.password,
+    }
+
+
+def _credenciais_banco_airflow() -> dict[str, str | None]:
+    """`airflow_metadata_db`: o banco de metadados do Airflow, que o conector do Airflow
+    lê para catalogar as DAGs. Só a recipe `airflow_metadata` (OM_INGEST_AIRFLOW=true)
+    pede. Usuário só de leitura; host, porta, login, senha e o banco no `schema`.
+    """
+    import os
+
+    from airflow.sdk import BaseHook
+
+    banco = BaseHook.get_connection(conn_id="airflow_metadata_db")
+    return {
         # endereço de rede, não segredo: o playbook da VM define (localhost:<porta>)
         "AIRFLOW_HOST_PORT": os.environ.get("AIRFLOW_HOST_PORT", "http://airflow:8080"),
-        "AIRFLOW_DB_HOST_PORT": f"{meta.host}:{meta.port or 5432}",
-        "AIRFLOW_DB_USERNAME": meta.username,
-        "AIRFLOW_DB_PASSWORD": meta.password,
-        "AIRFLOW_DB_DATABASE": meta.database,
+        "AIRFLOW_DB_HOST_PORT": f"{banco.host}:{banco.port or 5432}" if banco.host else None,
+        "AIRFLOW_DB_USERNAME": banco.login,
+        "AIRFLOW_DB_PASSWORD": banco.password,
+        "AIRFLOW_DB_DATABASE": banco.schema,
     }
-    if INGERIR_SUPERSET:
-        superset = BaseHook.get_connection(conn_id="superset")
-        valores |= {
-            "SUPERSET_HOST_PORT": superset.host + (f":{superset.port}" if superset.port else ""),
-            "SUPERSET_USERNAME": superset.login,
-            "SUPERSET_PASSWORD": superset.password,
-        }
+
+
+#: grupo (ver `credenciais` em RecipeDefinition) -> (Connection, função que a lê)
+_CREDENCIAIS = {
+    CREDENCIAIS_OPENMETADATA: ("openmetadata_default", _credenciais_openmetadata),
+    CREDENCIAIS_DW: ("postgres_default", _credenciais_dw),
+    CREDENCIAIS_SUPERSET: ("superset", _credenciais_superset),
+    CREDENCIAIS_BANCO_AIRFLOW: ("airflow_metadata_db", _credenciais_banco_airflow),
+}
+
+
+def _exportar_credenciais(*grupos: str) -> None:
+    """Exporta no processo da task só as variáveis dos grupos pedidos.
+
+    Recipes, `dbt docs generate` e os scripts de governança herdam o ambiente da task.
+    Cada task pede só o que usa: assim uma Connection que só uma recipe opcional lê não
+    derruba o glossário nem a governança.
+    """
+    import os
+
+    valores: dict[str, str | None] = {}
+    for grupo in grupos:
+        valores |= _CREDENCIAIS[grupo][1]()
     os.environ.update({chave: str(valor) for chave, valor in valores.items() if valor})
+
+
+def _connections(grupos: list[str]) -> str:
+    """Nomes das Connections dos grupos, para a mensagem de erro."""
+    return ", ".join(_CREDENCIAIS[grupo][0] for grupo in grupos)
 
 
 def _encadear(glossario: Any, tarefas: dict, relacoes: Any | None, governanca: Any) -> None:
     """Liga as tasks na ordem em que uma depende da outra.
 
     Glossário antes das recipes, porque os FQNs que os `schema.yml` do dbt
-    referenciam precisam existir para a ingestão resolvê-los. E a governança
+    referenciam precisam existir para a ingestão resolvê-los. As relações
+    semânticas logo depois do dbt, antes das recipes opcionais, para que uma
+    falha delas (Airflow, Superset) não as deixe em `upstream_failed`. E a governança
     SEMPRE por último: o conector dbt apaga a certificação das tabelas, e esta
     é a task que a devolve.
 
@@ -108,8 +164,12 @@ def _encadear(glossario: Any, tarefas: dict, relacoes: Any | None, governanca: A
     anterior >> governanca
 
 
+# Às 03:00, e não à meia-noite: domingo 00:00 é quando o Metadata Agent do OpenMetadata
+# reingere as tabelas do serviço, e o dbt só anexa a tabela que já está no catálogo.
+# Continua diária porque o dbt muda todo dia; a `mcid_cosmos_dag` (01:00) também a
+# dispara ao terminar, e esta agenda é a rede de segurança para o dia em que não dispara.
 @dag(
-    schedule="@daily",
+    schedule="0 3 * * *",
     start_date=datetime(2025, 1, 1),
     catchup=False,
     max_active_runs=1,
@@ -120,7 +180,7 @@ def _encadear(glossario: Any, tarefas: dict, relacoes: Any | None, governanca: A
         "retry_delay": timedelta(minutes=5),
         "execution_timeout": timedelta(hours=3),
     },
-    tags=["openmetadata", "dbt", "postgres", "metadata", "mcid"],
+    tags=["openmetadata", "dbt", "metadata", "mcid"],
 )
 def openmetadata_ingestion_dag() -> None:
     """Executa as recipes do OpenMetadata para o escopo do MCID."""
@@ -135,6 +195,7 @@ def openmetadata_ingestion_dag() -> None:
         command: str,
         replacements: dict,
         segredos: dict,
+        credenciais: list[str],
         dbt_project_dir: str = "",
     ) -> None:
         import os
@@ -143,13 +204,19 @@ def openmetadata_ingestion_dag() -> None:
             run_openmetadata_recipe as executar_recipe,
         )
 
-        _exportar_credenciais()
+        _exportar_credenciais(*credenciais)
         resolvidos = {}
         for marcador, variavel in {**replacements, **segredos}.items():
             if not os.environ.get(variavel):
                 raise AirflowFailException(
-                    f"'{variavel}' ficou vazio: confira as Connections openmetadata_default,"
-                    " postgres_default e superset (infra/airflow/bootstrap/)."
+                    f"'{variavel}' ficou vazio: confira as Connections {_connections(credenciais)}"
+                    " (modelo em infra/airflow/bootstrap/connections.example.json)."
+                    + (
+                        " A airflow_metadata_db (usuário só de leitura no banco de metadados"
+                        " do Airflow) precisa ser criada antes de ligar OM_INGEST_AIRFLOW."
+                        if CREDENCIAIS_BANCO_AIRFLOW in credenciais
+                        else ""
+                    )
                 )
             resolvidos[marcador] = os.environ[variavel]
 
@@ -167,7 +234,7 @@ def openmetadata_ingestion_dag() -> None:
 
         from openmetadata.glossary import sync_glossary
 
-        _exportar_credenciais()
+        _exportar_credenciais(CREDENCIAIS_OPENMETADATA)
         resumo = sync_glossary(
             glossary_definition_path=glossary_definition_path,
             host_port=os.environ["OPENMETADATA_URL"],
@@ -182,7 +249,7 @@ def openmetadata_ingestion_dag() -> None:
 
         from openmetadata.semantic_relationships import sync_semantic_relationships
 
-        _exportar_credenciais()
+        _exportar_credenciais(CREDENCIAIS_OPENMETADATA)
         resumo = sync_semantic_relationships(
             catalog_path=catalog_path,
             host_port=os.environ["OPENMETADATA_URL"],
@@ -214,7 +281,9 @@ def openmetadata_ingestion_dag() -> None:
         import os
         import subprocess
 
-        _exportar_credenciais()  # os scripts herdam as variáveis do processo da task
+        # os scripts herdam as variáveis do processo da task, e só leem as
+        # OPENMETADATA_* (scripts/governance/governanca_comum.py: ambiente())
+        _exportar_credenciais(CREDENCIAIS_OPENMETADATA)
         caminho = f"{os.environ['AIRFLOW_REPO_BASE']}/scripts/governance"
         for script, descricao in (
             ("sincronizar_governanca.py", "governança das tabelas"),
@@ -266,6 +335,7 @@ def openmetadata_ingestion_dag() -> None:
             command=recipe.command,
             replacements=dict(recipe.replacements),
             segredos=dict(recipe.segredos),
+            credenciais=list(recipe.credenciais),
             dbt_project_dir=recipe.dbt_project_dir,
         )
         for recipe in ALL_RECIPES

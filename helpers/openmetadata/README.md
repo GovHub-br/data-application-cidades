@@ -22,7 +22,7 @@ Esta pasta concentra a DAG de ingestão do OpenMetadata e o código de suporte p
 O glossário de negócio não fica em `models/`, pois não representa uma relação
 materializada pelo dbt. A fonte versionada fica em `glossaries/mcid.yaml` e
 `glossaries/mcid.csv`. A task `sync_mcid_glossary` cria ou atualiza a raiz e os
-termos antes de `postgres_metadata` e `dbt_metadata`, permitindo que os FQNs de
+termos antes de `dbt_metadata`, permitindo que os FQNs de
 `meta.openmetadata.glossary` sejam resolvidos durante a ingestão dbt.
 
 A sincronização é somente de upsert: ela não apaga automaticamente termos que
@@ -39,11 +39,15 @@ e `profileSampleConfig`.
 
 ## Escopo documental do Postgres
 
-As recipes `postgres_metadata`, `postgres_profiler` e `postgres_classifier`
-compartilham uma allowlist exata de 74 tabelas nos cinco schemas aprovados. O
-critério e o inventário estão em `DOCUMENTATION_COVERAGE.md`. Ao adicionar ou
-renomear um modelo, atualize as três listas em conjunto; o teste
-`tests/test_openmetadata_mcid.py` detecta divergências.
+A ingestão base das tabelas (criar e atualizar no catálogo) é do **Metadata Agent**
+do OpenMetadata, configurado no serviço `Cidades`, ao lado dos agentes de Usage e
+Lineage. A DAG não tem mais recipe `postgres_metadata`: as duas ingeriam o mesmo
+serviço com filtros diferentes, e uma podia marcar como apagado o que a outra
+ingeriu. O filtro de schemas e o "Mark Deleted Tables" agora se configuram no agente.
+
+As recipes `postgres_profiler` e `postgres_classifier` (desligadas por padrão)
+filtram pelos schemas de `schemas.yml`; o teste
+`tests/test_governanca_openmetadata.py` detecta divergências.
 
 O classifier mantém `storeSampleData: false`. Ele pode analisar até 50 linhas
 dentro do worker para detectar PII, mas não persiste essas linhas na aba Sample
