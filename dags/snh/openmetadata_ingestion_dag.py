@@ -164,8 +164,12 @@ def _encadear(glossario: Any, tarefas: dict, relacoes: Any | None, governanca: A
     anterior >> governanca
 
 
+# Às 03:00, e não à meia-noite: domingo 00:00 é quando o Metadata Agent do OpenMetadata
+# reingere as tabelas do serviço, e o dbt só anexa a tabela que já está no catálogo.
+# Continua diária porque o dbt muda todo dia; a `mcid_cosmos_dag` (01:00) também a
+# dispara ao terminar, e esta agenda é a rede de segurança para o dia em que não dispara.
 @dag(
-    schedule="@daily",
+    schedule="0 3 * * *",
     start_date=datetime(2025, 1, 1),
     catchup=False,
     max_active_runs=1,

@@ -45,7 +45,7 @@ Consequências:
   `ouro` e `metadata`); tabela nova fica sem o dbt até o agente ingeri-la. A ordem
   das recipes está em `RECIPE_PIPELINE`, em `helpers/openmetadata/config.py`.
 
-A `openmetadata_ingestion_dag` roda todo dia e também é disparada pelo
+A `openmetadata_ingestion_dag` roda todo dia às 03:00 e também é disparada pelo
 `mcid_cosmos_dag` ao final, mesmo quando algum model ou teste falha
 (`trigger_rule="all_done"`).
 
