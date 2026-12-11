@@ -56,3 +56,18 @@ Connection ou pool que não está declarado aqui.
 Vale só para o compose local. Nas VMs e no Kubernetes, `postgres_default` vem da
 variável de ambiente `AIRFLOW_CONN_POSTGRES_DEFAULT`, e Variables e pools são
 importados à mão (ver `infra/playbooks/airflow/README.md` e `infra/k8s/README.md`).
+
+### `airflow_metadata_db` (opcional)
+
+Só a recipe `airflow_metadata` da `openmetadata_ingestion_dag` a lê, e só com
+`OM_INGEST_AIRFLOW=true`. É o banco de metadados do próprio Airflow, que o conector
+do OpenMetadata lê para catalogar as DAGs. Crie com um usuário **só de leitura**
+(o banco vai no campo `schema`), nunca com o usuário do Airflow: no Airflow 3 a task
+não alcança mais o `sql_alchemy_conn`, e a recipe falhava tentando lê-lo.
+
+```sql
+CREATE ROLE om_leitura LOGIN PASSWORD '<senha>';
+GRANT CONNECT ON DATABASE airflow TO om_leitura;
+GRANT USAGE ON SCHEMA public TO om_leitura;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO om_leitura;
+```

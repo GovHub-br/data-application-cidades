@@ -597,6 +597,29 @@ def test_ingestao_nunca_marca_tabela_como_deletada() -> None:
     assert config.get("markDeletedTables") is False
 
 
+def test_cada_recipe_exporta_so_as_credenciais_que_usa() -> None:
+    """Só a recipe do Airflow lê o banco de metadados do Airflow.
+
+    Com tudo exportado em toda task, a leitura do `sql_alchemy_conn` (que no Airflow 3
+    não é a URL real dentro da task) derrubava o glossário e a governança junto.
+    """
+    from openmetadata.config import (
+        _RECIPES_DEFINIDAS,
+        CREDENCIAIS_BANCO_AIRFLOW,
+        CREDENCIAIS_OPENMETADATA,
+    )
+
+    for recipe in _RECIPES_DEFINIDAS:
+        assert CREDENCIAIS_OPENMETADATA in recipe.credenciais, recipe.task_id
+        pede_airflow = any(v.startswith("AIRFLOW_DB_") for v in recipe.replacements.values())
+        assert pede_airflow == (recipe.task_id == "airflow_metadata"), recipe.task_id
+        assert (CREDENCIAIS_BANCO_AIRFLOW in recipe.credenciais) == pede_airflow, recipe.task_id
+
+    dag = (RAIZ / "dags" / "snh" / "openmetadata_ingestion_dag.py").read_text(encoding="utf-8")
+    assert "from airflow.configuration import conf" not in dag and "make_url" not in dag
+    assert 'conn_id="airflow_metadata_db"' in dag
+
+
 def test_recipes_apontam_para_os_servicos_certos() -> None:
     """serviceName errado anexa metadado a um serviço que não existe."""
     assert _recipe("postgres_metadata")["source"]["serviceName"] == "Cidades"

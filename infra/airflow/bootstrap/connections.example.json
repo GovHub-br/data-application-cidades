@@ -115,5 +115,15 @@
         "login": "<usuario>",
         "password": "<senha>",
         "extra": ""
+    },
+    "airflow_metadata_db": {
+        "conn_type": "postgres",
+        "description": "Banco de metadados do Airflow, só para a recipe airflow_metadata do OpenMetadata (OM_INGEST_AIRFLOW=true). Usuário SÓ DE LEITURA; o banco vai no schema. No Airflow 3 a task não alcança o sql_alchemy_conn, por isso a Connection própria",
+        "host": "<host do Postgres do Airflow>",
+        "port": 5432,
+        "schema": "<banco do Airflow>",
+        "login": "<usuario somente leitura>",
+        "password": "<senha>",
+        "extra": ""
     }
 }
