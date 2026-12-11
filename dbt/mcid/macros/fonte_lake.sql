@@ -43,14 +43,16 @@
                 "fonte_lake: '" ~ nome_tabela ~ "' não tem meta.caminho em sources.yml") }}
         {%- endif -%}
 
-        {#- `meta.mais_recente`: arquivo de nome fixo, numa pasta `load_id=` que muda de ambiente
-            para ambiente. Lê só a carga mais nova (a mesma remessa em duas cargas duplicaria as
-            linhas). Sem arquivo, fica o padrão, e a materialização acusa a fonte ausente. -#}
+        {#- `meta.mais_recente`: lê só a entrega vigente. Vence a maior data de referência, que
+            está no nome (do arquivo ou do .zip em que ele veio, sem `_`: 2026_01 e 202610 ficam
+            comparáveis), e a carga (`load_id=`) só desempata: uma carga nova pode trazer entrega
+            antiga. Sem arquivo, fica o padrão, e a materialização acusa a fonte ausente. -#}
         {%- if caminho.mais_recente -%}
             {%- set achados = run_query(
                 "select * from duckdb.query($glob$select file from glob('s3://"
                 ~ bucket ~ "/" ~ caminho.valor
-                ~ "') order by split_part(split_part(file, 'load_id=', 2), '/', 1) desc, file limit 1$glob$)"
+                ~ "') order by replace(regexp_extract(file, '(?:.*/load_id=[^/]+/|.*/)(.*)', 1), '_', '') desc,"
+                ~ " split_part(split_part(file, 'load_id=', 2), '/', 1) desc, file limit 1$glob$)"
             ).columns[0].values() -%}
             {%- if achados -%}
                 {%- set caminho.valor = achados[0] | replace('s3://' ~ bucket ~ '/', '') -%}

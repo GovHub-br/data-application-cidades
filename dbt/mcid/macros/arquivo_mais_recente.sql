@@ -14,7 +14,8 @@
         A ordenação é pelo NOME do arquivo, não pelo caminho: as competências ficam
         espalhadas em pastas diferentes e o caminho pesaria mais que a data. Como o nome
         tem prefixo fixo e data de largura fixa, ordem alfabética decrescente = mais
-        recente primeiro.
+        recente primeiro. O `_` sai da comparação: a origem já mandou `2025_02_...` e
+        `202610_...` na mesma série, e `_` vem depois de qualquer dígito.
 
         `excluir` tira da disputa os nomes que contêm um dos termos. É necessário quando
         a origem manda variante do mesmo dado sob nome parecido: o INT059 tem remessas
@@ -37,7 +38,7 @@
         -- regexp_extract: o Postgres resolve as funções antes de o pg_duckdb executar, e
         -- regexp_extract só existe no DuckDB
         order by
-            split_part(arquivo, '/', -1) desc,
+            replace(split_part(arquivo, '/', -1), '_', '') desc,
             split_part(split_part(arquivo, 'load_id=', 2), '/', 1) desc
         limit 1
     )
