@@ -40,10 +40,10 @@ Consequências:
   grava ali o que não passou em cada execução no Postgres.
 - O `catalog.json` introspecta o banco no momento da ingestão: a tabela aparece com
   os tipos da última materialização bem-sucedida.
-- A `dbt_metadata` só **anexa** descrição, tier, domínio e linhagem a tabelas que a
-  `postgres_metadata` já criou no catálogo (schemas `bronze`, `prata`, `ouro` e
-  `metadata`). A ordem das recipes está em `RECIPE_PIPELINE`, em
-  `helpers/openmetadata/config.py`.
+- A `dbt_metadata` só **anexa** descrição, tier, domínio e linhagem a tabelas que o
+  Metadata Agent do OpenMetadata já criou no catálogo (schemas `bronze`, `prata`,
+  `ouro` e `metadata`); tabela nova fica sem o dbt até o agente ingeri-la. A ordem
+  das recipes está em `RECIPE_PIPELINE`, em `helpers/openmetadata/config.py`.
 
 A `openmetadata_ingestion_dag` roda todo dia e também é disparada pelo
 `mcid_cosmos_dag` ao final, mesmo quando algum model ou teste falha

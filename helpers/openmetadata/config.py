@@ -59,8 +59,12 @@ def _flag(nome: str, *, default: bool) -> bool:
     return bruto.strip().lower() in {"1", "true", "yes", "on", "sim"}
 
 
-#: Metadados de tabela e de dbt são o núcleo e vêm ligados.
-INGERIR_POSTGRES = _flag("OM_INGEST_POSTGRES", default=True)
+#: Não há recipe de metadados do Postgres: a ingestão base das tabelas do serviço
+#: `Cidades` é do Metadata Agent do próprio OpenMetadata (domingo 00:00). Rodar a
+#: mesma ingestão aqui, no mesmo serviço e com outro filtro, fazia um marcar como
+#: apagado o que o outro tinha ingerido.
+#:
+#: O dbt é o núcleo do que esta DAG faz e vem ligado.
 INGERIR_DBT = _flag("OM_INGEST_DBT", default=True)
 #: O conector do Airflow lê o banco de metadados do Airflow. No Airflow 3 a task não
 #: tem mais acesso a ele pela configuração (`sql_alchemy_conn` vem mascarada), então
@@ -139,16 +143,6 @@ AIRFLOW_METADATA_RECIPE = RecipeDefinition(
     credenciais=(CREDENCIAIS_OPENMETADATA, CREDENCIAIS_BANCO_AIRFLOW),
 )
 
-POSTGRES_METADATA_RECIPE = RecipeDefinition(
-    task_id="postgres_metadata",
-    enabled=INGERIR_POSTGRES,
-    recipe_path=f"{OPENMETADATA_RECIPES_DIR}/postgres_metadata.yaml",
-    command="ingest",
-    replacements=REPLACEMENTS_DW,
-    segredos=SEGREDOS_INGESTAO,
-    credenciais=(CREDENCIAIS_OPENMETADATA, CREDENCIAIS_DW),
-)
-
 DBT_METADATA_RECIPE = RecipeDefinition(
     task_id="dbt_metadata",
     enabled=INGERIR_DBT,
@@ -193,7 +187,6 @@ SUPERSET_METADATA_RECIPE = RecipeDefinition(
 
 _RECIPES_DEFINIDAS = (
     AIRFLOW_METADATA_RECIPE,
-    POSTGRES_METADATA_RECIPE,
     DBT_METADATA_RECIPE,
     POSTGRES_PROFILER_RECIPE,
     POSTGRES_CLASSIFIER_RECIPE,
@@ -202,17 +195,17 @@ _RECIPES_DEFINIDAS = (
 
 ALL_RECIPES = tuple(recipe for recipe in _RECIPES_DEFINIDAS if recipe.enabled)
 
-#: A ORDEM É OBRIGATÓRIA. `postgres_metadata` cria as tabelas no catálogo;
-#: `dbt_metadata` só ANEXA descrição, tier, domínio e linhagem a tabela que já
-#: existe — ele não cria nada. Profiler e classifier só têm o que medir depois
-#: das duas. Inverter faz o dbt anexar a nada e não dá erro nenhum.
+#: A ORDEM É OBRIGATÓRIA. As tabelas já existem no catálogo, criadas pelo Metadata
+#: Agent do OpenMetadata; `dbt_metadata` só ANEXA descrição, tier, domínio e
+#: linhagem a tabela que já existe — ele não cria nada. Tabela que o agente ainda
+#: não ingeriu fica sem o dbt até a próxima execução, sem erro. Profiler e
+#: classifier só têm o que medir depois do dbt.
 #:
 #: `airflow_metadata` vai por ÚLTIMO porque nenhuma outra depende dele, e a
-#: corrente é sequencial: na frente, uma falha dele marcava `postgres_metadata`
-#: e `dbt_metadata` como `upstream_failed`, e o catálogo do banco parava de
-#: atualizar por causa de um conector secundário.
+#: corrente é sequencial: na frente, uma falha dele marcava `dbt_metadata` como
+#: `upstream_failed`, e o catálogo parava de atualizar por causa de um conector
+#: secundário.
 RECIPE_PIPELINE = (
-    "postgres_metadata",
     "dbt_metadata",
     "postgres_profiler",
     "postgres_classifier",

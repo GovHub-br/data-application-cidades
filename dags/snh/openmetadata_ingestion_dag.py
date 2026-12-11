@@ -1,17 +1,20 @@
-"""Ingestão de metadados do MCID no OpenMetadata, pelos conectores nativos.
+"""Ingestão de metadados do MCID no OpenMetadata: dbt, glossário, relações e governança.
 
-Roda as recipes do OpenMetadata na ordem em que uma depende da outra e
-sincroniza o glossário e as relações semânticas do MCID. O código de apoio vive
-em `helpers/openmetadata/`.
+A ingestão BASE do Postgres (criar e atualizar as tabelas do serviço `Cidades`) não
+é feita aqui: é do Metadata Agent do próprio OpenMetadata, configurado no serviço
+(domingo 00:00), junto com os agentes de Usage e Lineage. Esta DAG roda o que os
+agentes não cobrem, nesta ordem:
 
-Esta DAG é o que mantém o catálogo em dia. Sem ela, a ingestão do serviço
-`Cidades` parou em 21-23/07 e o catálogo passou a descrever um recorte antigo
-do banco — foi assim que descrição de tabela, test case e chart do Superset
-ficaram para trás sem ninguém perceber.
+1. sincroniza o glossário do MCID (os FQNs que os `schema.yml` do dbt referenciam);
+2. roda a recipe do dbt, que anexa descrição, tier, domínio e linhagem às tabelas
+   que o agente já ingeriu (e, se ligadas, as de Airflow, Superset, profiler e
+   classifier);
+3. sincroniza as relações semânticas do MCID;
+4. reaplica a governança de `scripts/governance/`: produto de dados, permissão de
+   uso, certificação, o lake e a linhagem de coluna. Por último, porque o conector
+   dbt apaga a certificação.
 
-Complementa `scripts/governance/`, que aplica o que o conector não conhece:
-produto de dados, permissão de uso, certificação, o lake e a linhagem de
-coluna.
+O código de apoio vive em `helpers/openmetadata/`.
 """
 
 from datetime import datetime, timedelta
@@ -135,7 +138,9 @@ def _encadear(glossario: Any, tarefas: dict, relacoes: Any | None, governanca: A
     """Liga as tasks na ordem em que uma depende da outra.
 
     Glossário antes das recipes, porque os FQNs que os `schema.yml` do dbt
-    referenciam precisam existir para a ingestão resolvê-los. E a governança
+    referenciam precisam existir para a ingestão resolvê-los. As relações
+    semânticas logo depois do dbt, antes das recipes opcionais, para que uma
+    falha delas (Airflow, Superset) não as deixe em `upstream_failed`. E a governança
     SEMPRE por último: o conector dbt apaga a certificação das tabelas, e esta
     é a task que a devolve.
 
@@ -171,7 +176,7 @@ def _encadear(glossario: Any, tarefas: dict, relacoes: Any | None, governanca: A
         "retry_delay": timedelta(minutes=5),
         "execution_timeout": timedelta(hours=3),
     },
-    tags=["openmetadata", "dbt", "postgres", "metadata", "mcid"],
+    tags=["openmetadata", "dbt", "metadata", "mcid"],
 )
 def openmetadata_ingestion_dag() -> None:
     """Executa as recipes do OpenMetadata para o escopo do MCID."""
