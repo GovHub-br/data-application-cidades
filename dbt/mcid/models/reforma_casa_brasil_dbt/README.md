@@ -28,6 +28,11 @@ CPF e NIS são tokens HMAC determinísticos gerados antes da `staging`; nomes, a
 nascimento e endereços são redigidos. A Prata usa CPF HMAC e NIS HMAC como fallback
 para ligar contrato → pessoa → família. A Ouro nunca publica esses tokens.
 
+As bronzes e as pratas de pessoa e família do CadÚnico só são recriadas quando o arquivo de
+origem muda (`meta.coluna_hash_fonte`, em `macros/fonte_inalterada.sql`): são as maiores
+tabelas do produto e o corte é fixo. Depois de mudar o SQL de uma delas, recrie com
+`dbt run --full-refresh --select <model>`.
+
 ## Camadas
 
 - **Bronze:** cópia tipada como texto dos Parquets de staging e metadados de origem.
