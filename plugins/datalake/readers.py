@@ -447,14 +447,30 @@ def alphavantage_daily_json(path: str) -> "pd.DataFrame":
     return pd.DataFrame(rows, columns=INFOMONEY_COLUMNS)
 
 
-@parser("infomoney_postgres_csv")
-def infomoney_postgres_csv(path: str) -> "pd.DataFrame":
-    """The one-time export of the Infomoney history (prata_conjuntura_infomoney_imob, the
-    last build with the whole series, from before the lake kept every load), with the same
-    columns as the API reader."""
+@parser("b3_index_day_json")
+def b3_index_day_json(path: str) -> "pd.DataFrame":
+    """The B3 index statistics (GetPortfolioDay), one answer per year: `results` has one row
+    per day of the month and `rateValue<month>` the close, Brazilian format, null when there
+    was no trading. The symbol is IMOB.SA, the one of the Alpha Vantage loads, so the prata
+    keeps one row per trading day across both sources; only the close exists here."""
+    import json
+    from datetime import date
+
     import pandas as pd
 
-    return pd.read_csv(path, dtype=str, keep_default_na=False)[INFOMONEY_COLUMNS]
+    with open(path, encoding="utf-8") as f:
+        years = json.load(f)
+    rows = []
+    for year, answer in sorted(years.items()):
+        if not isinstance(answer, dict) or "results" not in answer:
+            raise SourceLayoutChanged(f"{year}: answer without 'results'")
+        for r in answer["results"]:
+            for month in range(1, 13):
+                close = r.get(f"rateValue{month}")
+                if close:
+                    day = date(int(year), month, int(r["day"])).isoformat()  # invalid day fails
+                    rows.append(["IMOB.SA", day, "", "", "", close, ""])
+    return pd.DataFrame(sorted(rows, key=lambda row: row[1]), columns=INFOMONEY_COLUMNS)
 
 
 TESOURO_COLUMNS = [

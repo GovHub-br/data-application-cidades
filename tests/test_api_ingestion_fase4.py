@@ -1,7 +1,7 @@
 """Fase 4 da ingestão (Infomoney e Tesouro Gerencial) no modelo novo.
 
-Infomoney: cada carga traz só os últimos pregões, então o histórico vem das cargas
-anteriores (e de uma exportação única do Postgres). Tesouro: o relatório chega por
+Infomoney: a carga da B3 traz a série inteira; as antigas, da Alpha Vantage, só os últimos
+pregões, e a prata junta as duas. Tesouro: o relatório chega por
 e-mail, em ZIP. Os leitores rodam sobre arquivos sintéticos e o extract do Tesouro com
 uma caixa de e-mail falsa.
 """
@@ -43,6 +43,27 @@ def test_alphavantage_rate_limit_note_is_refused(tmp_path):
     path.write_text(json.dumps({"Note": "Thank you for using Alpha Vantage! ..."}))
     with pytest.raises(SourceLayoutChanged):
         parse("alphavantage_daily_json", str(path))
+
+
+def test_b3_index_day_keeps_the_close_per_trading_day(tmp_path):
+    """Um ano por resposta, um dia do mês por linha; dia sem pregão vem nulo e fica de fora."""
+    path = tmp_path / "imob_b3.json"
+    results = [{"day": 30, "rateValue2": None, "rateValue9": "1.353,07"},
+               {"day": 1, "rateValue1": None, "rateValue9": "1.290,10"}]  # fmt: skip
+    path.write_text(json.dumps({"2026": {"min": {}, "max": {}, "results": results}}))
+    assert parse("b3_index_day_json", str(path)).to_dict("records") == [
+        {"symbol": "IMOB.SA", "data_pregao": "2026-09-01", "open": "", "high": "", "low": "",
+         "close": "1.290,10", "volume": ""},
+        {"symbol": "IMOB.SA", "data_pregao": "2026-09-30", "open": "", "high": "", "low": "",
+         "close": "1.353,07", "volume": ""},
+    ]  # fmt: skip
+
+
+def test_b3_index_day_refuses_an_answer_without_results(tmp_path):
+    path = tmp_path / "imob_b3.json"
+    path.write_text(json.dumps({"2026": {"message": "erro"}}))
+    with pytest.raises(SourceLayoutChanged):
+        parse("b3_index_day_json", str(path))
 
 
 def test_infomoney_prata_keeps_the_newest_load_per_day():
