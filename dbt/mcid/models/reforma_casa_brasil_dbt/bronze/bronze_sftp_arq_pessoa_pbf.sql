@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", meta={"coluna_hash_fonte": "_source_hash"}) }}
 
 -- Cadastro de pessoas do CadÚnico, corte 12/12/2025. A origem lógica é o feed
 -- CadÚnico recebido no SFTP. CPF/NIS chegam pseudonimizados com HMAC; nomes,
