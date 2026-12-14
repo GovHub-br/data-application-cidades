@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", meta={"coluna_hash_fonte": "source_hash"}) }}
 
 -- SQL do DuckDB, que roda no pg_duckdb dentro do envelope duckdb_query(), no mesmo motor em
 -- que rodava no antigo target prod_duckdb. As tabelas do banco entram por rel_pgduckdb().
