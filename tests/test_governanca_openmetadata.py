@@ -585,23 +585,33 @@ def test_recipes_cobrem_os_schemas_declarados() -> None:
     reais eram `conjuntura`.
     """
     declarados = {s["name"] for s in comum.carregar("schemas.yml")["schemas"]}
-    for nome in ("postgres_profiler", "postgres_classifier"):
+    for nome in ("postgres_metadata", "postgres_profiler", "postgres_classifier"):
         config = _recipe(nome)["source"]["sourceConfig"]["config"]
         na_recipe = {padrao.strip("^$") for padrao in config["schemaFilterPattern"]["includes"]}
         assert na_recipe == declarados, f"{nome} diverge de schemas.yml"
 
 
-def test_ingestao_base_do_postgres_fica_com_o_agente_do_openmetadata() -> None:
-    """O Metadata Agent do serviço `Cidades` já ingere as tabelas.
+def test_ingestao_nunca_marca_tabela_como_deletada() -> None:
+    """O default é `true` e apaga catálogo inteiro contra banco incompleto."""
+    config = _recipe("postgres_metadata")["source"]["sourceConfig"]["config"]
+    assert config.get("markDeletedTables") is False
 
-    Uma recipe da DAG no mesmo serviço, com outro filtro, fazia um marcar como
-    apagado o que o outro ingeriu.
+
+def test_ingestao_base_do_postgres_vem_desligada(monkeypatch) -> None:
+    """Onde há agente, a ingestão base é do Metadata Agent do serviço `Cidades`.
+
+    A recipe da DAG no mesmo serviço, com outro filtro, fazia um marcar como
+    apagado o que o outro ingeriu. Ela só existe para instalação sem agente.
     """
-    from openmetadata.config import _RECIPES_DEFINIDAS, RECIPE_PIPELINE
+    import importlib
 
-    assert "postgres_metadata" not in RECIPE_PIPELINE
-    assert "postgres_metadata" not in {r.task_id for r in _RECIPES_DEFINIDAS}
-    assert not (RAIZ / "helpers" / "openmetadata" / "recipes" / "postgres_metadata.yaml").exists()
+    import openmetadata.config as config
+
+    monkeypatch.delenv("OM_INGEST_POSTGRES", raising=False)
+    config = importlib.reload(config)
+    assert not config.POSTGRES_METADATA_RECIPE.enabled
+    assert "postgres_metadata" not in {r.task_id for r in config.ALL_RECIPES}
+    assert config.RECIPE_PIPELINE[0] == "postgres_metadata"
 
 
 def test_cada_recipe_exporta_so_as_credenciais_que_usa() -> None:
@@ -629,6 +639,7 @@ def test_cada_recipe_exporta_so_as_credenciais_que_usa() -> None:
 
 def test_recipes_apontam_para_os_servicos_certos() -> None:
     """serviceName errado anexa metadado a um serviço que não existe."""
+    assert _recipe("postgres_metadata")["source"]["serviceName"] == "Cidades"
     assert _recipe("dbt_metadata")["source"]["serviceName"] == "Cidades"
     assert _recipe("superset_metadata")["source"]["serviceName"] == "Cidades - Superset"
     assert _recipe("airflow_metadata")["source"]["serviceName"] == "airflow"
@@ -676,13 +687,13 @@ def test_pacote_de_ingestao_nao_traz_outro_airflow() -> None:
 def test_conector_do_airflow_nao_bloqueia_o_catalogo() -> None:
     """A corrente é sequencial; nada depende de `airflow_metadata`.
 
-    Na frente da fila, uma falha dele deixava `dbt_metadata` em
-    `upstream_failed` e o catálogo parava.
+    Na frente da fila, uma falha dele deixava `postgres_metadata` e
+    `dbt_metadata` em `upstream_failed` e o catálogo parava.
     """
     from openmetadata.config import RECIPE_PIPELINE
 
     assert RECIPE_PIPELINE[-1] == "airflow_metadata"
-    assert RECIPE_PIPELINE[0] == "dbt_metadata"
+    assert RECIPE_PIPELINE.index("postgres_metadata") < RECIPE_PIPELINE.index("dbt_metadata")
 
 
 # ── governança que o conector dbt carrega ───────────────────────────────────

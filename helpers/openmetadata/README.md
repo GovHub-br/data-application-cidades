@@ -41,12 +41,18 @@ e `profileSampleConfig`.
 
 A ingestão base das tabelas (criar e atualizar no catálogo) é do **Metadata Agent**
 do OpenMetadata, configurado no serviço `Cidades`, ao lado dos agentes de Usage e
-Lineage. A DAG não tem mais recipe `postgres_metadata`: as duas ingeriam o mesmo
-serviço com filtros diferentes, e uma podia marcar como apagado o que a outra
-ingeriu. O filtro de schemas e o "Mark Deleted Tables" agora se configuram no agente.
+Lineage. O filtro de schemas e o "Mark Deleted Tables" se configuram no agente.
 
-As recipes `postgres_profiler` e `postgres_classifier` (desligadas por padrão)
-filtram pelos schemas de `schemas.yml`; o teste
+A recipe `postgres_metadata` continua no repo como rede de segurança, **desligada
+por padrão** (`OM_INGEST_POSTGRES=false`). Ligue só em instalação onde os agentes
+não rodam (`PIPELINE_SERVICE_CLIENT_ENABLED=false` no playbook ou
+`pipelineServiceClientConfig.enabled: false` no k8s): sem ela, nada cria as tabelas
+do serviço ali. Nunca junto com o agente: as duas ingerem o mesmo serviço com
+filtros diferentes, e uma marca como apagado o que a outra ingeriu. Ela mantém
+`markDeletedTables: false`.
+
+As recipes `postgres_metadata`, `postgres_profiler` e `postgres_classifier`
+(as três desligadas por padrão) filtram pelos schemas de `schemas.yml`; o teste
 `tests/test_governanca_openmetadata.py` detecta divergências.
 
 O classifier mantém `storeSampleData: false`. Ele pode analisar até 50 linhas

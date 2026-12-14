@@ -1,8 +1,9 @@
 """Ingestão de metadados do MCID no OpenMetadata: dbt, glossário, relações e governança.
 
-A ingestão BASE do Postgres (criar e atualizar as tabelas do serviço `Cidades`) não
-é feita aqui: é do Metadata Agent do próprio OpenMetadata, configurado no serviço
-(domingo 00:00), junto com os agentes de Usage e Lineage. Esta DAG roda o que os
+A ingestão BASE do Postgres (criar e atualizar as tabelas do serviço `Cidades`) é
+do Metadata Agent do próprio OpenMetadata, configurado no serviço (domingo 00:00),
+junto com os agentes de Usage e Lineage. A recipe `postgres_metadata` só entra onde
+não há agente (`OM_INGEST_POSTGRES`, desligada por padrão). Esta DAG roda o que os
 agentes não cobrem, nesta ordem:
 
 1. sincroniza o glossário do MCID (os FQNs que os `schema.yml` do dbt referenciam);
