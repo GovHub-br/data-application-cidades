@@ -116,13 +116,18 @@ def read_rows(hook, bucket: str, prefix: str) -> list[dict]:
     return rows
 
 
-def write_rows(hook, bucket: str, prefix: str, execution_id: str, name: str, rows: list) -> None:
-    """`rows` as <prefix><run>/<md5(name)>.parquet: a retry with the same name rewrites it."""
+def rows_key(prefix: str, execution_id: str, name: str) -> str:
+    """<prefix><run>/<md5(name)>.parquet: the object `write_rows` writes for that run and name."""
     run = re.sub(r"[^A-Za-z0-9_.-]", "_", execution_id or "sem_run")
     file = hashlib.md5(name.encode(), usedforsecurity=False).hexdigest()
+    return f"{prefix}{run}/{file}.parquet"
+
+
+def write_rows(hook, bucket: str, prefix: str, execution_id: str, name: str, rows: list) -> None:
+    """`rows` as <prefix><run>/<md5(name)>.parquet: a retry with the same name rewrites it."""
     buf = io.BytesIO()
     pq.write_table(pa.Table.from_pylist(rows), buf)
-    hook.load_bytes(buf.getvalue(), f"{prefix}{run}/{file}.parquet", bucket, replace=True)
+    hook.load_bytes(buf.getvalue(), rows_key(prefix, execution_id, name), bucket, replace=True)
 
 
 def previous_rows(
@@ -221,11 +226,11 @@ def record(hook, bucket: str, recs: list[dict]) -> None:
 def summary(extracted: dict, records: list[dict], lost: int = 0) -> tuple[str, bool, bool]:
     """(plain-text report, whether the run fails, whether something needs a look).
 
-    Keys and statuses only, never data. `lost` counts transform tasks that left no record.
+    Keys and statuses only, never data. `lost` counts files whose ingest task failed without a result.
     """
     lines, failed = [], bool(extracted.get("errors")) or lost > 0
     if lost:
-        lines += [f"Conversões que falharam sem registro: {lost} (veja as tasks transform)", ""]
+        lines += [f"Arquivos cuja task falhou sem resultado: {lost} (veja as tasks ingest)", ""]
     for title, items in (
         ("Erros na extração (arquivo não pousou)", extracted.get("errors")),
         ("Formato sem suporte (ficou no SFTP)", extracted.get("unsupported")),
