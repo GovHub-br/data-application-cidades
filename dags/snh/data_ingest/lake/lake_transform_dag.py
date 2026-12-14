@@ -70,7 +70,8 @@ def lake_transform_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro d
     - `listar` lê o controle (snh/_controle/staging_log/, o mesmo das DAGs de ingestão) e passa
       adiante só o objeto novo ou alterado: ETag já convertido é pulado sem download.
     - `converter` usa o contrato ODCS quando existe (quarentena se divergir) e, sem contrato,
-      a conversão genérica, como sempre. Grava o registro com o ETag no controle.
+      a conversão genérica, como sempre. Baixa só a versão listada: objeto regravado depois
+      da `listar` vira `error` e volta na execução seguinte. Grava o registro com o ETag.
     - `report` resume no log e falha com erro ou quarentena. Se nada entrou na staging, fica
       skipped e o dbt não é disparado (o mcid_cosmos_dag tem o próprio horário).
 
@@ -175,6 +176,7 @@ def lake_transform_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro d
             lambda dataset, datasets: item["previous_rows"],
             converted=frozenset((item["key"], h) for h in item["hashes"]),
             uncataloged="auto",
+            etag=item["etag"],
             mascarar_mdb=item["mask"],
         )
         for rec in recs:  # o ETag listado: a próxima execução pula o objeto sem baixar

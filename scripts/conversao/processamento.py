@@ -59,7 +59,7 @@ def _staging_key(raw_key: str, sufixo_parte: str = "") -> str:
 
 
 def _baixar(minio: ClienteS3, key: str, ext: str, etag: "str | None") -> str:
-    # o Lake da ingestão nova (plugins/datalake/tasks.py) baixa sem fixar versão
+    # sem etag, a versão atual: as DAGs de ingestão convertem a raw que pousaram no mesmo run
     if etag is None:
         return minio.baixar_para_tempfile(key, ext, TMPDIR)
     return minio.baixar_para_tempfile(key, ext, TMPDIR, etag=etag)
@@ -139,6 +139,10 @@ def _processar(  # noqa: C901
     src = None
     try:
         sample = minio.sample_bytes(key)
+        if not sample:  # objeto vazio: final, como o arquivo sem cabeçalho
+            rec = _novo_registro(execution_id, key)
+            rec["status"] = "skipped_no_header"
+            return [rec]
         real_encoding = detectar_encoding(sample)
 
         # CSV / TXT

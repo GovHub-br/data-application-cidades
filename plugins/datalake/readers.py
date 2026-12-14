@@ -30,6 +30,7 @@ def reader(name: str) -> Callable:
 def auto(minio, key: str, execution_id: str, apply: bool, converted: set, **options) -> list:
     """Generic conversion by file extension (existing code, unchanged).
 
+    `etag` (the listed one) makes the download refuse an object rewritten since the listing.
     `mascarar_mdb=False` converts the tables of an Access file without masking them: only
     where the data never leaves the ministry (lake_transform_dag with masking off).
     """
@@ -44,6 +45,7 @@ def auto(minio, key: str, execution_id: str, apply: bool, converted: set, **opti
         converted,
         options.get("chunksize", 200_000),
         options.get("bad_mode", "skip"),
+        etag=options.get("etag"),
         mascarar_mdb=options.get("mascarar_mdb", True),
     )
 

@@ -1,9 +1,14 @@
 """The hand-uploaded channel (lake_transform_dag): selection, conversion and report, with fakes."""
 
+import io
 import shutil
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from types import SimpleNamespace
 
+import pyarrow.parquet as pq
 import pytest
+from botocore.exceptions import ClientError
 
 from tests.conftest import fresh_import
 from tests.test_datalake_sftp import DS, FakeLake
@@ -175,6 +180,64 @@ def test_content_already_converted_is_skipped_after_the_download(tasks, tmp_path
         converted=frozenset({(f"{SP}/a.csv", md5)}), uncataloged="auto",
     )  # fmt: skip
     assert rec["status"] == "skipped_already" and not lake.sent
+
+
+class FakeHook:
+    """The S3Hook calls the real Lake makes, over key -> (content, ETag)."""
+
+    def __init__(self, tmp_path, objects):
+        self.tmp, self.objects, self.loaded = tmp_path, dict(objects), {}
+
+    def get_key(self, key, bucket):
+        content = self.objects[key][0]
+
+        def get(Range):
+            start, end = map(int, Range.removeprefix("bytes=").split("-"))
+            if start >= len(content):  # what S3 answers for an empty object
+                raise ClientError({"Error": {"Code": "InvalidRange"}}, "GetObject")
+            return {"Body": io.BytesIO(content[start : end + 1])}
+
+        return SimpleNamespace(get=get)
+
+    def head_object(self, key, bucket):
+        return {"ETag": f'"{self.objects[key][1]}"'}
+
+    def download_file(self, key, bucket, local_path=None, preserve_file_name=False):
+        path = Path(local_path or self.tmp) / Path(key).name
+        path.write_bytes(self.objects[key][0])
+        return str(path)
+
+    def load_file(self, path, key, bucket_name, replace):
+        self.loaded[key] = pq.read_table(path).column_names
+
+
+def convert(tasks, hook, key, etag):
+    lake = tasks.Lake(hook, "b")
+    return tasks.transform(
+        lake, key, "e", True, [DS], lambda ds, all_: None, uncataloged="auto", etag=etag
+    )
+
+
+def test_an_object_rewritten_after_the_listing_is_not_converted(tasks, tmp_path):
+    key = f"{SP}/a.csv"
+    hook = FakeHook(tmp_path, {key: (b"A;B\n1;2\n", "e2")})  # listed as e1, rewritten since
+    [rec] = convert(tasks, hook, key, "e1")
+    assert rec["status"] == "error" and "mudou desde a listagem" in rec["error_message"]
+    assert not hook.loaded
+    [rec] = convert(tasks, hook, key, "e2")  # the next run lists the new version
+    assert rec["status"] == "converted" and rec["source_etag"] == "e2" and hook.loaded
+
+
+@pytest.mark.parametrize("name", ["vazio.csv", "vazio.xlsx"])
+def test_an_empty_object_is_final_and_does_not_fail_the_run(legacy, tasks, tmp_path, name):
+    key = f"{SP}/{name}"
+    hook = FakeHook(tmp_path, {key: (b"", "e1")})
+    [rec] = convert(tasks, hook, key, "e1")
+    assert rec["status"] == "skipped_no_header" and not hook.loaded
+    _, failed, _ = legacy.report({"keys": [key], "unchanged": 0, "errors": [], "held": []}, [rec])
+    assert not failed
+    items, result = legacy.select([obj(key, "e1", size=0)], [rec], [DS])
+    assert not items and result["unchanged"] == 1  # the next run skips it without download
 
 
 def test_record_keeps_the_etag_when_there_is_one(tasks):

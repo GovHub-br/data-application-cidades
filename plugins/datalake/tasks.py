@@ -19,6 +19,7 @@ from typing import Callable, Optional
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+from botocore.exceptions import ClientError
 
 from plugins.datalake import contract, readers
 from plugins.datalake.keys import LAKE_ROOT
@@ -39,11 +40,30 @@ class Lake:
         self.hook, self.bucket, self.prefix = hook, bucket, prefix
 
     def sample_bytes(self, key: str, n: int = 65536, inicio: int = 0) -> bytes:
+        """n bytes from `inicio` (HTTP Range); empty when there are none."""
         obj = self.hook.get_key(self.prefix + key, self.bucket)
-        return obj.get(Range=f"bytes={inicio}-{inicio + n - 1}")["Body"].read()
+        try:
+            return obj.get(Range=f"bytes={inicio}-{inicio + n - 1}")["Body"].read()
+        except ClientError as exc:
+            # S3 refuses a Range that starts at the end of the object, as in every empty one
+            if exc.response.get("Error", {}).get("Code") == "InvalidRange":
+                return b""
+            raise
 
-    def baixar_para_tempfile(self, key: str, suffix: str = "", tmpdir: Optional[str] = None) -> str:
-        # keeps the file name: openpyxl refuses a workbook without the .xlsx extension
+    def baixar_para_tempfile(
+        self, key: str, suffix: str = "", tmpdir: Optional[str] = None, etag: Optional[str] = None
+    ) -> str:
+        """The object in a local file, keeping its name (openpyxl refuses a workbook without
+        the .xlsx extension).
+
+        With `etag` (the listed one), an object rewritten since the listing raises instead of
+        being downloaded; s3transfer pins the version it starts with across the parts.
+        """
+        if etag is not None:
+            head = self.hook.head_object(self.prefix + key, self.bucket) or {}
+            current = str(head.get("ETag", "")).strip('"')
+            if current != etag.strip('"'):
+                raise RuntimeError(f"{key} mudou desde a listagem (ETag {etag} -> {current})")
         # shortcut: the conversion removes the file but not its airflow_tmp_dir_*; clean LAKE_TMPDIR if it piles up
         return self.hook.download_file(
             self.prefix + key, self.bucket, local_path=tmpdir, preserve_file_name=True
