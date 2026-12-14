@@ -129,7 +129,9 @@ documentação para suas sete colunas: `schema_name`, `table_name`,
   `pro_moradia` e `fnhis`.
 - As allowlists de modelos aprovados vivem em `postgres_metadata.yaml`,
   `postgres_profiler.yaml` e `postgres_classifier.yaml` e devem permanecer
-  idênticas entre si.
+  idênticas entre si. A ingestão base das tabelas é do Metadata Agent do
+  OpenMetadata, configurado no serviço; `postgres_metadata` só roda onde não há
+  agente.
 
 ## Modelos novos de 2026-11-17
 

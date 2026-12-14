@@ -4,8 +4,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-from airflow.sdk.exceptions import AirflowSkipException
-
 
 def pular_fonte_ausente(project_dir: str, **_: Any) -> None:
     """Roda depois do dbt e antes de o Cosmos tratar o erro dele.
@@ -21,4 +19,9 @@ def pular_fonte_ausente(project_dir: str, **_: Any) -> None:
         if r["status"] in ("error", "fail")
     ]
     if erros and all("FONTE AUSENTE: " in erro for erro in erros):
+        # Import aqui, não no topo: o dbt carrega como plugin todo módulo `dbt_*` do
+        # PYTHONPATH, e `helpers/` está nele. No subprocesso do dbt dentro de uma task,
+        # importar o Airflow no topo quebra com "Could not parse SQLAlchemy URL".
+        from airflow.sdk.exceptions import AirflowSkipException
+
         raise AirflowSkipException("\n".join(erros))

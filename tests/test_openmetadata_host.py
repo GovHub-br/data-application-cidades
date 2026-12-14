@@ -18,7 +18,7 @@ from openmetadata.rendering import sdk_host_port
 
 RAIZ = Path(__file__).resolve().parents[1]
 
-RECIPE_POSTGRES = RAIZ / "helpers/openmetadata/recipes/postgres_metadata.yaml"
+RECIPE_PROFILER = RAIZ / "helpers/openmetadata/recipes/postgres_profiler.yaml"
 
 
 @pytest.mark.parametrize(
@@ -54,11 +54,11 @@ def test_recipe_renderizada_leva_o_api_mesmo_com_url_sem_api(monkeypatch) -> Non
     monkeypatch.setattr(runner, "execute_metadata", execute_metadata)
 
     runner.run_openmetadata_recipe(
-        recipe_path=str(RECIPE_POSTGRES),
-        command="ingest",
+        recipe_path=str(RECIPE_PROFILER),
+        command="profile",
         replacements={
             "OM_HOST": "http://openmetadata:8585",
-            "INGESTION_TOKEN": "token",
+            "PROFILER_TOKEN": "token",
             "DB_DW_HOST": "postgres",
             "DB_DW_PORT": "5432",
             "DB_DW_USER": "cidades",
