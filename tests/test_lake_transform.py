@@ -44,7 +44,7 @@ def test_only_flat_files_of_the_channel_go_to_conversion(legacy):
         obj(f"{SP}/a.csv"),
         obj(f"{SP}/"),  # folder marker
         obj(f"{SP}/~$a.xlsx"),  # Excel lock file
-        obj(f"{GEFUS}/load_id=20261111T050000Z/D_1.csv"),  # the SFTP DAG converts it
+        obj("snh/raw/sharepoint/Pasta/load_id=20261111T050000Z/D_1.csv"),  # not the SFTP channel
         obj(f"{SP}/b.xls"),  # nothing reads it
         obj("snh/raw/abecip/2026-10/x.json"),  # outside the channel
         obj(f"{SP}/c.txt"),
@@ -53,6 +53,63 @@ def test_only_flat_files_of_the_channel_go_to_conversion(legacy):
     got, result = keys(legacy, listing)
     assert got == [f"{SP}/a.csv", f"{SP}/outra/c.csv"]
     assert result["twins"] == 1
+
+
+LANDED = f"{GEFUS}/load_id=20261111T050000Z/D_1.csv"
+
+
+def test_ingested_takes_the_landed_sftp_keys_left_without_a_final_row(legacy):
+    older = f"{GEFUS}/load_id=20261110T050000Z/D_1.csv"  # landed by an earlier run, never converted
+    listing = [
+        obj(older), obj(LANDED, "e1"), obj(f"{GEFUS}/D_1.csv"), obj(f"{SP}/a.csv"),
+        obj("snh/raw/sharepoint/Pasta/load_id=20261111T050000Z/D_1.csv"),
+    ]  # fmt: skip
+    got, _ = keys(legacy, listing, ingested=True)
+    assert got == [older, LANDED]
+    got, result = keys(legacy, listing, [row(LANDED, etag="e1")], ingested=True)
+    assert got == [older] and result["unchanged"] == 1
+
+
+def test_the_manual_channel_ignores_the_load_id_keys(legacy):
+    got, _ = keys(legacy, [obj(LANDED), obj(f"{SP}/a.csv")], ingested=False)
+    assert got == [f"{SP}/a.csv"]
+
+
+def test_a_landed_key_converted_by_the_ingestion_is_skipped_without_an_etag(legacy):
+    """The ingestion DAG recorded no ETag, and a `load_id=` key is never rewritten."""
+    got, result = keys(legacy, [obj(LANDED, "e9")], [row(LANDED)], ingested=True)
+    assert got == [] and result["unchanged"] == 1
+    got, _ = keys(legacy, [obj(LANDED, "e9")], [row(LANDED, status="error")], ingested=True)
+    assert got == [LANDED]  # an error is tried again
+    got, _ = keys(legacy, [obj(f"{SP}/a.csv", "e9")], [row(f"{SP}/a.csv")])
+    assert got == [f"{SP}/a.csv"]  # a flat key rewritten in place needs its ETag
+
+
+def test_a_landed_key_needs_no_masking_tag_and_a_flat_one_does(legacy):
+    got, result = keys(legacy, [obj(LANDED)], is_released=lambda key: False, ingested=True)
+    assert got == [LANDED] and result["held"] == []
+    got, result = keys(legacy, [obj(f"{SP}/a.csv")], is_released=lambda key: False)
+    assert got == [] and result["held"] == [f"{SP}/a.csv"]
+
+
+def test_a_landed_key_without_contract_is_selected_too(legacy):
+    other = f"{GEFUS}/load_id=20261111T050000Z/SEM_CONTRATO.csv"
+    items, result = legacy.select([obj(other)], [], [DS], ingested=True)
+    assert [i["key"] for i in items] == [other] and items[0]["previous_rows"] is None
+    assert not result["errors"]
+
+
+def test_loads_of_the_same_file_are_not_twins_of_each_other(legacy):
+    older = f"{GEFUS}/load_id=20261110T050000Z/D_1.csv"
+    got, result = keys(legacy, [obj(older), obj(LANDED)], ingested=True)
+    assert got == [older, LANDED] and result["twins"] == 0
+
+
+def test_anything_converted_looks_for_a_converted_among_the_errors(legacy):
+    err, ok = [{"status": "error"}], [{"status": "converted"}, {"status": "skipped_already"}]
+    assert legacy.anything_converted([err, ok, err])
+    assert not legacy.anything_converted([err, [{"status": "skipped_already"}], []])
+    assert not legacy.anything_converted([])
 
 
 def test_an_etag_already_converted_is_skipped_without_download(legacy):
@@ -72,11 +129,11 @@ def test_a_row_without_etag_does_not_skip_the_object(legacy):
     assert items[0]["hashes"] == ["h1"] and result["unchanged"] == 0
 
 
-def test_a_quarantine_or_a_file_without_header_is_not_tried_again(legacy):
+def test_a_file_without_header_is_not_tried_again_but_an_old_quarantine_is(legacy):
     listing = [obj(f"{SP}/a.csv"), obj(f"{SP}/b.csv")]
     rows = [row(f"{SP}/a.csv", "quarantined", "e1"), row(f"{SP}/b.csv", "skipped_no_header", "e1")]
     got, result = keys(legacy, listing, rows)
-    assert got == [] and result["unchanged"] == 2
+    assert got == [f"{SP}/a.csv"] and result["unchanged"] == 1
 
 
 def test_the_known_hashes_go_with_the_item(legacy):
@@ -131,7 +188,7 @@ def test_previous_rows_come_from_the_rows_already_read(legacy):
     assert item["previous_rows"] == 9  # the newest conversion of the dataset
 
 
-def test_report_is_quiet_on_a_clean_run_and_fails_on_error_or_quarantine(legacy):
+def test_report_is_quiet_on_a_clean_run_fails_on_error_and_only_warns_on_divergent(legacy):
     result = {"keys": ["k1", "k2"], "unchanged": 3, "errors": [], "held": []}
     clean = [
         {"raw_key": "k1", "status": "converted", "structural": "approved"},
@@ -141,8 +198,10 @@ def test_report_is_quiet_on_a_clean_run_and_fails_on_error_or_quarantine(legacy)
     assert not failed and not notable
     assert "approved: 1" in body and "converted: 1" in body
 
-    quarantined = [{"raw_key": "k1", "status": "quarantined", "error_message": "{}"}]
-    _, failed, _ = legacy.report(result, quarantined)
+    divergent = [{"raw_key": "k1", "status": "converted", "structural": "divergent"}]
+    body, failed, notable = legacy.report(result, divergent)
+    assert not failed and notable and "divergent: 1" in body
+    _, failed, _ = legacy.report(result, [{"raw_key": "k1", "status": "error"}])
     assert failed
     _, failed, _ = legacy.report(result, clean[:1], lost=1)
     assert failed
@@ -161,9 +220,7 @@ def tasks(monkeypatch, tmp_path):
 
 def test_a_file_without_contract_is_converted_by_the_generic_reader(tasks, tmp_path):
     lake = FakeLake(tmp_path, b"A;B\n1;2\n")
-    [rec] = tasks.transform(
-        lake, f"{SP}/a.csv", "e", True, [DS], lambda ds, all_: None, uncataloged="auto"
-    )
+    [rec] = tasks.transform(lake, f"{SP}/a.csv", "e", True, [DS], lambda ds, all_: None)
     assert rec["status"] == "converted" and rec["structural"] is None
     assert lake.sent == {"snh/staging/sharepoint/Pasta/a.parquet": ["a", "b",
                          "_source_file", "_ingested_at", "_source_hash"]}  # fmt: skip
@@ -177,7 +234,7 @@ def test_content_already_converted_is_skipped_after_the_download(tasks, tmp_path
     md5 = hashlib.md5(content).hexdigest()
     [rec] = tasks.transform(
         lake, f"{SP}/a.csv", "e", True, [DS], lambda ds, all_: None,
-        converted=frozenset({(f"{SP}/a.csv", md5)}), uncataloged="auto",
+        converted=frozenset({(f"{SP}/a.csv", md5)}),
     )  # fmt: skip
     assert rec["status"] == "skipped_already" and not lake.sent
 
@@ -213,9 +270,7 @@ class FakeHook:
 
 def convert(tasks, hook, key, etag):
     lake = tasks.Lake(hook, "b")
-    return tasks.transform(
-        lake, key, "e", True, [DS], lambda ds, all_: None, uncataloged="auto", etag=etag
-    )
+    return tasks.transform(lake, key, "e", True, [DS], lambda ds, all_: None, etag=etag)
 
 
 def test_an_object_rewritten_after_the_listing_is_not_converted(tasks, tmp_path):

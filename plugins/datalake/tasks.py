@@ -27,7 +27,7 @@ from plugins.datalake.keys import LAKE_ROOT
 # The staging control lives in the lake, not in a database: one Parquet per `record` call
 CONTROL_PREFIX = f"{LAKE_ROOT}_controle/staging_log/"
 
-BLOCKING = ("error", "quarantined")
+BLOCKING = ("error", "quarantined")  # `quarantined`: only the API DAGs still emit it
 
 
 class Lake:
@@ -81,7 +81,9 @@ def _rel(staging_key: str) -> str:
 
 
 class Gate:
-    """Stands in for the lake while the conversion runs; holds back quarantined Parquet."""
+    """Stands in for the lake while the conversion runs; records the contract verdict of each Parquet.
+
+    The contract never blocks: a divergent Parquet goes up too, flagged in the record."""
 
     def __init__(self, lake, dataset: contract.Dataset, previous_rows: Optional[int]):
         self.lake, self.dataset, self.previous_rows = lake, dataset, previous_rows
@@ -97,8 +99,7 @@ class Gate:
             header, self.dataset, meta.num_rows, self.previous_rows
         )
         self.verdicts[_rel(key)] = verdict
-        if verdict[0] != "quarantined":
-            self.lake.upload_arquivo(path, key)
+        self.lake.upload_arquivo(path, key)
         return key
 
 
@@ -116,13 +117,18 @@ def read_rows(hook, bucket: str, prefix: str) -> list[dict]:
     return rows
 
 
-def write_rows(hook, bucket: str, prefix: str, execution_id: str, name: str, rows: list) -> None:
-    """`rows` as <prefix><run>/<md5(name)>.parquet: a retry with the same name rewrites it."""
+def rows_key(prefix: str, execution_id: str, name: str) -> str:
+    """<prefix><run>/<md5(name)>.parquet: the object `write_rows` writes for that run and name."""
     run = re.sub(r"[^A-Za-z0-9_.-]", "_", execution_id or "sem_run")
     file = hashlib.md5(name.encode(), usedforsecurity=False).hexdigest()
+    return f"{prefix}{run}/{file}.parquet"
+
+
+def write_rows(hook, bucket: str, prefix: str, execution_id: str, name: str, rows: list) -> None:
+    """`rows` as <prefix><run>/<md5(name)>.parquet: a retry with the same name rewrites it."""
     buf = io.BytesIO()
     pq.write_table(pa.Table.from_pylist(rows), buf)
-    hook.load_bytes(buf.getvalue(), f"{prefix}{run}/{file}.parquet", bucket, replace=True)
+    hook.load_bytes(buf.getvalue(), rows_key(prefix, execution_id, name), bucket, replace=True)
 
 
 def previous_rows(
@@ -135,7 +141,9 @@ def previous_rows(
     rows = [
         r
         for r in (read_rows(hook, bucket, CONTROL_PREFIX) if rows is None else rows)
-        if r["status"] == "converted" and (r["n_linhas"] or 0) > 0
+        if r["status"] == "converted"
+        and (r["n_linhas"] or 0) > 0
+        and r.get("structural") != "divergent"  # a divergent load is no base for the variation rule
     ]
     rows.sort(key=lambda r: r["created_at"], reverse=True)
     matched: dict = {}  # raw key -> dataset: one match per key, however many lookups
@@ -159,25 +167,18 @@ def transform(
     datasets: list,
     previous: Callable[[contract.Dataset, list], Optional[int]],
     converted: frozenset = frozenset(),
-    uncataloged: Optional[str] = None,
     **options,
 ) -> list[dict]:
     """_staging_log records of one landed raw key; `structural` carries the drift status.
 
     `converted`: (raw key, md5) already in staging, skipped after the download.
-    `uncataloged`: the reader for a file without contract; None leaves it in raw.
+    A file without contract goes through the generic reader (the contract never blocks).
     `options` go to the reader (see readers.auto).
     """
-    # shortcut: scripts/conversao e scripts/mascaramento ainda se importam pelo nome curto
-    # (também rodam por CLI); passam ao caminho completo quando saírem de scripts/ (B11/B12)
-    from conversao.processamento import _novo_registro
-
     dataset = contract.match(key, datasets)
-    if dataset is None and uncataloged is None:  # stays in raw, goes to the report (ADR-0006)
-        return [{**_novo_registro(execution_id, key), "status": "uncataloged"}]
-    if dataset is None:  # the hand-uploaded channel converts it as the legacy did
+    if dataset is None:  # converts it as the hand-uploaded channel always did
         recs = readers.convert(
-            lake, key, execution_id, apply, set(converted), reader_name=uncataloged, **options
+            lake, key, execution_id, apply, set(converted), reader_name="auto", **options
         )
         return [{**rec, "structural": None} for rec in recs]
     gate = Gate(lake, dataset, previous(dataset, datasets))
@@ -187,8 +188,8 @@ def transform(
     for rec in recs:
         status, details = gate.verdicts.get(_rel(rec["staging_key"] or ""), (None, {}))
         rec["structural"] = status
-        if status == "quarantined":
-            rec.update(status="quarantined", error_message=json.dumps(details)[:500])
+        if status == "quarantined":  # the file stays in staging: only the report flags it
+            rec.update(structural="divergent", error_message=json.dumps(details)[:500])
         elif status in ("additive_drift", "known_rename"):
             rec["error_message"] = json.dumps(details)[:500]
     return recs
@@ -204,14 +205,19 @@ def record(hook, bucket: str, recs: list[dict]) -> None:
 
     The newest `created_at` wins on reading, as the upsert of the old table did. A retry
     with the same keys rewrites the same file. `source_etag` is only set by the
-    hand-uploaded channel, whose raw key is rewritten in place.
+    hand-uploaded channel, whose raw key is rewritten in place; `structural` marks a `divergent`
+    load, which `previous_rows` ignores.
     """
     if not recs:
         return
     now = datetime.now(timezone.utc)
     rows = [
         {f: json.dumps(r[f]) if f == "column_map" else r[f] for f in STAGING_FIELDS}
-        | {"source_etag": r.get("source_etag"), "created_at": now}
+        | {
+            "source_etag": r.get("source_etag"),
+            "structural": r.get("structural"),
+            "created_at": now,
+        }
         for r in recs
     ]
     keys = "\n".join(sorted(r["raw_key"] for r in recs))
@@ -221,15 +227,20 @@ def record(hook, bucket: str, recs: list[dict]) -> None:
 def summary(extracted: dict, records: list[dict], lost: int = 0) -> tuple[str, bool, bool]:
     """(plain-text report, whether the run fails, whether something needs a look).
 
-    Keys and statuses only, never data. `lost` counts transform tasks that left no record.
+    Keys and statuses only, never data. `lost` counts files whose ingest task left no result.
     """
     lines, failed = [], bool(extracted.get("errors")) or lost > 0
     if lost:
-        lines += [f"Conversões que falharam sem registro: {lost} (veja as tasks transform)", ""]
+        lines += [
+            f"Arquivos cuja task falhou sem resultado: {lost} (veja as tasks extract_load)",
+            "",
+        ]
     for title, items in (
         ("Erros na extração (arquivo não pousou)", extracted.get("errors")),
         ("Formato sem suporte (ficou no SFTP)", extracted.get("unsupported")),
         ("Duplicados (mesmo conteúdo já ingerido)", extracted.get("duplicates")),
+        ("Já na raw (não baixado de novo)", extracted.get("already")),  # informative
+        ("Ficaram para a próxima execução (limite de tasks)", extracted.get("left")),
         # not a failure: the file waits for the CAIXA, recorded with its hash in the control
         ("Recusados por conteúdo inválido (pedir reenvio à CAIXA)", extracted.get("rejected")),
     ):
@@ -252,7 +263,7 @@ def summary(extracted: dict, records: list[dict], lost: int = 0) -> tuple[str, b
     landed = len(extracted.get("keys") or [])
     notable = (
         failed
-        or bool(extracted.get("unsupported") or extracted.get("rejected"))
+        or bool(extracted.get("unsupported") or extracted.get("rejected") or extracted.get("left"))
         or set(by_status) - {"approved"}
     )
     return "\n".join([f"Arquivos pousados em raw: {landed}", "", *lines]), failed, bool(notable)

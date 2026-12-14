@@ -1,15 +1,19 @@
-"""The hand-uploaded channel of the lake (lake_transform_dag): what to convert, and the report.
+"""What the lake conversion reads from the raw of the lake, and the report.
 
-The SharePoint files, and the SFTP files from before sftp_ingest_dag, are uploaded by hand to
-snh/raw/sftp/ and snh/raw/sharepoint/ without a `load_id=` folder. The DAG does not pick their
-key, so the staging mirrors it as it is, and the dbt sources read those flat paths. Keys with
-`load_id=` belong to the ingestion DAGs and are left out.
+Two channels, told apart by `select(ingested=...)`. The manual one (lake_transform_dag): the
+SharePoint files, and the SFTP files from before sftp_ingest_dag, are uploaded by hand to
+snh/raw/sftp/ and snh/raw/sharepoint/ without a `load_id=` folder; the DAG does not pick their
+key, so the staging mirrors it as it is, and the dbt sources read those flat paths. The ingested
+one (sftp_ingest_dag): the files it lands below snh/raw/sftp/ have a `load_id=` folder and were
+masked before landing, so there is no masking step nor tag. The `load_id=` keys of the APIs and
+of SharePoint are in neither. The contract never blocks: a file without one goes through the
+generic conversion, and a divergent one reaches the staging flagged `divergent` in the report.
 
 The control is snh/_controle/staging_log/, shared with the ingestion DAGs. A row of this
 channel carries the ETag of the object it converted, so an unchanged object is skipped without
-a download; a new ETag with bytes already converted is skipped after the download, by the md5.
-The rows of the old lake._staging_log reach the lake with their ETag through
-scripts/migrar_controle_para_lake.py.
+a download (a `load_id=` key, never rewritten, is skipped by any final row); a new ETag with
+bytes already converted is skipped after the download, by the md5. The rows of the old
+lake._staging_log reach the lake with their ETag through scripts/migrar_controle_para_lake.py.
 """
 
 from __future__ import annotations
@@ -18,36 +22,50 @@ import os
 from typing import Callable, Iterable, Optional
 
 from plugins.datalake import contract
-from plugins.datalake.keys import LEGACY_PREFIXES, load_id_of
+from plugins.datalake.keys import LEGACY_PREFIXES, RAW_PREFIX, load_id_of
+from plugins.datalake.tasks import CONTROL_PREFIX, read_rows
 
 # below Airflow's max_map_length (1024): the rest waits for the next run
 MAX_KEYS = 1000
-# final for the bytes they saw; `error` and `dry_run` are tried again, a quarantine only
-# through `files`
-DONE = {"converted", "skipped_already", "skipped_no_header", "skipped_unsupported", "quarantined"}
-BLOCKING = ("error", "quarantined")
+# final for the bytes they saw; `error` and `dry_run` are tried again
+DONE = {"converted", "skipped_already", "skipped_no_header", "skipped_unsupported"}
+BLOCKING = ("error",)
 QUIET = {"approved", "converted", "dry_run", "skipped_already"}
 
 
-def _channel(key: str, supported: set, ignored: set) -> bool:
+SFTP_PREFIX = f"{RAW_PREFIX}sftp/"
+
+
+def _channel(key: str, supported: set, ignored: set, ingested: bool) -> bool:
     """Whether `key` is a file of this channel that the conversion reads."""
     rel = next((key[len(p) :] for p in LEGACY_PREFIXES if key.startswith(p)), None)
     return (
         rel is not None
         and not key.endswith("/")  # folder marker
         and not os.path.basename(key).startswith("~$")  # Excel lock file
-        and not load_id_of(key)
+        and (
+            key.startswith(SFTP_PREFIX) and bool(load_id_of(key))
+            if ingested
+            else not load_id_of(key)
+        )
         and rel.split("/", 1)[0] not in ignored
         and os.path.splitext(key)[1].lower() in supported
     )
 
 
 def _control(rows: Iterable[dict]) -> tuple[set, dict]:
-    """((raw key, ETag) already final, raw key -> md5s already converted) from the control."""
+    """((raw key, ETag) already final, raw key -> md5s already converted) from the control.
+
+    A `load_id=` key is never rewritten (ADR-0005): any final row stands for it, as the pair
+    (raw key, None), whatever ETag it carries (the ingestion DAG recorded none).
+    """
     etags, hashes = set(), {}
     for r in rows:
-        if r["status"] in DONE and r.get("source_etag"):
-            etags.add((r["raw_key"], r["source_etag"]))
+        if r["status"] in DONE:
+            if load_id_of(r["raw_key"]):
+                etags.add((r["raw_key"], None))
+            elif r.get("source_etag"):
+                etags.add((r["raw_key"], r["source_etag"]))
         if r["status"] == "converted" and r["source_hash"]:
             hashes.setdefault(r["raw_key"], set()).add(r["source_hash"])
     return etags, hashes
@@ -70,10 +88,13 @@ def select(
     only_ext: str = "",
     max_size_mb: int = 0,
     limit: int = 0,
+    ingested: bool = False,
 ) -> tuple[list[dict], dict]:
     """(one item per object to convert, summary for the report) from the listing of the channel.
 
     `listing`: {"key", "size", "etag"} of every object below LEGACY_PREFIXES.
+    `ingested`: True takes only the `load_id=` keys of raw/sftp (landed by sftp_ingest_dag,
+    already masked); False only the flat keys of the manual channel.
     `rows`: the staging_log rows. `is_released`: with masking on, whether the masking let the
     key into staging (a .mdb is masked in the conversion itself); None with masking off.
     `forced` keys skip the control and the filters. `pattern` takes several substrings
@@ -84,10 +105,14 @@ def select(
     from conversao.gemeos import _descartar_gemeos
     from plugins.datalake.tasks import previous_rows
 
-    objects = {o["key"]: o for o in listing if _channel(o["key"], SUPORTADAS, PASTAS_IGNORADAS)}
+    objects = {
+        o["key"]: o for o in listing if _channel(o["key"], SUPORTADAS, PASTAS_IGNORADAS, ingested)
+    }
     # one Parquet per data: twins are dropped before any filter, so the winner never depends
-    # on how a run was cut
-    kept, twins = _descartar_gemeos([(k, o["size"]) for k, o in objects.items()])
+    # on how a run was cut. Not among the `load_id=` keys: each load is its own delivery, and
+    # one of them must not hide another
+    flat = [(k, o["size"]) for k, o in objects.items()]
+    kept, twins = (flat, []) if ingested else _descartar_gemeos(flat)
     wanted = set(forced)
     missing = wanted - {k for k, _ in kept}
     result = {
@@ -111,13 +136,20 @@ def select(
                 continue
             if (exts and ext not in exts) or (max_size_mb and size > max_size_mb * 2**20):
                 continue
-            if (key, obj["etag"]) in done:
+            if (key, obj["etag"]) in done or (key, None) in done:
                 result["unchanged"] += 1
                 continue
         if len(items) >= (min(limit, MAX_KEYS) if limit else MAX_KEYS):
             result["left"] += 1
             continue
-        if is_released is not None and ext not in SUPPORTED_MDB and not is_released(key):
+        # shortcut: libera pela pasta load_id=, não pelo masking_log; se aparecer carga copiada à
+        # mão em load_id=, checar o masking_log
+        if (
+            is_released is not None
+            and not ingested  # landed already masked: no tag to wait for
+            and ext not in SUPPORTED_MDB
+            and not is_released(key)
+        ):
             result["held"].append(key)
             continue
         dataset = contract.match(key, datasets)
@@ -146,7 +178,7 @@ def report(result: dict, records: list[dict], lost: int = 0) -> tuple[str, bool,
         "",
     ]
     if lost:
-        lines += [f"Conversões que falharam sem registro: {lost} (veja as tasks converter)", ""]
+        lines += [f"Conversões que falharam sem registro: {lost} (veja as tasks de conversão)", ""]
     for title, items in (
         ("Erros", result.get("errors")),
         ("Sem a tag do mascaramento (fora da staging até ser liberado)", result.get("held")),
@@ -166,3 +198,58 @@ def report(result: dict, records: list[dict], lost: int = 0) -> tuple[str, bool,
             lines += [f"  {r['raw_key']} {r.get('error_message') or ''}".rstrip() for r in recs]
     notable = failed or bool(result.get("held") or result.get("left")) or bool(set(groups) - QUIET)
     return "\n".join(lines), failed, notable
+
+
+def listing(lake, ingested: bool) -> list[dict]:
+    """{"key", "size", "etag"} of the raw objects of the channel (`select` filters further)."""
+    pages = lake.hook.get_conn().get_paginator("list_objects_v2")
+    return [
+        {"key": o["Key"], "size": o["Size"], "etag": o["ETag"].strip('"')}
+        for prefix in ((SFTP_PREFIX,) if ingested else LEGACY_PREFIXES)
+        for page in pages.paginate(Bucket=lake.bucket, Prefix=prefix)
+        for o in page.get("Contents", [])
+    ]
+
+
+def plan(lake, ingested: bool, is_released=None, **filters) -> tuple[list[dict], dict, int]:
+    """(items to convert, `select` summary, objects listed): the listing and the control read."""
+    objects = listing(lake, ingested)
+    rows = read_rows(lake.hook, lake.bucket, CONTROL_PREFIX)
+    items, result = select(
+        objects, rows, contract.load(), is_released, ingested=ingested, **filters
+    )
+    return items, result, len(objects)
+
+
+def convert(lake, item: dict, run_id: str, apply: bool) -> list[dict]:
+    """Converts one selected object and records it in the control (when `apply`).
+
+    The contract when there is one (a divergence only flags the record), the generic reader
+    otherwise. The listed ETag goes in the record: the next run skips the object undownloaded.
+    """
+    from plugins.datalake.tasks import record
+    from plugins.datalake.tasks import transform as transform_key
+
+    recs = transform_key(
+        lake,
+        item["key"],
+        run_id,
+        apply,
+        contract.load(),
+        lambda dataset, datasets: item["previous_rows"],
+        converted=frozenset((item["key"], h) for h in item["hashes"]),
+        etag=item["etag"],
+        mascarar_mdb=item.get("mask", True),
+    )
+    for rec in recs:
+        rec["source_etag"] = item["etag"]
+    if apply:
+        record(lake.hook, lake.bucket, recs)
+    return [
+        {k: r.get(k) for k in ("raw_key", "status", "structural", "error_message")} for r in recs
+    ]
+
+
+def anything_converted(converted: Iterable[list[dict]]) -> bool:
+    """Whether any record of the mapped conversions reached the staging: what triggers the dbt."""
+    return any(r["status"] == "converted" for recs in converted or [] for r in recs or [])

@@ -7,14 +7,12 @@ from datetime import datetime, timedelta
 from airflow.providers.amazon.aws.hooks.s3 import S3Hook
 from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
 from airflow.sdk import Variable, dag, get_current_context, task
-from airflow.sdk.exceptions import AirflowFailException, AirflowSkipException
+from airflow.sdk.exceptions import AirflowFailException
 from botocore.config import Config
 
-from plugins.datalake import contract, legacy
+from plugins.datalake import legacy
 from plugins.datalake.config import fail_fast_on_missing_config
-from plugins.datalake.keys import LEGACY_PREFIXES
-from plugins.datalake.tasks import CONTROL_PREFIX, Lake, read_rows, record
-from plugins.datalake.tasks import transform as transform_key
+from plugins.datalake.tasks import Lake
 
 LAKE_CONN = "aws_default"
 # O storage do lake responde 429 em rajada: o modo adaptativo espera mais entre as tentativas
@@ -59,8 +57,9 @@ def lake_transform_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro d
 
     Os arquivos do SharePoint (e os do SFTP anteriores à sftp_ingest_dag) sobem à mão, sem
     pasta `load_id=`. A staging espelha a chave da raw, e os sources do dbt leem esses caminhos.
-    Chaves com `load_id=` são das DAGs de ingestão e ficam de fora. O desenho segue o da
-    sftp_ingest_dag (plugins/datalake/legacy.py):
+    Chaves com `load_id=` ficam de fora: a sftp_ingest_dag as converte (plugins/datalake/legacy.py).
+    O contrato nunca bloqueia: sem contrato vale a conversão genérica, e o arquivo divergente vai
+    para a staging marcado `divergent`, com o aviso no report.
 
     mascarar_pii (opcional) -> listar -> converter (uma task por arquivo) -> report -> dbt
 
@@ -69,11 +68,12 @@ def lake_transform_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro d
       a task aparece como skipped, a conversão não exige a tag e o .mdb vai sem máscara.
     - `listar` lê o controle (snh/_controle/staging_log/, o mesmo das DAGs de ingestão) e passa
       adiante só o objeto novo ou alterado: ETag já convertido é pulado sem download.
-    - `converter` usa o contrato ODCS quando existe (quarentena se divergir) e, sem contrato,
-      a conversão genérica, como sempre. Baixa só a versão listada: objeto regravado depois
+    - `converter` usa o contrato ODCS quando existe (divergência vira aviso no report) e, sem
+      contrato, a conversão genérica, como sempre. Baixa só a versão listada: objeto regravado depois
       da `listar` vira `error` e volta na execução seguinte. Grava o registro com o ETag.
-    - `report` resume no log e falha com erro ou quarentena. Se nada entrou na staging, fica
-      skipped e o dbt não é disparado (o mcid_cosmos_dag tem o próprio horário).
+    - `report` resume no log e falha a execução com erro (o erro aparece vermelho na grade).
+      O dbt não espera por ele: `anything_converted` o dispara se algo foi convertido, mesmo com
+      erro em outros arquivos.
 
     `max_active_runs=1` porque o mascaramento sobrescreve a raw no lugar.
 
@@ -122,13 +122,6 @@ def lake_transform_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro d
         p = ctx["params"]
         lake = _lake()
         client = lake.hook.get_conn()
-        paginas = client.get_paginator("list_objects_v2")
-        listagem = [
-            {"key": o["Key"], "size": o["Size"], "etag": o["ETag"].strip('"')}
-            for prefixo in LEGACY_PREFIXES
-            for pagina in paginas.paginate(Bucket=lake.bucket, Prefix=prefixo)
-            for o in pagina.get("Contents", [])
-        ]
         mascarar = _mascarar()
 
         def liberado(key: str) -> bool:
@@ -139,10 +132,9 @@ def lake_transform_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro d
                 return False
             return legacy.released({t["Key"]: t["Value"] for t in tags})
 
-        itens, result = legacy.select(
-            listagem,
-            read_rows(lake.hook, lake.bucket, CONTROL_PREFIX),
-            contract.load(),
+        itens, result, total = legacy.plan(
+            lake,
+            False,
             liberado if mascarar else None,
             forced=tuple(p.get("files") or ()),
             pattern=str(p.get("pattern") or ""),
@@ -155,7 +147,7 @@ def lake_transform_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro d
         logging.info(
             "[lake_transform_dag] listar: %d objeto(s) no canal, %d a converter, %d sem mudança, "
             "%d sem tag do mascaramento, %d gêmeo(s) descartado(s), mascaramento %s",
-            len(listagem), len(itens), result["unchanged"], len(result["held"]),
+            total, len(itens), result["unchanged"], len(result["held"]),
             result["twins"], "ligado" if mascarar else "desligado",
         )  # fmt: skip
         ctx["ti"].xcom_push(key="result", value=result)
@@ -165,28 +157,7 @@ def lake_transform_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro d
     @fail_fast_on_missing_config
     def converter(item: dict) -> list:
         ctx = get_current_context()
-        dry = bool(ctx["params"]["dry_run"])
-        lake = _lake()
-        recs = transform_key(
-            lake,
-            item["key"],
-            ctx["run_id"],
-            not dry,
-            contract.load(),
-            lambda dataset, datasets: item["previous_rows"],
-            converted=frozenset((item["key"], h) for h in item["hashes"]),
-            uncataloged="auto",
-            etag=item["etag"],
-            mascarar_mdb=item["mask"],
-        )
-        for rec in recs:  # o ETag listado: a próxima execução pula o objeto sem baixar
-            rec["source_etag"] = item["etag"]
-        if not dry:
-            record(lake.hook, lake.bucket, recs)
-        return [
-            {k: r.get(k) for k in ("raw_key", "status", "structural", "error_message")}
-            for r in recs
-        ]
+        return legacy.convert(_lake(), item, ctx["run_id"], not ctx["params"]["dry_run"])
 
     @task(trigger_rule="all_done")
     def report(convertidos: list) -> None:
@@ -205,9 +176,12 @@ def lake_transform_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro d
         log = logging.error if failed else logging.warning if notable else logging.info
         log("[lake_transform_dag] report\n%s", body)
         if failed:
-            raise AirflowFailException("conversão com erro ou quarentena; veja o resumo no log")
-        if not any(r["status"] == "converted" for r in records):  # skipped: o dbt não dispara
-            raise AirflowSkipException("nada entrou na staging")
+            raise AirflowFailException("conversão com erro; veja o resumo no log")
+
+    # o erro de um arquivo não segura o dbt: ele dispara se algo foi convertido
+    @task.short_circuit(trigger_rule="all_done")
+    def anything_converted(convertidos: list) -> bool:
+        return legacy.anything_converted(convertidos)
 
     executar_dbt = TriggerDagRunOperator(
         task_id="executar_dbt_apos_staging",
@@ -220,7 +194,9 @@ def lake_transform_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro d
     # publicaria PII em parquet.
     itens = listar()
     mascarar_pii() >> itens
-    report(converter.expand(item=itens)) >> executar_dbt
+    convertidos = converter.expand(item=itens)
+    report(convertidos)  # folha: só as folhas decidem o estado da execução
+    anything_converted(convertidos) >> executar_dbt
 
 
 dag_instance = lake_transform_dag()
