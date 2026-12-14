@@ -31,6 +31,25 @@ def sem_porta_padrao(url: str) -> str:
     return urlunsplit(partes._replace(netloc=netloc))
 
 
+def url_da_connection(schema: str | None, host: str, port: int | None) -> str:
+    """Endereço do OpenMetadata a partir dos campos da Connection `openmetadata_default`.
+
+    Não usa o `hostPort` do OpenMetadataHook porque ele SEMPRE põe porta: a da
+    Connection ou, vazia, a 8585 dele. Em HMG as duas quebravam: com `:443` o
+    roteador tratava o pedido como outro site (415), e sem porta ia para a 8585
+    (Connection refused). Aqui a porta só entra quando está preenchida e não é a
+    padrão do esquema. Sem esquema, `http`, como o hook.
+    """
+    host = str(host or "").strip().rstrip("/")
+    if not host:
+        raise ValueError("A Connection openmetadata_default está sem host.")
+    if "://" not in host:
+        host = f"{(schema or 'http').strip()}://{host}"
+    if port:
+        host = f"{host}:{port}"
+    return sem_porta_padrao(host)
+
+
 def sdk_host_port(host_port: str) -> str:
     """Endereco que o SDK espera no `hostPort` da recipe: a URL da API (`.../api`).
 
