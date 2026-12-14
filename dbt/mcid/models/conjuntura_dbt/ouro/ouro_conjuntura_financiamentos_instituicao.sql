@@ -21,7 +21,7 @@
 -- Formato LONGO (uma linha por instituição): acompanha a forma da fonte, não
 -- quebra quando entra ou sai banco, e é o que a tabela do boletim mostra.
 with
-    automatizado as (
+    bancos_automatizado as (
         select
             data_referencia,
             ano,
@@ -34,7 +34,29 @@ with
             volume_mensal_milhoes as volume_mes_milhoes,
             dt_ingest
         from {{ ref('prata_conjuntura_abecip_instituicoes') }}
-        where modalidade = 'total_aquisicao_construcao'
+        where modalidade = 'total' and upper(instituicao) <> 'TOTAL'
+    ),
+
+    -- O arquivo da ABECIP não traz linha TOTAL: o total é a soma dos bancos.
+    -- Conferido contra o TOTAL impresso no PDF (out/2025 a jul/2026): bate
+    -- exato nas quatro medidas. Banco sem valor no mês ("-") conta como zero.
+    automatizado as (
+        select *
+        from bancos_automatizado
+        union all
+        select
+            data_referencia,
+            ano,
+            mes,
+            competencia,
+            'TOTAL' as instituicao,
+            sum(uh_acumulado_ano) as uh_acumulado_ano,
+            sum(volume_acumulado_ano_milhoes) as volume_acumulado_ano_milhoes,
+            sum(uh_mes) as uh_mes,
+            sum(volume_mes_milhoes) as volume_mes_milhoes,
+            max(dt_ingest) as dt_ingest
+        from bancos_automatizado
+        group by data_referencia, ano, mes, competencia
     ),
 
     -- competências já cobertas pela fonte automatizada; a manual não repete

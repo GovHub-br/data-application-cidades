@@ -78,7 +78,8 @@ def mirror(sftp_path: str) -> str:
 class Control:
     """Ingest and masking control of the SFTP in the lake, one Parquet per row:
     snh/_controle/ingest_log/<run>/ and snh/_controle/masking_log/<run>/ (same columns as the
-    old lake._ingest_minio_log and lake._masking_log; the hmg database cannot create `lake`).
+    old lake._ingest_minio_log and lake._masking_log). The control sits where the work runs:
+    in the lake; the `lake` schema of the DW keeps the control of what runs in the database.
 
     `write=False` is the dry run: it still reads the real control (skips what was landed),
     and records nothing.

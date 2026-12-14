@@ -5,9 +5,10 @@ instituição — a tabela que o boletim publica na seção de crédito. Ela é
 extraída por outro time, que grava uma competência por diretório em
 `snh/raw/abecip/<AAAA-MM>/financiamentos_por_instituicao.json`.
 
-A DAG lê TODAS as competências presentes no raw e reescreve o parquet inteiro.
-Reescrever é de propósito: a ABECIP revisa competências já publicadas, e uma
-carga incremental preservaria o número velho ao lado do corrigido.
+A DAG lê TODAS as competências presentes no raw e grava uma carga completa em
+`load_id=` (ADR-0005); a prata usa só a última. Completa de propósito: a ABECIP
+revisa competências já publicadas, e uma carga incremental preservaria o número
+velho ao lado do corrigido. Sem mudança no raw desde a última carga, nada é gravado.
 
 Não busca nada na internet: consome o que o pipeline de extração já depositou. A
 staging sai pelo mesmo escritor das outras ingestões (texto + linhagem, ADR-0002).
@@ -17,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import tempfile
@@ -25,16 +27,43 @@ from datetime import datetime, timedelta
 import pandas as pd
 from airflow.providers.amazon.aws.hooks.s3 import S3Hook
 from airflow.sdk import Variable, dag, get_current_context, task
-from airflow.sdk.exceptions import AirflowFailException
+from airflow.sdk.exceptions import AirflowFailException, AirflowSkipException
 
 from plugins.datalake.config import fail_fast_on_missing_config
 from plugins.datalake.api import write_text_parquet
-from plugins.datalake.keys import RAW_PREFIX, STAGING_PREFIX, load_id
+from plugins.datalake.keys import RAW_PREFIX, STAGING_PREFIX, load_id, load_id_of
 
 PREFIX = f"{RAW_PREFIX}abecip/"
 DATASET = "financiamentos_por_instituicao"
-STAGING_KEY = f"{STAGING_PREFIX}abecip/{DATASET}.parquet"
+STAGING_FOLDER = f"{STAGING_PREFIX}abecip/{DATASET}/"
 RAW_KEY = re.compile(rf"^{PREFIX}(\d{{4}}-\d{{2}})/{DATASET}\.json$")
+
+
+def _conferir(competencias: int, linhas: int) -> None:
+    """Guarda contra regressão silenciosa da extração, antes de gravar.
+
+    Uma competência que some do raw, ou um arquivo que chega vazio, faria o parquet
+    encolher sem erro nenhum, e o gold passaria a mostrar uma série mais curta como se
+    fosse o mundo. Reprovada, a carga não é gravada e a última boa continua valendo.
+    """
+    if competencias < 2:
+        raise AirflowFailException(
+            f"Só {competencias} competência(s) no raw: a série da "
+            "abertura por instituição exige histórico, não um mês solto."
+        )
+    if linhas < competencias * 10:
+        raise AirflowFailException(
+            f"{linhas} linhas para {competencias} "
+            "competências é pouco: o relatório traz dezenas de linhas por mês."
+        )
+
+
+def _md5_da_ultima_carga(hook: S3Hook, bucket: str) -> str | None:
+    cargas = [k for k in hook.list_keys(bucket, STAGING_FOLDER) or [] if load_id_of(k)]
+    if not cargas:
+        return None
+    ultima = max(cargas, key=load_id_of)
+    return hook.get_conn().head_object(Bucket=bucket, Key=ultima)["Metadata"].get("md5")
 
 
 @dag(
@@ -47,7 +76,7 @@ RAW_KEY = re.compile(rf"^{PREFIX}(\d{{4}}-\d{{2}})/{DATASET}\.json$")
     tags=["conjuntura", "abecip", "ingestao"],
     description=(
         "Consolida snh/raw/abecip/<competência>/financiamentos_por_instituicao.json "
-        "em snh/staging/abecip/financiamentos_por_instituicao.parquet"
+        "em snh/staging/abecip/financiamentos_por_instituicao/load_id=<id>/"
     ),
 )
 def abecip_instituicoes_ingest_dag() -> None:
@@ -69,7 +98,7 @@ def abecip_instituicoes_ingest_dag() -> None:
         registros, digest = [], hashlib.md5()
         for competencia, key in sorted(competencias.items()):
             corpo = hook.read_key(key, bucket).encode("utf-8")
-            digest.update(corpo)
+            digest.update(competencia.encode() + corpo)  # a pasta também vira dado
             conteudo = json.loads(corpo)
             linhas = (
                 conteudo
@@ -83,14 +112,24 @@ def abecip_instituicoes_ingest_dag() -> None:
                 # divergente do caminho em extrações anteriores
                 registros.append({**linha, "competencia_referencia": competencia})
 
+        _conferir(len(competencias), len(registros))
+        md5 = digest.hexdigest()
+        if md5 == _md5_da_ultima_carga(hook, bucket):
+            raise AirflowSkipException("o raw é igual ao da última carga")
+
+        load = load_id(get_current_context()["dag_run"].run_after)  # o mesmo num retry
         with tempfile.TemporaryDirectory(dir=os.environ.get("LAKE_TMPDIR")) as work:
             dst = os.path.join(work, f"{DATASET}.parquet")
             write_text_parquet(
-                pd.DataFrame(registros), dst, f"{PREFIX}*/{DATASET}.json", digest.hexdigest(),
-                load_id(get_current_context()["dag_run"].run_after),
+                pd.DataFrame(registros), dst, f"{PREFIX}*/{DATASET}.json", md5, load,
             )  # fmt: skip
-            hook.load_file(dst, STAGING_KEY, bucket, replace=True)
+            key = f"{STAGING_FOLDER}load_id={load}/{DATASET}.parquet"
+            hook.get_conn().upload_file(dst, bucket, key, ExtraArgs={"Metadata": {"md5": md5}})
 
+        logging.info(
+            "[abecip_instituicoes_ingest_dag] %d competências (%s a %s), %d linhas",
+            len(competencias), min(competencias), max(competencias), len(registros),
+        )  # fmt: skip
         return {
             "competencias": len(competencias),
             "de": min(competencias),
@@ -98,30 +137,7 @@ def abecip_instituicoes_ingest_dag() -> None:
             "linhas": len(registros),
         }
 
-    @task
-    def conferir(resumo: dict) -> None:
-        """Guarda contra regressão silenciosa da extração.
-
-        Uma competência que some do raw, ou um arquivo que chega vazio, faria
-        o parquet encolher sem erro nenhum — e o gold passaria a mostrar uma
-        série mais curta como se fosse o mundo.
-        """
-        if resumo["competencias"] < 2:
-            raise AirflowFailException(
-                f"Só {resumo['competencias']} competência(s) no raw: a série da "
-                "abertura por instituição exige histórico, não um mês solto."
-            )
-        if resumo["linhas"] < resumo["competencias"] * 10:
-            raise AirflowFailException(
-                f"{resumo['linhas']} linhas para {resumo['competencias']} "
-                "competências é pouco: o relatório traz dezenas de linhas por mês."
-            )
-        print(
-            f"{resumo['competencias']} competências consolidadas "
-            f"({resumo['de']} a {resumo['ate']}), {resumo['linhas']} linhas."
-        )
-
-    conferir(consolidar())
+    consolidar()
 
 
 dag_instance = abecip_instituicoes_ingest_dag()

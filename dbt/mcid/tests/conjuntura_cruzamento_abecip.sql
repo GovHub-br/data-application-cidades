@@ -22,13 +22,22 @@ with
         group by ano
     ),
 
-    do_relatorio as (
+    -- o arquivo não traz linha TOTAL: o total de cada competência é a soma dos
+    -- bancos; o do ano é o da última competência (o acumulado só cresce)
+    total_por_competencia as (
         select
             ano,
-            max(unidades_acumuladas_ano) as unidades,
-            max(volume_acumulado_ano_milhoes) as volume
+            mes,
+            sum(unidades_acumuladas_ano) as unidades,
+            sum(volume_acumulado_ano_milhoes) as volume
         from {{ ref('prata_conjuntura_abecip_instituicoes') }}
-        where modalidade = 'total_aquisicao_construcao' and instituicao = 'TOTAL'
+        where modalidade = 'total' and upper(instituicao) <> 'TOTAL'
+        group by ano, mes
+    ),
+
+    do_relatorio as (
+        select ano, max(unidades) as unidades, max(volume) as volume
+        from total_por_competencia
         group by ano
     ),
 

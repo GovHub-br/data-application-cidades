@@ -32,6 +32,7 @@
     {{
         return(
             [
+                "bronze_seed_boletim_gabarito",
                 "ouro_conjuntura_boletim_p6_ogu",
                 "ouro_conjuntura_boletim_valores",
                 "ouro_conjuntura_canal_fgts",

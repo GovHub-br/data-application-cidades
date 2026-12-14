@@ -161,6 +161,7 @@ governance-audit-om:
 # mesmo `dbt build` que já roda, em vez de script com conexão própria.
 conjuntura-validar-boletins:
 	cd dbt/mcid && uv run dbt seed --select boletim_gabarito \
+		&& uv run dbt run --select bronze_seed_boletim_gabarito \
 		&& uv run dbt test --select conjuntura_gabarito_do_boletim
 
 # Congela as edições do boletim (as fontes revisam o passado).

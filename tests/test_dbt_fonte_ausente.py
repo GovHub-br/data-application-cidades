@@ -31,3 +31,17 @@ def test_o_resto_segue_para_o_cosmos(tmp_path: Path, results: tuple) -> None:
 
 def test_sem_run_results(tmp_path: Path) -> None:
     pular_fonte_ausente(str(tmp_path), context={})
+
+
+def test_importar_nao_carrega_o_airflow() -> None:
+    """O dbt carrega `helpers/dbt_*` como plugin no subprocesso da task, onde importar o
+    Airflow quebra com "Could not parse SQLAlchemy URL". O import tem de ficar na função."""
+    import subprocess
+    import sys
+
+    codigo = (
+        "import sys; import helpers.dbt_fonte_ausente; "
+        "sys.exit(any(m == 'airflow' or m.startswith('airflow.') for m in sys.modules))"
+    )
+    raiz = Path(__file__).resolve().parents[1]
+    assert subprocess.run([sys.executable, "-c", codigo], cwd=raiz).returncode == 0

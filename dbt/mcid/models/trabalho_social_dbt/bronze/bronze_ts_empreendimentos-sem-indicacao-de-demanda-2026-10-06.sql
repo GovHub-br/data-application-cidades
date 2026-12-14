@@ -1,5 +1,3 @@
 select *
 from
-    read_parquet(
-        's3://data-lake-mcid/snh/staging/manueal_ts/empreendimentos-sem-indicacao-de-demanda-2026-10-06__analitico_far_pf_06_10_2026.parquet'
-    )
+    {{ fonte_lake('ts_empreendimentos_sem_indicacao_de_demanda_2026_10_06', 'trabalho_social_lake') }}

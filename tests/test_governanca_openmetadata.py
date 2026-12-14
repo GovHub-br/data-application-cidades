@@ -514,6 +514,30 @@ def test_limpeza_tira_so_a_marcacao_do_mcid() -> None:
     assert r["tags"] == [{"tagFQN": "PII.NonSensitive"}]
 
 
+def test_sem_servico_do_airflow_a_orquestracao_vira_aviso() -> None:
+    """Quem cria o serviço `airflow` é a ingestão do Airflow, desligada por padrão.
+
+    Numa instância sem ele, registrar falha deixava a `reaplicar_governanca` vermelha
+    sempre, por algo que o script não cria.
+    """
+    import sincronizar_lake as lake
+
+    class OMSemServico:
+        offline = False
+
+        def __init__(self) -> None:
+            self.avisos: list[str] = []
+            self.falhas: list[str] = []
+
+        def existe(self, *_, **__):
+            return None
+
+    om = OMSemServico()
+    lake.sincronizar_orquestracao(om, None, [], {})
+    assert om.falhas == []
+    assert len(om.avisos) == 1 and "airflow" in om.avisos[0]
+
+
 # ── restrições vindas dos testes do dbt (HU-11) ─────────────────────────────
 def test_unique_mais_not_null_vira_chave_primaria() -> None:
     """O dbt não tem `primary key`; tem teste. A chave se lê dos dois juntos."""
@@ -597,6 +621,46 @@ def test_ingestao_nunca_marca_tabela_como_deletada() -> None:
     assert config.get("markDeletedTables") is False
 
 
+def test_ingestao_base_do_postgres_vem_desligada(monkeypatch) -> None:
+    """Onde há agente, a ingestão base é do Metadata Agent do serviço `Cidades`.
+
+    A recipe da DAG no mesmo serviço, com outro filtro, fazia um marcar como
+    apagado o que o outro ingeriu. Ela só existe para instalação sem agente.
+    """
+    import importlib
+
+    import openmetadata.config as config
+
+    monkeypatch.delenv("OM_INGEST_POSTGRES", raising=False)
+    config = importlib.reload(config)
+    assert not config.POSTGRES_METADATA_RECIPE.enabled
+    assert "postgres_metadata" not in {r.task_id for r in config.ALL_RECIPES}
+    assert config.RECIPE_PIPELINE[0] == "postgres_metadata"
+
+
+def test_cada_recipe_exporta_so_as_credenciais_que_usa() -> None:
+    """Só a recipe do Airflow lê o banco de metadados do Airflow.
+
+    Com tudo exportado em toda task, a leitura do `sql_alchemy_conn` (que no Airflow 3
+    não é a URL real dentro da task) derrubava o glossário e a governança junto.
+    """
+    from openmetadata.config import (
+        _RECIPES_DEFINIDAS,
+        CREDENCIAIS_BANCO_AIRFLOW,
+        CREDENCIAIS_OPENMETADATA,
+    )
+
+    for recipe in _RECIPES_DEFINIDAS:
+        assert CREDENCIAIS_OPENMETADATA in recipe.credenciais, recipe.task_id
+        pede_airflow = any(v.startswith("AIRFLOW_DB_") for v in recipe.replacements.values())
+        assert pede_airflow == (recipe.task_id == "airflow_metadata"), recipe.task_id
+        assert (CREDENCIAIS_BANCO_AIRFLOW in recipe.credenciais) == pede_airflow, recipe.task_id
+
+    dag = (RAIZ / "dags" / "snh" / "openmetadata_ingestion_dag.py").read_text(encoding="utf-8")
+    assert "from airflow.configuration import conf" not in dag and "make_url" not in dag
+    assert 'conn_id="airflow_metadata_db"' in dag
+
+
 def test_recipes_apontam_para_os_servicos_certos() -> None:
     """serviceName errado anexa metadado a um serviço que não existe."""
     assert _recipe("postgres_metadata")["source"]["serviceName"] == "Cidades"
@@ -648,7 +712,7 @@ def test_conector_do_airflow_nao_bloqueia_o_catalogo() -> None:
     """A corrente é sequencial; nada depende de `airflow_metadata`.
 
     Na frente da fila, uma falha dele deixava `postgres_metadata` e
-    `dbt_metadata` em `upstream_failed` e o catálogo do banco parava.
+    `dbt_metadata` em `upstream_failed` e o catálogo parava.
     """
     from openmetadata.config import RECIPE_PIPELINE
 

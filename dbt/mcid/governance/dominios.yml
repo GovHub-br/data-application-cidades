@@ -84,6 +84,8 @@ produtos:
       - bronze_siafi_
       - bronze_manual_
       - bronze_cbic_
+      # nome inteiro: `bronze_seed_` sozinho também pegaria os seeds de FAR, FDS e Rural
+      - bronze_seed_boletim_gabarito
       - snap_
     # O schema `conjuntura` saiu da lista: depois do 0010 e da mudança de
     # endereço dos snapshots, do seed e das UDFs, nada do produto mora mais

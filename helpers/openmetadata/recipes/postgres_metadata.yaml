@@ -1,3 +1,8 @@
+# Rede de segurança, desligada por padrão (OM_INGEST_POSTGRES). Onde os agentes do
+# OpenMetadata estão ligados, a ingestão base é do Metadata Agent do serviço `Cidades`
+# e esta recipe NÃO deve rodar junto: com filtros diferentes, um marca como apagado o
+# que o outro ingeriu. Ligue só em instalação sem agente (pipeline service client
+# desligado no playbook ou no k8s).
 source:
   type: postgres
   serviceName: Cidades

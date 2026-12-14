@@ -56,3 +56,33 @@ Connection ou pool que não está declarado aqui.
 Vale só para o compose local. Nas VMs e no Kubernetes, `postgres_default` vem da
 variável de ambiente `AIRFLOW_CONN_POSTGRES_DEFAULT`, e Variables e pools são
 importados à mão (ver `infra/playbooks/airflow/README.md` e `infra/k8s/README.md`).
+
+### `airflow_metadata_db` (opcional)
+
+Só a recipe `airflow_metadata` da `openmetadata_ingestion_dag` a lê, e só com
+`OM_INGEST_AIRFLOW=true`. É o banco de metadados do próprio Airflow, que o conector
+do OpenMetadata lê para catalogar as DAGs. Crie com um usuário **só de leitura**
+(o banco vai no campo `schema`), nunca com o usuário do Airflow: no Airflow 3 a task
+não alcança mais o `sql_alchemy_conn`, e a recipe falhava tentando lê-lo.
+
+Libere **só as tabelas que o conector lê**, nunca `ON ALL TABLES`: o Airflow é
+compartilhado, e o banco dele guarda `connection` (senhas de todos os projetos),
+`variable` e `xcom`. O conector do `openmetadata-ingestion` 2.0.7 consulta estas
+cinco (`metadata/ingestion/source/pipeline/airflow/metadata.py` e `connection.py`):
+
+```sql
+CREATE ROLE om_leitura LOGIN PASSWORD '<senha>';
+GRANT CONNECT ON DATABASE airflow TO om_leitura;
+GRANT USAGE ON SCHEMA public TO om_leitura;
+GRANT SELECT ON
+    public.serialized_dag,  -- estrutura das DAGs e das tasks
+    public.dag,             -- pausada ou não, arquivo de origem
+    public.dag_tag,         -- tags
+    public.dag_run,         -- status das últimas execuções
+    public.task_instance    -- status de cada task nessas execuções
+TO om_leitura;
+```
+
+Ao subir o `openmetadata-ingestion`, confira se o conector passou a ler outra tabela:
+faltando permissão, a recipe falha com `permission denied for table <nome>`, e basta
+acrescentá-la aqui.

@@ -1,8 +1,9 @@
 """Copia as tabelas de controle do DW (`lake.*`) para os Parquets de controle no lake.
 
-As DAGs de ingestão (plugins/datalake) guardam o controle em `snh/_controle/`, não no schema
-`lake`, que o banco da hmg não deixa criar. Sem o histórico do banco, a sftp_ingest_dag
-baixaria de novo tudo o que já pousou. Este script grava cada tabela como um Parquet em
+As DAGs de ingestão (plugins/datalake) guardam o controle em `snh/_controle/`, ao lado do
+que pousam e convertem; o schema `lake` do DW fica com o controle do que roda no banco (o
+`_dbt_log`). Sem o histórico do banco, a sftp_ingest_dag baixaria de novo tudo o que já
+pousou. Este script grava cada tabela como um Parquet em
 `snh/_controle/<log>/migracao_postgres/`, pelo mesmo `write_rows` das DAGs, e relê o lake
 pelo `Control` e pelo `previous_rows` para conferir com o que o banco responderia.
 
@@ -51,7 +52,8 @@ RUN = "migracao_postgres"
 TABLES = {
     "_ingest_minio_log": (INGEST_PREFIX, INGEST_FIELDS),
     "_masking_log": (MASKING_PREFIX, MASKING_FIELDS),
-    "_staging_log": (CONTROL_PREFIX, [*STAGING_FIELDS, "created_at"]),
+    # o ETag deixa a lake_transform_dag pular sem baixar o objeto já convertido
+    "_staging_log": (CONTROL_PREFIX, [*STAGING_FIELDS, "source_etag", "created_at"]),
 }
 JSON_COLUMNS = {"masked_columns", "column_map"}  # jsonb no banco, texto JSON no lake
 

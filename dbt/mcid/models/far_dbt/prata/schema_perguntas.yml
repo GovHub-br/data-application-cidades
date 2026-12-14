@@ -339,3 +339,48 @@ models:
         description: Fluxo da proposta (normal, calamidade RS, substituição de terreno, agravamento, cadastro 2025).
       - name: dt_movimento
         description: Data do movimento que define a situação na remessa.
+
+  - name: prata_far_dominio_perguntas
+    description: >
+      Rótulo de cada código usado no painel de perguntas do FAR (tipo de demanda, fase, etapa,
+      status, fluxo e demais campos do contrato, do empreendimento e da obra), uma linha por
+      campo × código.
+    columns:
+      - name: campo
+        description: Campo a que o código pertence.
+        tests:
+          - not_null
+      - name: codigo
+        description: Código como vem na origem.
+        tests:
+          - not_null
+      - name: rotulo
+        description: Rótulo do código.
+
+  - name: prata_far_cobertura_perguntas
+    description: >
+      Matriz pergunta × dado do painel de perguntas do FAR, uma linha por pergunta, com as
+      colunas fixadas. Rótulos e limpeza ficam na ouro_far_cobertura_perguntas.
+    columns:
+      - name: bloco
+        description: Bloco temático da pergunta.
+      - name: ordem
+        description: Ordem da pergunta dentro do bloco.
+      - name: origem_pergunta
+        description: De onde veio a pergunta.
+      - name: pergunta
+        description: Texto da pergunta.
+        tests:
+          - not_null
+      - name: situacao_dado
+        description: Se a pergunta é respondível, parcial ou sem fonte.
+      - name: resposta_disponivel
+        description: O que já dá para responder.
+      - name: modelo_ouro
+        description: Ouro que responde a pergunta.
+      - name: fonte_necessaria
+        description: Fonte que falta para responder.
+      - name: limitacao
+        description: Limitação da resposta atual.
+      - name: onde_conseguir
+        description: Onde conseguir o dado que falta.

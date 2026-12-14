@@ -59,7 +59,7 @@ def _staging_key(raw_key: str, sufixo_parte: str = "") -> str:
 
 
 def _baixar(minio: ClienteS3, key: str, ext: str, etag: "str | None") -> str:
-    # o Lake da ingestão nova (plugins/datalake/tasks.py) baixa sem fixar versão
+    # sem etag, a versão atual: as DAGs de ingestão convertem a raw que pousaram no mesmo run
     if etag is None:
         return minio.baixar_para_tempfile(key, ext, TMPDIR)
     return minio.baixar_para_tempfile(key, ext, TMPDIR, etag=etag)
@@ -101,12 +101,16 @@ def processar_objeto(
     chunksize: int,
     bad_mode: str,
     etag: "str | None" = None,
+    mascarar_mdb: bool = True,
 ) -> List[dict]:
     """Retorna lista de registros (XLSX pode gerar 1 por aba).
 
     `etag` é o da listagem: o download fica preso a ele e é o que vai para o controle.
+    `mascarar_mdb=False` grava as tabelas do .mdb sem mascarar (dado que não sai do ministério).
     """
-    recs = _processar(minio, key, execution_id, apply, convertidos, chunksize, bad_mode, etag)
+    recs = _processar(
+        minio, key, execution_id, apply, convertidos, chunksize, bad_mode, etag, mascarar_mdb
+    )
     for rec in recs:
         rec["source_etag"] = etag
     return recs
@@ -121,6 +125,7 @@ def _processar(  # noqa: C901
     chunksize: int,
     bad_mode: str,
     etag: "str | None",
+    mascarar_mdb: bool = True,
 ) -> List[dict]:
     t0 = time.time()
     ext = os.path.splitext(key)[1].lower()
@@ -134,6 +139,10 @@ def _processar(  # noqa: C901
     src = None
     try:
         sample = minio.sample_bytes(key)
+        if not sample:  # objeto vazio: final, como o arquivo sem cabeçalho
+            rec = _novo_registro(execution_id, key)
+            rec["status"] = "skipped_no_header"
+            return [rec]
         real_encoding = detectar_encoding(sample)
 
         # CSV / TXT
@@ -247,13 +256,15 @@ def _processar(  # noqa: C901
                     # mascarar_lake não reescreve Access no snh/raw/ (mdbtools é
                     # read-only), só acusa. Mascara aqui o CSV exportado, com as
                     # mesmas regras e o mesmo HMAC, antes de virar parquet.
-                    from mascaramento.tabular import mascarar_csv
+                    alvos = []
+                    if mascarar_mdb:
+                        from mascaramento.tabular import mascarar_csv
 
-                    csv_mascarado = csv_tmp + ".mascarado"
-                    alvos, _, alterados = mascarar_csv(
-                        csv_tmp, csv_mascarado, MDB_DELIM, MDB_ENCODING
-                    )
-                    os.replace(csv_mascarado, csv_tmp)
+                        csv_mascarado = csv_tmp + ".mascarado"
+                        alvos, _, alterados = mascarar_csv(
+                            csv_tmp, csv_mascarado, MDB_DELIM, MDB_ENCODING
+                        )
+                        os.replace(csv_mascarado, csv_tmp)
                     if alvos:
                         log.info(
                             "%s / %s: PII mascarada em %d linhas (%s)",

@@ -7,7 +7,7 @@
 -- O sinal de paralisação antecipa o que a origem só marca quando a situação muda:
 -- obra iniciada, não concluída e com o percentual físico parado há 3 meses ou mais.
 with
-    dominio as (select campo, codigo, rotulo from {{ ref("dominio_far_perguntas") }}),
+    dominio as (select campo, codigo, rotulo from {{ ref("prata_far_dominio_perguntas") }}),
 
     serie as (
         select
@@ -144,7 +144,8 @@ with
         from {{ ref("prata_far_empreendimento") }} e
         left join {{ ref("prata_far_empreendimento_natureza") }} n on n.apf = e.apf
         left join {{ ref("prata_far_obra_mensal") }} o on o.apf = e.apf
-        left join {{ ref("far_situacao_obra") }} so on so.co_situacao_obra = o.co_situacao_obra
+        left join
+            {{ ref("prata_far_situacao_obra") }} so on so.co_situacao_obra = o.co_situacao_obra
         left join
             dominio cp
             on cp.campo = 'classificacao_paralisado'

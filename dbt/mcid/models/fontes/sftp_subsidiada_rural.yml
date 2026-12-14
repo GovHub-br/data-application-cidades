@@ -124,3 +124,131 @@ sources:
     - name: dt_ultima_liberacao
     - name: dt_efetiva_conclusao
     - name: origem
+  - name: rural_familias_bb
+    description: 'INT058: famílias (contratos PF) do PNHR (Rural) operadas pelo BB. Retrato completo por
+      remessa; a bronze lê só a mais recente.'
+    meta:
+      caminho: snh/staging/sftp/fabrica/GEFUS/INT058_MinisterioCidades_PNHR_BB_PF_*.parquet
+      file_pattern: INT058_MinisterioCidades_PNHR_BB_PF_\d{8}(_CONTINGENCIA)?\.TXT
+      load_type: full
+      dag: sftp_ingest_dag
+    columns:
+    - name: dt_movimento
+    - name: co_agente_financeiro
+    - name: nu_contrato_empreendimento
+    - name: nu_contrato_individual
+    - name: co_natureza
+    - name: co_grupo_renda
+    - name: dt_contrato
+    - name: co_municipio_ibge
+    - name: no_municipio
+    - name: sg_uf
+    - name: no_beneficiario
+      meta:
+        classification: restricted
+    - name: nu_cpf_beneficiario
+      meta:
+        classification: restricted
+    - name: co_sexo_beneficiario
+    - name: dt_nascimento
+      meta:
+        classification: restricted
+    - name: co_estado_civil
+    - name: no_estado_civil
+    - name: no_tipo_beneficiario
+    - name: vr_investimento
+    - name: vr_operacao
+    - name: vr_edificacao
+    - name: vr_atec
+    - name: vr_ts
+    - name: vr_custo_originacao
+    - name: vr_taxa_administracao
+    - name: vr_diferencial_juros
+    - name: vr_taxa_risco_credito
+    - name: vr_cisterna
+    - name: vr_efluentes
+    - name: vr_atec_ts_cisterna
+    - name: vr_tx_adm_cisterna
+    - name: vr_contrapartida
+    - name: vr_emprestimo
+    - name: vr_subsidio
+    - name: vr_liberado
+    - name: ic_cisterna
+    - name: qt_dias_atraso
+    - name: vr_inadimplente
+    - name: vr_parcela_mensal_beneficiario
+    - name: dt_efetiva_conclusao
+    - name: origem
+  - name: rural_familias_caixa
+    description: 'INT064: famílias (contratos PF) do PNHR (Rural) operadas pela CAIXA. Retrato completo
+      por remessa; a bronze lê só a mais recente.'
+    meta:
+      caminho: snh/staging/sftp/fabrica/GEFUS/INT064_MinisterioCidades_PNHR_CAIXA_PF_*.parquet
+      file_pattern: INT064_MinisterioCidades_PNHR_CAIXA_PF_\d{8}(_CONTINGENCIA)?\.TXT
+      load_type: full
+      dag: sftp_ingest_dag
+    columns:
+    - name: dt_movimento
+    - name: co_agente_financeiro
+    - name: nu_contrato_emprendimento
+    - name: nu_apf
+    - name: nu_contrato_individual
+    - name: co_tipo_contratacao
+    - name: co_natureza
+    - name: co_grupo_renda
+    - name: dt_contrato
+    - name: co_municipio_ibge
+    - name: no_municipio
+    - name: sg_uf
+    - name: no_beneficiario
+      meta:
+        classification: restricted
+    - name: nu_cpf_beneficiario
+      meta:
+        classification: restricted
+    - name: co_sexo_beneficiario
+    - name: dt_nascimento
+      meta:
+        classification: restricted
+    - name: no_estado_civil
+    - name: co_tipo_beneficiario
+    - name: no_tipo_beneficiario
+    - name: vr_investimento_pnhr
+    - name: vr_operacao
+    - name: vr_edificcacao
+    - name: vr_atec
+    - name: vr_ts
+    - name: vr_custo_originacao
+    - name: vr_taxa_administracao
+    - name: vr_diferencial_juros
+    - name: vr_taxa_risco_credito
+    - name: vr_cisterna
+    - name: vr_efluentes
+    - name: vr_atec_ts_cisterna
+    - name: vr_tx_adm_cisterna
+    - name: vr_contrapartida
+    - name: vr_emprestimo
+    - name: vr_subsidio_fgts
+    - name: vr_liberado
+    - name: ic_cisterna
+    - name: vr_imovel
+    - name: vr_renda_familiar
+    - name: qt_dias_atraso
+    - name: vr_inadimplente
+    - name: vr_parcela_mensal_beneficiario
+    - name: dt_efetiva_conclusao
+    - name: origem
+  - name: andamento_obra_caixa
+    description: Andamento de obra informado pela CAIXA (GEHIS), com APFs do Rural, do FAR e do Entidades.
+      A bronze guarda todas as remessas, porque usa a trajetória da obra.
+    meta:
+      caminho: snh/staging/sftp/fabrica/GEFUS/CAIXA_AF_GEHIS_ANDAMENTO_OBRA_M*.parquet
+      file_pattern: CAIXA_AF_GEHIS_ANDAMENTO_OBRA_M\d{8}\.(TXT|txt)
+      load_type: full
+      dag: sftp_ingest_dag
+    columns:
+    - name: anomes
+    - name: nu_apf
+    - name: dt_prevista_conclusao
+    - name: dt_prevista_inauguracao
+    - name: situacao_obra

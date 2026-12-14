@@ -8,8 +8,8 @@ lacuna, e não como resultado igual a zero.
 
 ## Fluxo automatizado
 
-1. `lake_transform_dag` protege PII na `raw/`, converte os arquivos para Parquet na
-   `staging/` e dispara `mcid_cosmos_dag`.
+1. `lake_transform_dag` protege PII na `raw/` (onde a Variable `lake_mascaramento` não é
+   `false`), converte os arquivos novos para Parquet na `staging/` e dispara `mcid_cosmos_dag`.
 2. `mcid_cosmos_dag` materializa Bronze, Prata e Ouro pelo dbt e, ao terminar, dispara
    `openmetadata_ingestion_dag`.
 3. `openmetadata_ingestion_dag` gera `manifest.json`, `catalog.json` e
@@ -27,6 +27,12 @@ lacuna, e não como resultado igual a zero.
 CPF e NIS são tokens HMAC determinísticos gerados antes da `staging`; nomes, apelidos,
 nascimento e endereços são redigidos. A Prata usa CPF HMAC e NIS HMAC como fallback
 para ligar contrato → pessoa → família. A Ouro nunca publica esses tokens.
+
+As bronzes e as pratas de pessoa e família do CadÚnico só são recriadas quando muda o arquivo
+de origem ou o SQL compilado do model, com as macros que ele usa (`meta.coluna_hash_fonte`, em
+`macros/fonte_inalterada.sql`): são as maiores tabelas do produto e o corte é fixo. Se a
+staging for reconvertida do mesmo arquivo, recrie a bronze com
+`dbt run --full-refresh --select <bronze>`; a prata a acompanha na execução seguinte.
 
 ## Camadas
 

@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", meta={"coluna_hash_fonte": "source_hash"}) }}
 
 -- SQL do DuckDB, que roda no pg_duckdb dentro do envelope duckdb_query(), no mesmo motor em
 -- que rodava no antigo target prod_duckdb. As tabelas do banco entram por rel_pgduckdb().
@@ -47,11 +47,18 @@
 
     select
         *,
+        -- Sem pessoas no domicílio declaradas, a densidade usa os membros da família: no
+        -- domicílio mora pelo menos a família. Sem isso, densidade e indicador ficariam nulos
+        -- mesmo com o resto do domicílio adequado.
         case
             when quantidade_dormitorios > 0
-            then quantidade_pessoas_domicilio::double / quantidade_dormitorios
+            then
+                coalesce(quantidade_pessoas_domicilio, quantidade_membros)::double
+                / quantidade_dormitorios
         end as pessoas_por_dormitorio,
         -- Proxy operacional; não substitui o conceito oficial de inadequação habitacional.
+        -- Fica nulo em domicílio improvisado ou coletivo: o CadÚnico não pergunta as
+        -- características do domicílio nesses casos, então não há como responder.
         (
             codigo_agua_canalizada = '2'
             or codigo_banheiro = '2'
@@ -59,7 +66,9 @@
             or codigo_escoamento_sanitario in ('3', '4', '5', '6')
             or (
                 quantidade_dormitorios > 0
-                and quantidade_pessoas_domicilio::double / quantidade_dormitorios > 3
+                and coalesce(quantidade_pessoas_domicilio, quantidade_membros)::double
+                / quantidade_dormitorios
+                > 3
             )
         ) as indicador_inadequacao_observavel,
         current_timestamp as dt_prata

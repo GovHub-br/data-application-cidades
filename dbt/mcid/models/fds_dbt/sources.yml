@@ -1,0 +1,65 @@
+version: 2
+
+# Os caminhos repetem a busca que os bronzes faziam com o caminho escrito no SQL:
+# o `**` acha o arquivo em qualquer pasta, e o bronze escolhe a remessa pela data
+# no nome. Passam para `load_id=*` quando o canal migrar para a ingestão nova.
+sources:
+  - name: lake_staging_fds
+    description: >
+      Arquivos do MCMV Entidades (FDS) no lake: famílias, empreendimentos e entregas, que
+      chegam pelo SFTP/GEFUS, e os relatórios de monitoramento, que chegam pelo SharePoint.
+    schema: staging
+    meta:
+      bucket: data-lake-mcid
+      camada: staging
+      governance:
+        product: entidades_fds
+        owner_key: mcid_data_engineering
+        classification: restricted
+        rag_publication: prohibited
+    tables:
+      - name: sftp_int042_fds_caixa_familias
+        description: >
+          Famílias beneficiárias do MCMV Entidades (FDS) na CAIXA (integração INT042).
+          Cada remessa é um retrato completo.
+        meta:
+          caminho: snh/staging/**/*INT042_MinisterioCidades_FDS_CAIXA_PF_*.parquet
+          dag: lake_transform_dag
+      - name: sftp_int059_fds_caixa_empreendimentos
+        description: >
+          Empreendimentos do FDS operados pela CAIXA (integração INT059), uma remessa por
+          mês.
+        meta:
+          caminho: snh/staging/**/*INT059_MinisterioCidades_FDS_CAIXA_EMPREENDIMENTOS_*.parquet
+          dag: lake_transform_dag
+      - name: sftp_snh_pmcmv_dados_prioritarios_af_caixa_entregas
+        description: >
+          Entregas de unidades habitacionais que a CAIXA reporta, de todas as modalidades
+          do MCMV.
+        meta:
+          caminho: snh/staging/**/*_SNH_PMCMV_DADOS_PRIORITARIOS_AF_CAIXA_ENTREGAS.parquet
+          dag: lake_transform_dag
+      - name: shpt_monit_cad_pj_fds_mensal
+        description: >
+          Cadastro mensal dos empreendimentos contratados do FDS (pessoa jurídica).
+        meta:
+          caminho: snh/staging/**/*MONIT_CAD_PJ_FDS_MENSAL_*.parquet
+          dag: lake_transform_dag
+      - name: shpt_monit_exec_ts_fds_mensal
+        description: >
+          Execução mensal do trabalho social do FDS por empreendimento.
+        meta:
+          caminho: snh/staging/**/*MONIT_EXEC_TS_FDS_MENSAL_*.parquet
+          dag: lake_transform_dag
+      - name: shpt_monit_mov_financ_fds_mensal
+        description: >
+          Movimento financeiro mensal do FDS: liberações e desembolsos por empreendimento.
+        meta:
+          caminho: snh/staging/**/*MONIT_MOV_FINANC_FDS_MENSAL_*.parquet
+          dag: lake_transform_dag
+      - name: shpt_monit_mov_obra_fds_mensal
+        description: >
+          Movimento mensal de obra do FDS: medições físicas e entregas.
+        meta:
+          caminho: snh/staging/**/*MONIT_MOV_OBRA_FDS_MENSAL_*.parquet
+          dag: lake_transform_dag

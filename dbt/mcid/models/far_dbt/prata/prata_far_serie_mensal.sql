@@ -34,7 +34,7 @@ with
 
     caixa as (select * from {{ ref("prata_far_caixa_serie") }}),
 
-    situacao_obra as (select * from {{ ref("far_situacao_obra") }}),
+    situacao_obra as (select * from {{ ref("bronze_seed_far_situacao_obra") }}),
 
     -- O financeiro identifica o APF pelos 6 primeiros dígitos
     financeiro as (

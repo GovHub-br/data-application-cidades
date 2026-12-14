@@ -282,3 +282,42 @@ models:
           - not_null
       - name: ic_familia_encontrada
         description: Se a família da pessoa está no corte de famílias de 09/01/2026.
+
+  - name: bronze_seed_dominio_far_perguntas
+    description: >
+      Rótulos dos códigos usados no painel de perguntas do FAR, como estão no seed de
+      domínios do painel. Uma linha por campo × código. Sem transformação; existe para a
+      prata ler bronze, não o seed.
+    meta:
+      tags:
+        - bronze
+    tests:
+      - sem_drift_de_colunas:
+          arguments:
+            colunas:
+              - campo
+              - codigo
+              - rotulo
+
+  - name: bronze_seed_cobertura_perguntas_far
+    description: >
+      Matriz pergunta × dado do painel de perguntas do FAR, como está no seed
+      cobertura_perguntas_far. Uma linha por pergunta. Sem transformação; existe para a prata
+      ler bronze, não o seed.
+    meta:
+      tags:
+        - bronze
+    tests:
+      - sem_drift_de_colunas:
+          arguments:
+            colunas:
+              - bloco
+              - ordem
+              - origem_pergunta
+              - pergunta
+              - situacao_dado
+              - resposta_disponivel
+              - modelo_ouro
+              - fonte_necessaria
+              - limitacao
+              - onde_conseguir

@@ -48,8 +48,27 @@ models:
     columns:
       - name: codigo_familiar
         data_tests: [not_null, unique]
+      - name: pessoas_por_dormitorio
+        description: >
+          Pessoas no domicílio por dormitório. Quando a quantidade de pessoas no
+          domicílio não foi declarada, considera a quantidade de membros da família.
       - name: indicador_inadequacao_observavel
-        data_tests: [not_null]
+        description: >
+          Indica se o domicílio tem ao menos uma condição observável de inadequação:
+          sem água canalizada, sem banheiro, paredes de material precário,
+          escoamento sanitário precário ou mais de três pessoas por dormitório.
+          Nulo quando o domicílio não é particular permanente, porque o CadÚnico
+          não registra as características do domicílio nesses casos.
+        data_tests:
+          # Cobrado só de domicílio particular permanente, o único em que o CadÚnico
+          # pergunta as características do domicílio. Avisa com qualquer nulo e só
+          # quebra acima de 100: um nulo solto é lacuna do cadastro; muitos indicam
+          # leitura quebrada do arquivo.
+          - not_null:
+              config:
+                where: "codigo_especie_domicilio = '1'"
+                warn_if: ">0"
+                error_if: ">100"
 
   - name: prata_reforma_casa_brasil_acesso
     description: >

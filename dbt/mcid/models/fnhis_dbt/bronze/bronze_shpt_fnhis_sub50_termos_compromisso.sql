@@ -15,8 +15,8 @@
 -- `arquivo_mais_recente`, que só lista nomes de arquivo e roda limpa), e a tabela lê só ele, sem
 -- glob e sem união. O layout é o do arquivo corrente; o teste `sem_drift_de_colunas` avisa se
 -- ele mudar.
-{% set padrao = "s3://data-lake-mcid/snh/staging/**/FNHIS SUB 50 Painel_TG_*.parquet" %}
-{%- set arquivo = "s3://data-lake-mcid/__parse__" -%}
+{% set padrao = caminho_fonte_lake('shpt_fnhis_sub50_termos_compromisso', 'lake_staging_fnhis') %}
+{%- set arquivo = padrao -%}
 {%- if execute and not lake_tem_arquivo(padrao) -%}
     {#- a materialização vê que o padrão não tem arquivo e trata a fonte como ausente -#}
     {%- set arquivo = padrao -%}

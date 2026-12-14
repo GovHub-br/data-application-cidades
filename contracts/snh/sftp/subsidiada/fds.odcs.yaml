@@ -176,3 +176,113 @@ schema:
     logicalType: string
   - name: no_selecao_pmcmv_e
     logicalType: string
+- name: fds_familias_caixa
+  physicalName: fds_familias_caixa
+  description: 'INT042: famílias (contratos PF) do FDS operadas pela CAIXA. Retrato completo por remessa;
+    a bronze lê só a mais recente.'
+  customProperties:
+  - property: path
+    value: snh/staging/sftp/fabrica/GEFUS/INT042_MinisterioCidades_FDS_CAIXA_PF_*.parquet
+  - property: file_pattern
+    value: INT042_MinisterioCidades_FDS_CAIXA_PF_\d{8}(_CONTINGENCIA)?\.TXT
+  - property: load_type
+    value: full
+  - property: dag
+    value: sftp_ingest_dag
+  - property: dbt_tables
+    value:
+    - bronze_sftp_int042_fds_caixa_familias
+  properties:
+  - name: dt_movimento
+    logicalType: string
+  - name: nu_apf
+    logicalType: string
+  - name: nuapf_vinculacao
+    logicalType: string
+  - name: nu_contrato
+    logicalType: string
+  - name: no_mutuario
+    logicalType: string
+    classification: restricted
+  - name: nu_cpf_cgc_mutuario
+    logicalType: string
+    classification: restricted
+  - name: dt_assinatura
+    logicalType: string
+  - name: co_produto_siico
+    logicalType: string
+  - name: vr_encargo_total_atraso
+    logicalType: string
+  - name: qt_dias_atraso
+    logicalType: string
+  - name: pz_amortizacao
+    logicalType: string
+  - name: pz_decorrido
+    logicalType: string
+  - name: pz_remanescente
+    logicalType: string
+  - name: sg_tipo_logradouro_imovel
+    logicalType: string
+    classification: restricted
+  - name: no_logradouro_imovel
+    logicalType: string
+    classification: restricted
+  - name: nu_imovel
+    logicalType: string
+  - name: no_complemento_imovel
+    logicalType: string
+    classification: restricted
+  - name: no_bairro_imovel
+    logicalType: string
+    classification: restricted
+  - name: no_municipio_imovel
+    logicalType: string
+  - name: sg_uf_imovel
+    logicalType: string
+  - name: co_cep_imovel
+    logicalType: string
+    classification: restricted
+  - name: vr_renda_familiar_comprovada
+    logicalType: string
+  - name: vr_garantia_inicial
+    logicalType: string
+  - name: vr_subsidio_na_concesssao
+    logicalType: string
+  - name: dt_nascimento
+    logicalType: string
+    classification: restricted
+  - name: co_sexo
+    logicalType: string
+  - name: qt_coobrigados
+    logicalType: string
+  - name: de_estado_civil
+    logicalType: string
+  - name: dsc_tipo_contrato
+    logicalType: string
+  - name: dt_termino_contrato
+    logicalType: string
+  - name: dsc_situacao_ctr
+    logicalType: string
+  - name: sem_registro
+    logicalType: string
+  - name: fase
+    logicalType: string
+  - name: nu_pis_pasep
+    logicalType: string
+    classification: restricted
+  - name: mulher_chefe_familia
+    logicalType: string
+  - name: qt_prestacoes_atraso
+    logicalType: string
+  - name: vr_saldo_devedor_atual
+    logicalType: string
+  - name: vr_prestacao
+    logicalType: string
+  - name: vr_subsidio_concedido
+    logicalType: string
+  - name: co_municipio_ibge_completo
+    logicalType: string
+  - name: origem
+    logicalType: string
+  - name: co_agente_financeiro
+    logicalType: string

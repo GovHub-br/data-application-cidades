@@ -195,7 +195,7 @@
     {%- for c in colunas %}
         {%- if c.tipo == "ibge" %}
             left join
-                {{ rel_pgduckdb(ref("ibge_municipio")) }} as ibge_{{ loop.index }}
+                {{ rel_pgduckdb(ref("bronze_seed_ibge_municipio")) }} as ibge_{{ loop.index }}
                 on substr(cast(ibge_{{ loop.index }}.cod_ibge as varchar), 1, 6)
                 = {{ dhist_origem(c.origens) }}
         {%- elif c.tipo == "situacao" %}

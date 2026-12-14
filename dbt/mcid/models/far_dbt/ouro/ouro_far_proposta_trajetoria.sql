@@ -4,7 +4,7 @@
 -- semanais: quando entrou, quando saiu, se sumiu e voltou, quantas vezes mudou de
 -- situação, e a situação na primeira e na última remessa em que apareceu.
 with
-    dominio as (select campo, codigo, rotulo from {{ ref("dominio_far_perguntas") }}),
+    dominio as (select campo, codigo, rotulo from {{ ref("prata_far_dominio_perguntas") }}),
 
     numeradas as (
         select dt_remessa, dense_rank() over (order by dt_remessa) as n_remessa

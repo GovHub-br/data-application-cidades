@@ -15,7 +15,7 @@ from airflow.sdk.exceptions import AirflowFailException, AirflowSkipException
 from plugins.datalake import contract, readers
 from plugins.datalake.api import staging_key, staging_record, write_text_parquet
 from plugins.datalake.config import fail_fast_on_missing_config
-from plugins.datalake.keys import RAW_PREFIX, load_id, load_id_of, raw_key
+from plugins.datalake.keys import RAW_PREFIX, STAGING_PREFIX, load_id, load_id_of, raw_key
 from plugins.datalake.tasks import previous_rows, record, summary
 from scripts.lake_utils import md5_file
 
@@ -67,7 +67,8 @@ def novo_caged_pdet_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam 
 
     extract → upload_to_s3 → transform → verify_structural_data_drift → upload_staging
     → report, e cleanup no fim, um arquivo por vez. Cada mês publicado traz três arquivos
-    (MOV, FOR, EXC) que não mudam depois: só os que ainda não estão na raw são baixados.
+    (MOV, FOR, EXC) que não mudam depois: só os que ainda não estão na raw são baixados. O que
+    está na raw e não chegou à staging (execução que parou no meio) volta ao transform.
     A staging guarda as movimentações da construção (seção F); o saldo e o estoque por
     divisão saem na prata do conjuntura_dbt.
 
@@ -78,14 +79,16 @@ def novo_caged_pdet_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam 
     @task(retries=2, retry_exponential_backoff=True, execution_timeout=timedelta(hours=3))
     @fail_fast_on_missing_config
     def extract() -> list[str]:
-        """Os arquivos do FTP que ainda não estão na raw, em disco."""
+        """Chaves da raw ainda sem staging e, em disco, os arquivos do FTP que não estão na raw."""
         hook, bucket, prefix = _lake()
-        landed = {
-            k.rsplit("/", 1)[-1]
-            for k in hook.list_keys(bucket, f"{prefix}{RAW_PREFIX}{FOLDER}/") or []
-        }
+
+        def by_name(root: str) -> dict:  # nome sem extensão -> chave (a da última carga)
+            keys = hook.list_keys(bucket, f"{prefix}{root}{FOLDER}/") or []
+            return {Path(k).stem: k.removeprefix(prefix) for k in sorted(keys)}
+
+        landed, staged = by_name(RAW_PREFIX), by_name(STAGING_PREFIX)
         limit = int(get_current_context()["params"]["limit"] or 0)
-        paths = []
+        paths = [key for name, key in landed.items() if name not in staged][: limit or None]
         with ftplib.FTP(FTP_HOST, timeout=120) as ftp:  # FTP anônimo
             ftp.login()
             ftp.encoding = "latin-1"
@@ -98,23 +101,25 @@ def novo_caged_pdet_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam 
                     continue
                 for month in children(f"{FTP_BASE}/{year}"):
                     for name in children(f"{FTP_BASE}/{year}/{month}"):
-                        if not FILE.fullmatch(name) or name in landed:
+                        if not FILE.fullmatch(name) or Path(name).stem in landed:
                             continue
+                        if limit and len(paths) >= limit:
+                            return paths
                         local = _run_dir() / name
                         with open(local, "wb") as f:
                             ftp.retrbinary(f"RETR {FTP_BASE}/{year}/{month}/{name}", f.write)
                         paths.append(str(local))
-                        if limit and len(paths) >= limit:
-                            return paths
         if not paths:
             raise AirflowSkipException("nenhum arquivo novo do Novo CAGED no FTP do PDET")
-        logging.info("[novo_caged_pdet_ingest_dag] %d arquivo(s) novo(s)", len(paths))
+        logging.info("[novo_caged_pdet_ingest_dag] %d arquivo(s) a processar", len(paths))
         return paths
 
     @task(retries=2, retry_exponential_backoff=True)
     @fail_fast_on_missing_config
     def upload_to_s3(path: str) -> str:
         """O 7z como veio em raw/novo_caged/pdet/<ano>/<ano><mês>/load_id=<id>/ (md5 no metadado)."""
+        if path.startswith(RAW_PREFIX):  # já está na raw: só falta converter
+            return path
         hook, bucket, prefix = _lake()
         load = load_id(get_current_context()["dag_run"].run_after)  # o mesmo num retry
         name = Path(path).name
