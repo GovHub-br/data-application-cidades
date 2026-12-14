@@ -1317,6 +1317,11 @@ models:
         description: >
           Quantidade de unidades financiadas desde o início do ano até o mês
           de referência.
+      - name: escala_corrigida
+        description: >
+          Indica se o volume do mês foi dividido por mil porque o relatório
+          da ABECIP trouxe os valores em milhares de reais com o rótulo de
+          milhões.
       - name: dt_ingest
         description: >
           Momento em que o registro entrou no acervo.
