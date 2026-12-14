@@ -8,9 +8,46 @@ template so para trocar meia duzia de valores num YAML.
 import logging
 import re
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 # Um marcador que sobreviveu a substituicao. Casa `${OM_HOST}`, nao `$OM_HOST`.
 MARCADOR_NAO_SUBSTITUIDO = re.compile(r"\$\{([A-Z0-9_]+)\}")
+
+
+def sem_porta_padrao(url: str) -> str:
+    """Tira da URL a porta que já é a padrão do esquema (`:443` em https, `:80` em http).
+
+    O OpenMetadataHook monta o endereço com a porta da Connection
+    (`https://host:443/api`). Com ela, o `urllib` manda `Host: host:443`, e o roteador
+    de HMG trata esse nome como outro site: o PUT do glossário recebia
+    `415 Invalid content type` em texto puro, que não vinha do OpenMetadata. Porta que
+    não é a padrão (como `:8585`) fica.
+    """
+    partes = urlsplit(str(url).strip())
+    padrao = {"https": 443, "http": 80}.get(partes.scheme)
+    if padrao is None or partes.port != padrao:
+        return urlunsplit(partes)
+    netloc = partes.netloc.rsplit(":", 1)[0]
+    return urlunsplit(partes._replace(netloc=netloc))
+
+
+def url_da_connection(schema: str | None, host: str, port: int | None) -> str:
+    """Endereço do OpenMetadata a partir dos campos da Connection `openmetadata_default`.
+
+    Não usa o `hostPort` do OpenMetadataHook porque ele SEMPRE põe porta: a da
+    Connection ou, vazia, a 8585 dele. Em HMG as duas quebravam: com `:443` o
+    roteador tratava o pedido como outro site (415), e sem porta ia para a 8585
+    (Connection refused). Aqui a porta só entra quando está preenchida e não é a
+    padrão do esquema. Sem esquema, `http`, como o hook.
+    """
+    host = str(host or "").strip().rstrip("/")
+    if not host:
+        raise ValueError("A Connection openmetadata_default está sem host.")
+    if "://" not in host:
+        host = f"{(schema or 'http').strip()}://{host}"
+    if port:
+        host = f"{host}:{port}"
+    return sem_porta_padrao(host)
 
 
 def sdk_host_port(host_port: str) -> str:
