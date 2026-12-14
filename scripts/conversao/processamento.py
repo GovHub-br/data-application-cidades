@@ -101,12 +101,16 @@ def processar_objeto(
     chunksize: int,
     bad_mode: str,
     etag: "str | None" = None,
+    mascarar_mdb: bool = True,
 ) -> List[dict]:
     """Retorna lista de registros (XLSX pode gerar 1 por aba).
 
     `etag` é o da listagem: o download fica preso a ele e é o que vai para o controle.
+    `mascarar_mdb=False` grava as tabelas do .mdb sem mascarar (dado que não sai do ministério).
     """
-    recs = _processar(minio, key, execution_id, apply, convertidos, chunksize, bad_mode, etag)
+    recs = _processar(
+        minio, key, execution_id, apply, convertidos, chunksize, bad_mode, etag, mascarar_mdb
+    )
     for rec in recs:
         rec["source_etag"] = etag
     return recs
@@ -121,6 +125,7 @@ def _processar(  # noqa: C901
     chunksize: int,
     bad_mode: str,
     etag: "str | None",
+    mascarar_mdb: bool = True,
 ) -> List[dict]:
     t0 = time.time()
     ext = os.path.splitext(key)[1].lower()
@@ -247,13 +252,15 @@ def _processar(  # noqa: C901
                     # mascarar_lake não reescreve Access no snh/raw/ (mdbtools é
                     # read-only), só acusa. Mascara aqui o CSV exportado, com as
                     # mesmas regras e o mesmo HMAC, antes de virar parquet.
-                    from mascaramento.tabular import mascarar_csv
+                    alvos = []
+                    if mascarar_mdb:
+                        from mascaramento.tabular import mascarar_csv
 
-                    csv_mascarado = csv_tmp + ".mascarado"
-                    alvos, _, alterados = mascarar_csv(
-                        csv_tmp, csv_mascarado, MDB_DELIM, MDB_ENCODING
-                    )
-                    os.replace(csv_mascarado, csv_tmp)
+                        csv_mascarado = csv_tmp + ".mascarado"
+                        alvos, _, alterados = mascarar_csv(
+                            csv_tmp, csv_mascarado, MDB_DELIM, MDB_ENCODING
+                        )
+                        os.replace(csv_mascarado, csv_tmp)
                     if alvos:
                         log.info(
                             "%s / %s: PII mascarada em %d linhas (%s)",
