@@ -95,3 +95,72 @@ sources:
     - name: modalidade_requalificacao
     - name: no_regiao
     - name: no_selecao_pmcmv_e
+  - name: fds_familias_caixa
+    description: 'INT042: famílias (contratos PF) do FDS operadas pela CAIXA. Retrato completo por remessa;
+      a bronze lê só a mais recente.'
+    meta:
+      caminho: snh/staging/sftp/fabrica/GEFUS/INT042_MinisterioCidades_FDS_CAIXA_PF_*.parquet
+      file_pattern: INT042_MinisterioCidades_FDS_CAIXA_PF_\d{8}(_CONTINGENCIA)?\.TXT
+      load_type: full
+      dag: sftp_ingest_dag
+    columns:
+    - name: dt_movimento
+    - name: nu_apf
+    - name: nuapf_vinculacao
+    - name: nu_contrato
+    - name: no_mutuario
+      meta:
+        classification: restricted
+    - name: nu_cpf_cgc_mutuario
+      meta:
+        classification: restricted
+    - name: dt_assinatura
+    - name: co_produto_siico
+    - name: vr_encargo_total_atraso
+    - name: qt_dias_atraso
+    - name: pz_amortizacao
+    - name: pz_decorrido
+    - name: pz_remanescente
+    - name: sg_tipo_logradouro_imovel
+      meta:
+        classification: restricted
+    - name: no_logradouro_imovel
+      meta:
+        classification: restricted
+    - name: nu_imovel
+    - name: no_complemento_imovel
+      meta:
+        classification: restricted
+    - name: no_bairro_imovel
+      meta:
+        classification: restricted
+    - name: no_municipio_imovel
+    - name: sg_uf_imovel
+    - name: co_cep_imovel
+      meta:
+        classification: restricted
+    - name: vr_renda_familiar_comprovada
+    - name: vr_garantia_inicial
+    - name: vr_subsidio_na_concesssao
+    - name: dt_nascimento
+      meta:
+        classification: restricted
+    - name: co_sexo
+    - name: qt_coobrigados
+    - name: de_estado_civil
+    - name: dsc_tipo_contrato
+    - name: dt_termino_contrato
+    - name: dsc_situacao_ctr
+    - name: sem_registro
+    - name: fase
+    - name: nu_pis_pasep
+      meta:
+        classification: restricted
+    - name: mulher_chefe_familia
+    - name: qt_prestacoes_atraso
+    - name: vr_saldo_devedor_atual
+    - name: vr_prestacao
+    - name: vr_subsidio_concedido
+    - name: co_municipio_ibge_completo
+    - name: origem
+    - name: co_agente_financeiro

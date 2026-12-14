@@ -473,3 +473,124 @@ schema:
       - nome_campo
   - name: descricao
     logicalType: string
+- name: far_empreendimentos_caixa
+  physicalName: far_empreendimentos_caixa
+  description: 'INT040: empreendimentos do FAR operados pela CAIXA. Sem remessa nova desde 29/11/2024;
+    o histórico está em GEFUS/ANTERIORES/ e na staging antiga.'
+  customProperties:
+  - property: path
+    value: snh/staging/sftp/fabrica/GEFUS/INT040_MinisterioCidades_FAR_CAIXA_EMPREENDIMENTOS_*.parquet
+  - property: file_pattern
+    value: INT040_MinisterioCidades_FAR_CAIXA_EMPREENDIMENTOS_\d{8}\.TXT
+  - property: load_type
+    value: full
+  - property: dag
+    value: sftp_ingest_dag
+  - property: dbt_tables
+    value:
+    - bronze_sftp_empreendimento_int040
+  properties:
+  - name: origem
+    logicalType: string
+  - name: dt_movimento
+    logicalType: string
+  - name: cod_agente_financeiro
+    logicalType: string
+  - name: cod_municipio_ibge
+    logicalType: string
+  - name: nu_apf
+    logicalType: string
+  - name: no_empreendimento
+    logicalType: string
+  - name: situacao_obra_gefus
+    logicalType: string
+  - name: dt_assinatura
+    logicalType: string
+  - name: dt_inicio_obra
+    logicalType: string
+  - name: dt_ultima_liberacao_recurso
+    logicalType: string
+  - name: dt_termino_obra
+    logicalType: string
+  - name: dt_legalizacao
+    logicalType: string
+  - name: dt_primeira_entrega
+    logicalType: string
+  - name: dt_ultima_entrega
+    logicalType: string
+  - name: percentual_obra_realizado
+    logicalType: string
+  - name: vlr_operacao
+    logicalType: string
+  - name: vr_investimento
+    logicalType: string
+  - name: vr_liberado
+    logicalType: string
+  - name: qt_unidade_financiadas
+    logicalType: string
+  - name: qt_unidades_concluidas
+    logicalType: string
+  - name: qt_unidades_ociosas
+    logicalType: string
+  - name: qt_unidades_entregues
+    logicalType: string
+  - name: razao_social_proponente
+    logicalType: string
+  - name: cnpj_proponente
+    logicalType: string
+  - name: tipo_aporte
+    logicalType: string
+  - name: cod_pendencia_obra
+    logicalType: string
+  - name: cod_tipo_etapa
+    logicalType: string
+  - name: cod_situacao_contrato_pj
+    logicalType: string
+  - name: desc_situacao_contrato
+    logicalType: string
+  - name: cod_pendencia_entrega
+    logicalType: string
+  - name: cod_motivo_ociosidade
+    logicalType: string
+  - name: cod_regime_execucao
+    logicalType: string
+  - name: dsc_tipologia
+    logicalType: string
+  - name: dsc_tipo_comunidade_atendida
+    logicalType: string
+  - name: cod_tipo_contrato
+    logicalType: string
+  - name: nome_tipo_contrato
+    logicalType: string
+  - name: liberacao_obra
+    logicalType: string
+  - name: liberacao_terreno
+    logicalType: string
+  - name: liberacao_ts
+    logicalType: string
+  - name: liberacao_ts_adicional
+    logicalType: string
+  - name: vinculacoes
+    logicalType: string
+  - name: situacao_retomada
+    logicalType: string
+  - name: portaria_selecao
+    logicalType: string
+  - name: vr_contrapartida_1
+    logicalType: string
+  - name: co_objetivo_complemento
+    logicalType: string
+  - name: no_objetivo_complemento
+    logicalType: string
+  - name: sg_uf_muncicipio
+    logicalType: string
+  - name: no_municipio
+    logicalType: string
+  - name: no_localidade
+    logicalType: string
+  - name: no_logradouro
+    logicalType: string
+    classification: restricted
+  - name: nu_cep
+    logicalType: string
+    classification: restricted

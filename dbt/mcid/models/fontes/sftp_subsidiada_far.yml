@@ -282,3 +282,67 @@ sources:
     - name: ordem
     - name: campo
     - name: descricao
+  - name: far_empreendimentos_caixa
+    description: 'INT040: empreendimentos do FAR operados pela CAIXA. Sem remessa nova desde 29/11/2024;
+      o histórico está em GEFUS/ANTERIORES/ e na staging antiga.'
+    meta:
+      caminho: snh/staging/sftp/fabrica/GEFUS/INT040_MinisterioCidades_FAR_CAIXA_EMPREENDIMENTOS_*.parquet
+      file_pattern: INT040_MinisterioCidades_FAR_CAIXA_EMPREENDIMENTOS_\d{8}\.TXT
+      load_type: full
+      dag: sftp_ingest_dag
+    columns:
+    - name: origem
+    - name: dt_movimento
+    - name: cod_agente_financeiro
+    - name: cod_municipio_ibge
+    - name: nu_apf
+    - name: no_empreendimento
+    - name: situacao_obra_gefus
+    - name: dt_assinatura
+    - name: dt_inicio_obra
+    - name: dt_ultima_liberacao_recurso
+    - name: dt_termino_obra
+    - name: dt_legalizacao
+    - name: dt_primeira_entrega
+    - name: dt_ultima_entrega
+    - name: percentual_obra_realizado
+    - name: vlr_operacao
+    - name: vr_investimento
+    - name: vr_liberado
+    - name: qt_unidade_financiadas
+    - name: qt_unidades_concluidas
+    - name: qt_unidades_ociosas
+    - name: qt_unidades_entregues
+    - name: razao_social_proponente
+    - name: cnpj_proponente
+    - name: tipo_aporte
+    - name: cod_pendencia_obra
+    - name: cod_tipo_etapa
+    - name: cod_situacao_contrato_pj
+    - name: desc_situacao_contrato
+    - name: cod_pendencia_entrega
+    - name: cod_motivo_ociosidade
+    - name: cod_regime_execucao
+    - name: dsc_tipologia
+    - name: dsc_tipo_comunidade_atendida
+    - name: cod_tipo_contrato
+    - name: nome_tipo_contrato
+    - name: liberacao_obra
+    - name: liberacao_terreno
+    - name: liberacao_ts
+    - name: liberacao_ts_adicional
+    - name: vinculacoes
+    - name: situacao_retomada
+    - name: portaria_selecao
+    - name: vr_contrapartida_1
+    - name: co_objetivo_complemento
+    - name: no_objetivo_complemento
+    - name: sg_uf_muncicipio
+    - name: no_municipio
+    - name: no_localidade
+    - name: no_logradouro
+      meta:
+        classification: restricted
+    - name: nu_cep
+      meta:
+        classification: restricted
