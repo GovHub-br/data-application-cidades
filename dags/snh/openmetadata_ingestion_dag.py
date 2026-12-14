@@ -124,9 +124,28 @@ def _exportar_credenciais(*grupos: str) -> None:
     """
     import os
 
+    from airflow.sdk.exceptions import AirflowNotFoundException
+
     valores: dict[str, str | None] = {}
     for grupo in grupos:
-        valores |= _CREDENCIAIS[grupo][1]()
+        conn_id, ler = _CREDENCIAIS[grupo]
+        try:
+            valores |= ler()
+        except AirflowNotFoundException as erro:
+            # Sem isto, a task parava em "The conn_id ... isn't defined", sem dizer de
+            # onde vem a exigência nem como resolver. Caso típico: `.env` antigo com
+            # OM_INGEST_AIRFLOW=true e a Connection `airflow_metadata_db` nunca criada.
+            raise AirflowFailException(
+                f"A Connection '{conn_id}' não existe. Crie-a (modelo em"
+                " infra/airflow/bootstrap/connections.example.json) ou desligue no `.env`"
+                " a flag OM_INGEST_* da recipe que a pede."
+                + (
+                    " A airflow_metadata_db é um usuário só de leitura no banco de"
+                    " metadados do Airflow: ver infra/airflow/bootstrap/README.md."
+                    if grupo == CREDENCIAIS_BANCO_AIRFLOW
+                    else ""
+                )
+            ) from erro
     os.environ.update({chave: str(valor) for chave, valor in valores.items() if valor})
 
 
