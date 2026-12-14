@@ -105,20 +105,28 @@ def write_rows(hook, bucket: str, prefix: str, execution_id: str, name: str, row
     hook.load_bytes(buf.getvalue(), f"{prefix}{run}/{file}.parquet", bucket, replace=True)
 
 
-def previous_rows(hook, bucket: str) -> Callable[[contract.Dataset, list], Optional[int]]:
-    """Rows of the newest converted load of a dataset, for the row-variation rule."""
+def previous_rows(
+    hook, bucket: str, rows: Optional[list] = None
+) -> Callable[[contract.Dataset, list], Optional[int]]:
+    """Rows of the newest converted load of a dataset, for the row-variation rule.
+
+    `rows` are the control rows when the caller has already read them.
+    """
     rows = [
         r
-        for r in read_rows(hook, bucket, CONTROL_PREFIX)
+        for r in (read_rows(hook, bucket, CONTROL_PREFIX) if rows is None else rows)
         if r["status"] == "converted" and (r["n_linhas"] or 0) > 0
     ]
     rows.sort(key=lambda r: r["created_at"], reverse=True)
+    matched: dict = {}  # raw key -> dataset: one match per key, however many lookups
 
     def find(dataset: contract.Dataset, datasets: list) -> Optional[int]:
-        return next(
-            (r["n_linhas"] for r in rows if contract.match(r["raw_key"], datasets) == dataset),
-            None,
-        )
+        for r in rows:
+            if r["raw_key"] not in matched:
+                matched[r["raw_key"]] = contract.match(r["raw_key"], datasets)
+            if matched[r["raw_key"]] == dataset:
+                return r["n_linhas"]
+        return None
 
     return find
 
@@ -130,17 +138,32 @@ def transform(
     apply: bool,
     datasets: list,
     previous: Callable[[contract.Dataset, list], Optional[int]],
+    converted: frozenset = frozenset(),
+    uncataloged: Optional[str] = None,
+    **options,
 ) -> list[dict]:
-    """_staging_log records of one landed raw key; `structural` carries the drift status."""
+    """_staging_log records of one landed raw key; `structural` carries the drift status.
+
+    `converted`: (raw key, md5) already in staging, skipped after the download.
+    `uncataloged`: the reader for a file without contract; None leaves it in raw.
+    `options` go to the reader (see readers.auto).
+    """
     # shortcut: scripts/conversao e scripts/mascaramento ainda se importam pelo nome curto
     # (também rodam por CLI); passam ao caminho completo quando saírem de scripts/ (B11/B12)
     from conversao.processamento import _novo_registro
 
     dataset = contract.match(key, datasets)
-    if dataset is None:  # stays in raw, goes to the report (ADR-0006)
+    if dataset is None and uncataloged is None:  # stays in raw, goes to the report (ADR-0006)
         return [{**_novo_registro(execution_id, key), "status": "uncataloged"}]
+    if dataset is None:  # the hand-uploaded channel converts it as the legacy did
+        recs = readers.convert(
+            lake, key, execution_id, apply, set(converted), reader_name=uncataloged, **options
+        )
+        return [{**rec, "structural": None} for rec in recs]
     gate = Gate(lake, dataset, previous(dataset, datasets))
-    recs = readers.convert(gate, key, execution_id, apply, set(), reader_name=dataset.reader)
+    recs = readers.convert(
+        gate, key, execution_id, apply, set(converted), reader_name=dataset.reader, **options
+    )
     for rec in recs:
         status, details = gate.verdicts.get(_rel(rec["staging_key"] or ""), (None, {}))
         rec["structural"] = status
@@ -160,14 +183,15 @@ def record(hook, bucket: str, recs: list[dict]) -> None:
     """The records of `transform` as one Parquet in snh/_controle/staging_log/<run>/.
 
     The newest `created_at` wins on reading, as the upsert of the old table did. A retry
-    with the same keys rewrites the same file.
+    with the same keys rewrites the same file. `source_etag` is only set by the
+    hand-uploaded channel, whose raw key is rewritten in place.
     """
     if not recs:
         return
     now = datetime.now(timezone.utc)
     rows = [
         {f: json.dumps(r[f]) if f == "column_map" else r[f] for f in STAGING_FIELDS}
-        | {"created_at": now}
+        | {"source_etag": r.get("source_etag"), "created_at": now}
         for r in recs
     ]
     keys = "\n".join(sorted(r["raw_key"] for r in recs))
