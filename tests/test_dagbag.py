@@ -59,3 +59,10 @@ def test_todas_as_dags_importam(monkeypatch, tmp_path):
     assert vigia.trigger_rule == "one_failed" and vigia.retries == 0
     assert vigia.upstream_task_ids == ingestoes
     assert ingestoes and all(t.startswith("trigger_") for t in ingestoes)
+    # Na lake_transform_dag o mascaramento é opcional (skipped com a Variable em "false"):
+    # a listagem roda depois dele mesmo assim, mas nunca depois de ele falhar.
+    lt = dagbag.dags["lake_transform_dag"]
+    assert lt.get_task("listar").trigger_rule == "none_failed"
+    assert lt.get_task("listar").upstream_task_ids == {"mascarar_pii"}
+    assert lt.get_task("report").trigger_rule == "all_done"
+    assert lt.get_task("executar_dbt_apos_staging").upstream_task_ids == {"report"}

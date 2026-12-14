@@ -4,6 +4,11 @@ Terceira etapa do pipeline do data lake (MinIO). Lê cada objeto de `raw/` (CSV/
 detecta separador e encoding, e grava a versão colunar em **Parquet** em `staging/`, para a
 etapa seguinte (Staging → DB via dbt/DuckDB) consumir dados uniformes e eficientes.
 
+> **A `lake_transform_dag` não chama mais este script.** Ela usa a mesma conversão
+> (`conversao/`) por `plugins/datalake/legacy.py`, com o controle em
+> `snh/_controle/staging_log/` no lake. Este script continua como CLI, com o controle em
+> `lake._staging_log`: o que ele converter, a DAG não enxerga como convertido.
+
 > **Ordem importa:** rode **depois** do `mascarar_lake.py --apply`. Staging lê `raw/`
 > como está. Por isso ela só converte o objeto que tem a tag `masked=true` ou a tag
 > `triagem` (sem PII, sem cabeçalho ou formato não suportado), gravadas pelo mascaramento.

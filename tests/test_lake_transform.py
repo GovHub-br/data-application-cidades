@@ -1,0 +1,223 @@
+"""The hand-uploaded channel (lake_transform_dag): selection, conversion and report, with fakes."""
+
+import shutil
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from tests.conftest import fresh_import
+from tests.test_datalake_sftp import DS, FakeLake
+
+T0 = datetime(2026, 12, 1, tzinfo=timezone.utc)
+SP = "snh/raw/sharepoint/Pasta"
+GEFUS = "snh/raw/sftp/fabrica/GEFUS"
+
+
+def obj(key, etag="e1", size=10):
+    return {"key": key, "size": size, "etag": etag}
+
+
+def row(key, status="converted", etag=None, created=T0 + timedelta(hours=1), md5="h1", n=5):
+    return {"raw_key": key, "status": status, "source_etag": etag, "created_at": created,
+            "source_hash": md5, "n_linhas": n}  # fmt: skip
+
+
+@pytest.fixture
+def legacy(monkeypatch, tmp_path):
+    return fresh_import(
+        monkeypatch, "plugins.datalake.legacy", "plugins", "conversao", LAKE_TMPDIR=str(tmp_path)
+    )
+
+
+def keys(legacy, listing, rows=(), **kw):
+    items, result = legacy.select(listing, list(rows), [DS], **kw)
+    return [i["key"] for i in items], result
+
+
+def test_only_flat_files_of_the_channel_go_to_conversion(legacy):
+    listing = [
+        obj(f"{SP}/a.csv"),
+        obj(f"{SP}/"),  # folder marker
+        obj(f"{SP}/~$a.xlsx"),  # Excel lock file
+        obj(f"{GEFUS}/load_id=20261111T050000Z/D_1.csv"),  # the SFTP DAG converts it
+        obj(f"{SP}/b.xls"),  # nothing reads it
+        obj("snh/raw/abecip/2026-10/x.json"),  # outside the channel
+        obj(f"{SP}/c.txt"),
+        obj(f"{SP}/outra/c.csv"),  # twin of c.txt: the csv wins
+    ]
+    got, result = keys(legacy, listing)
+    assert got == [f"{SP}/a.csv", f"{SP}/outra/c.csv"]
+    assert result["twins"] == 1
+
+
+def test_an_etag_already_converted_is_skipped_without_download(legacy):
+    listing = [obj(f"{SP}/a.csv", "e1"), obj(f"{SP}/b.csv", "e2")]
+    rows = [row(f"{SP}/a.csv", etag="e1"), row(f"{SP}/b.csv", etag="old")]  # b was rewritten
+    got, result = keys(legacy, listing, rows)
+    assert got == [f"{SP}/b.csv"] and result["unchanged"] == 1
+
+
+def test_a_row_without_etag_does_not_skip_the_object(legacy):
+    """Only the ETag skips without download: an old row without one sends the object to the
+    conversion, which skips it after the download when the md5 was already converted."""
+    listing = [obj(f"{SP}/a.csv"), obj(f"{SP}/b.csv")]
+    rows = [row(f"{SP}/a.csv"), row(f"{SP}/b.csv", status="error", etag="e1")]
+    items, result = legacy.select(listing, rows, [DS])
+    assert [i["key"] for i in items] == [f"{SP}/a.csv", f"{SP}/b.csv"]
+    assert items[0]["hashes"] == ["h1"] and result["unchanged"] == 0
+
+
+def test_a_quarantine_or_a_file_without_header_is_not_tried_again(legacy):
+    listing = [obj(f"{SP}/a.csv"), obj(f"{SP}/b.csv")]
+    rows = [row(f"{SP}/a.csv", "quarantined", "e1"), row(f"{SP}/b.csv", "skipped_no_header", "e1")]
+    got, result = keys(legacy, listing, rows)
+    assert got == [] and result["unchanged"] == 2
+
+
+def test_the_known_hashes_go_with_the_item(legacy):
+    listing = [obj(f"{SP}/a.csv", "e2")]
+    rows = [row(f"{SP}/a.csv", md5="h1"), row(f"{SP}/a.csv", status="error", md5="h9")]
+    [item], _ = legacy.select(listing, rows, [DS])
+    assert item["hashes"] == ["h1"] and item["etag"] == "e2"
+
+
+def test_with_masking_on_only_what_the_masking_released_goes(legacy):
+    listing = [obj(f"{SP}/a.csv"), obj(f"{SP}/b.csv"), obj(f"{SP}/c.mdb")]
+    got, result = keys(legacy, listing, is_released=lambda key: key.endswith("a.csv"))
+    assert got == [f"{SP}/a.csv", f"{SP}/c.mdb"]  # a .mdb is masked in the conversion
+    assert result["held"] == [f"{SP}/b.csv"]
+
+
+def test_released_reads_the_tags_of_the_masking(legacy):
+    assert legacy.released({"masked": "true"})
+    assert legacy.released({"triagem": "skipped_no_pii", "regras": "x"})
+    assert not legacy.released({})
+
+
+def test_files_forces_those_keys_past_the_control_and_the_filters(legacy):
+    listing = [obj(f"{SP}/a.csv", "e1"), obj(f"{SP}/b.csv", "e1")]
+    rows = [row(f"{SP}/a.csv", etag="e1")]
+    items, result = legacy.select(
+        listing, rows, [DS], forced=[f"{SP}/a.csv", f"{SP}/zzz.csv"], pattern="nada"
+    )
+    assert [i["key"] for i in items] == [f"{SP}/a.csv"] and items[0]["hashes"] == []
+    assert result["errors"] == [f"{SP}/zzz.csv: não está entre os arquivos do canal manual"]
+
+
+def test_filters_and_limit(legacy):
+    listing = [obj(f"{SP}/a{i}.csv", size=i * 2**20) for i in range(1, 5)] + [obj(f"{SP}/x.txt")]
+    got, _ = keys(legacy, listing, pattern="a1, a3,x")
+    assert got == [f"{SP}/a1.csv", f"{SP}/a3.csv", f"{SP}/x.txt"]
+    got, _ = keys(legacy, listing, only_ext="txt")
+    assert got == [f"{SP}/x.txt"]
+    got, _ = keys(legacy, listing, max_size_mb=2)
+    assert got == [f"{SP}/a1.csv", f"{SP}/a2.csv", f"{SP}/x.txt"]
+    got, result = keys(legacy, listing, limit=2)
+    assert len(got) == 2 and result["left"] == 3
+
+
+def test_previous_rows_come_from_the_rows_already_read(legacy):
+    listing = [obj(f"{GEFUS}/D_2.csv")]
+    rows = [
+        row(f"{GEFUS}/D_1.csv", n=7, created=T0),
+        row(f"{GEFUS}/load_id=20261111T050000Z/D_1.csv", n=9, created=T0 + timedelta(days=1)),
+    ]
+    [item], _ = legacy.select(listing, rows, [DS])
+    assert item["previous_rows"] == 9  # the newest conversion of the dataset
+
+
+def test_report_is_quiet_on_a_clean_run_and_fails_on_error_or_quarantine(legacy):
+    result = {"keys": ["k1", "k2"], "unchanged": 3, "errors": [], "held": []}
+    clean = [
+        {"raw_key": "k1", "status": "converted", "structural": "approved"},
+        {"raw_key": "k2", "status": "converted", "structural": None},
+    ]
+    body, failed, notable = legacy.report(result, clean)
+    assert not failed and not notable
+    assert "approved: 1" in body and "converted: 1" in body
+
+    quarantined = [{"raw_key": "k1", "status": "quarantined", "error_message": "{}"}]
+    _, failed, _ = legacy.report(result, quarantined)
+    assert failed
+    _, failed, _ = legacy.report(result, clean[:1], lost=1)
+    assert failed
+    body, failed, notable = legacy.report({**result, "held": ["k3"]}, clean)
+    assert not failed and notable and "  k3" in body
+
+
+# conversion
+
+
+@pytest.fixture
+def tasks(monkeypatch, tmp_path):
+    fresh_import(monkeypatch, "conversao.processamento", "conversao", LAKE_TMPDIR=str(tmp_path))
+    return fresh_import(monkeypatch, "plugins.datalake.tasks", "plugins")
+
+
+def test_a_file_without_contract_is_converted_by_the_generic_reader(tasks, tmp_path):
+    lake = FakeLake(tmp_path, b"A;B\n1;2\n")
+    [rec] = tasks.transform(
+        lake, f"{SP}/a.csv", "e", True, [DS], lambda ds, all_: None, uncataloged="auto"
+    )
+    assert rec["status"] == "converted" and rec["structural"] is None
+    assert lake.sent == {"snh/staging/sharepoint/Pasta/a.parquet": ["a", "b",
+                         "_source_file", "_ingested_at", "_source_hash"]}  # fmt: skip
+
+
+def test_content_already_converted_is_skipped_after_the_download(tasks, tmp_path):
+    import hashlib
+
+    content = b"A;B\n1;2\n"
+    lake = FakeLake(tmp_path, content)
+    md5 = hashlib.md5(content).hexdigest()
+    [rec] = tasks.transform(
+        lake, f"{SP}/a.csv", "e", True, [DS], lambda ds, all_: None,
+        converted=frozenset({(f"{SP}/a.csv", md5)}), uncataloged="auto",
+    )  # fmt: skip
+    assert rec["status"] == "skipped_already" and not lake.sent
+
+
+def test_record_keeps_the_etag_when_there_is_one(tasks):
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    s3 = FakeS3()
+    base = {f: None for f in tasks.STAGING_FIELDS} | {"execution_id": "r", "column_map": {}}
+    tasks.record(s3, "b", [base | {"raw_key": "k1", "source_etag": "e1"}])
+    tasks.record(s3, "b", [base | {"raw_key": "k2"}])  # API and SFTP records have none
+    rows = tasks.read_rows(s3, "b", tasks.CONTROL_PREFIX)
+    assert sorted((r["raw_key"], r["source_etag"]) for r in rows) == [("k1", "e1"), ("k2", None)]
+
+
+def test_an_access_file_goes_unmasked_only_when_asked(monkeypatch, tmp_path):
+    proc = fresh_import(
+        monkeypatch, "conversao.processamento", "conversao", LAKE_TMPDIR=str(tmp_path)
+    )
+    masked = []
+
+    def export(src, table, dst):
+        with open(dst, "w", encoding="utf-8") as f:
+            f.write("NU_CPF,UF\n52998224725,DF\n")
+
+    monkeypatch.setattr(proc, "mdb_disponivel", lambda: True)
+    monkeypatch.setattr(proc, "mdb_tabelas", lambda src: ["T"])
+    monkeypatch.setattr(proc, "mdb_export_para_csv", export)
+    import mascaramento.tabular
+
+    def mask(src, dst, delim, encoding):
+        masked.append(src)
+        shutil.copyfile(src, dst)
+        return [], 1, 0
+
+    monkeypatch.setattr(mascaramento.tabular, "mascarar_csv", mask)
+    lake = FakeLake(tmp_path, b"\x00")
+    [rec] = proc.processar_objeto(lake, f"{SP}/x.mdb", "e", True, set(), 1000, "skip",
+                                  mascarar_mdb=False)  # fmt: skip
+    assert rec["status"] == "converted" and not masked
+    [rec] = proc.processar_objeto(lake, f"{SP}/x.mdb", "e", True, set(), 1000, "skip")
+    assert rec["status"] == "converted" and len(masked) == 1
+
+
+def test_the_migration_carries_the_etag_of_the_old_staging_log():
+    import migrar_controle_para_lake as migracao
+
+    assert "source_etag" in migracao.TABLES["_staging_log"][1]

@@ -1,12 +1,11 @@
 """raw_para_staging dividido em scripts/conversao/: a ligação entre os módulos.
 
 Cobre o que a divisão pode quebrar sem nenhum teste de formato perceber: configuração
-copiada no import de cada módulo, caminhos relativos ao pacote, log, a CLI e o `run()`
-que a DAG chama, de ponta a ponta.
+copiada no import de cada módulo, caminhos relativos ao pacote, log, a CLI e o `run()`,
+de ponta a ponta.
 """
 
 import hashlib
-import inspect
 import io
 import json
 import logging
@@ -108,23 +107,6 @@ def test_auditoria_vai_ao_minio_e_a_copia_local_ao_lado_do_script(carregar, tmp_
 
 
 # Entrypoint
-
-
-def test_run_mantem_a_assinatura_que_a_dag_usa(carregar):
-    modulo = carregar()
-    dag = (RAIZ / "dags/snh/data_ingest/lake/lake_transform_dag.py").read_text("utf-8")
-    assert "from raw_para_staging import run" in dag
-    assert list(inspect.signature(modulo.run).parameters) == [
-        "apply",
-        "force",
-        "limit",
-        "pattern",
-        "only_ext",
-        "max_size_mb",
-        "chunksize",
-        "bad_lines",
-        "prefix",
-    ]
 
 
 def test_cli_roda_como_script(tmp_path):
