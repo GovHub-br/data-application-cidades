@@ -1,7 +1,8 @@
 import os
 from datetime import datetime, timedelta
 
-from airflow.sdk import dag
+from airflow.sdk import dag, task
+from airflow.sdk.exceptions import AirflowFailException
 from airflow.providers.standard.operators.empty import EmptyOperator
 from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
 from cosmos import (
@@ -83,9 +84,23 @@ def conjuntura_dag() -> None:
 
     O dbt roda mesmo que alguma fonte falhe (trigger_rule=all_done): uma fonte
     instável não deve travar o boletim — os modelos daquela fonte ficam com o
-    último parquet que deu certo.
+    último parquet que deu certo. A task `vigia` deixa a execução vermelha nesse caso,
+    para o dado defasado não passar sem aviso.
     """
     fontes_prontas = EmptyOperator(task_id="fontes_prontas", trigger_rule="all_done")
+
+    # Vigia: depende das trigger_* e só roda se alguma falhou (`one_failed`), para falhar de
+    # propósito; sem falha, é pulada. Sem ela, quem decide o estado são só as tasks do dbt,
+    # e a execução sai verde com uma ingestão falhando. O dbt não entra aqui porque as falhas
+    # dele já contam: as tasks dele são folhas da DAG.
+    @task(task_id="vigia", trigger_rule="one_failed", retries=0)
+    def vigia() -> None:
+        raise AirflowFailException(
+            "Alguma ingestão falhou e o boletim pode ter saído com dado defasado: veja na "
+            "grade qual trigger_* ficou em vermelho."
+        )
+
+    vigia_ingestoes = vigia()
 
     for ingest_dag_id in INGEST_DAG_IDS:
         trigger = TriggerDagRunOperator(
@@ -95,7 +110,7 @@ def conjuntura_dag() -> None:
             poke_interval=60,
             deferrable=True,  # não segura um slot de worker por DAG enquanto espera
         )
-        trigger >> fontes_prontas
+        trigger >> [fontes_prontas, vigia_ingestoes]
 
     dbt_conjuntura = DbtTaskGroup(
         group_id="dbt_conjuntura",

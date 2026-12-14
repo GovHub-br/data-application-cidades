@@ -23,7 +23,7 @@ with
         order by apf, competencia desc
     ),
 
-    portaria_apf as (select distinct apf, portaria from {{ ref("far_portaria_apf") }}),
+    portaria_apf as (select apf, portaria from {{ ref("prata_far_portaria_apf") }}),
 
     ficha as (select apf, municipio from {{ ref("ouro_far_ficha_empreendimento") }}),
 

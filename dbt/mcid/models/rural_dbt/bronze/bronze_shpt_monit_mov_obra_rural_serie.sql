@@ -7,7 +7,7 @@
 -- 202602 também foram arquivadas na pasta do FAR; o glob recursivo pega as duas cópias e a
 -- prata fica com uma por APF e mês.
 -- Fonte: SHPT — sharepoint/Novo MCMV - Rural/ (e a cópia em Novo MCMV - FAR/)
-{% set padrao = "s3://data-lake-mcid/snh/staging/**/*MONIT_MOV_OBRA_RURAL_MENSAL_*.parquet" %}
+{% set padrao = caminho_fonte_lake('shpt_monit_mov_obra_rural_mensal', 'lake_staging_rural') %}
 
 select *
 from read_parquet('{{ padrao }}', filename => true, union_by_name => true) as r

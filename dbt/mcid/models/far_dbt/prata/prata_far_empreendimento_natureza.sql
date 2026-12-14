@@ -5,7 +5,7 @@
 -- aporte/suplementação; o consolidado HIS dá o que foi declarado na proposta: portaria,
 -- originação, demanda no enquadramento, qualificação do terreno, elevador e entorno.
 with
-    dominio as (select campo, codigo, rotulo from {{ ref("dominio_far_perguntas") }}),
+    dominio as (select campo, codigo, rotulo from {{ ref("bronze_seed_dominio_far_perguntas") }}),
 
     cad as (
         select

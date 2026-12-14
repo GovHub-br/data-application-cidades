@@ -1,5 +1,1 @@
-select *
-from
-    read_parquet(
-        's3://data-lake-mcid/snh/staging/manueal_ts/trabalho-social-2026-07__ts_af_bb_far_07_26.parquet'
-    )
+select * from {{ fonte_lake('ts_trabalho_social_2026_07_ts_af_bb_far', 'trabalho_social_lake') }}

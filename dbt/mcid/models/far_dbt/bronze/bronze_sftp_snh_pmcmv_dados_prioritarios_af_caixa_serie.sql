@@ -5,7 +5,7 @@
 -- O padrão começa por `2` para casar só `<aaaamm>_SNH_...` e deixar de fora as
 -- remessas `HISTORICO_RECENTE_<aaaamm>_SNH_...`.
 -- Fonte: SFTP — sftp/fabrica/GEFUS/ (e GEFUS/ANTERIORES/)
-{% set padrao = "s3://data-lake-mcid/snh/staging/**/2*_SNH_PMCMV_DADOS_PRIORITARIOS_AF_CAIXA.parquet" %}
+{% set padrao = caminho_fonte_lake('sftp_snh_pmcmv_dados_prioritarios_af_caixa_serie', 'lake_staging_far') %}
 
 select *
 from read_parquet('{{ padrao }}', filename => true, union_by_name => true) as r

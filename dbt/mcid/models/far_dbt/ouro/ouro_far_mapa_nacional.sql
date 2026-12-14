@@ -12,7 +12,7 @@ with
     ),
 
     ibge_uf as (
-        select sigla, nome as estado_nome, regiao_sigla, regiao_nome from {{ ref('api_ibge_uf') }}
+        select sigla, estado_nome, regiao_sigla, regiao_nome from {{ ref("prata_rural_uf_ibge") }}
     ),
 
     agg_uf as (

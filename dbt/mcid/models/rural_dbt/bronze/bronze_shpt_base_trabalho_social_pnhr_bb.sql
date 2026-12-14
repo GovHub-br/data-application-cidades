@@ -3,7 +3,7 @@
 -- Bronze: Acompanhamento do Trabalho Social (PTS) do PNHR pelo Banco do Brasil. Layout proprio,
 -- diferente do da CAIXA. Mesma ressalva de export avulso.
 -- Fonte: SHPT — sharepoint/ (export canonico)
-{% set padrao = "s3://data-lake-mcid/snh/staging/**/base_trabalho_social_pnhr_bb.parquet" %}
+{% set padrao = caminho_fonte_lake('shpt_base_trabalho_social_pnhr_bb', 'lake_staging_rural') %}
 
 select *
 from read_parquet('{{ padrao }}', filename => true, union_by_name => true) as r

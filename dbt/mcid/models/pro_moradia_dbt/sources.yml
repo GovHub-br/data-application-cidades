@@ -1,0 +1,116 @@
+version: 2
+
+# Os caminhos repetem a busca que os bronzes faziam com o caminho escrito no SQL:
+# o `**` acha o arquivo em qualquer pasta, e o bronze escolhe a remessa pela data
+# no nome. Passam para `load_id=*` quando o canal migrar para a ingestão nova.
+sources:
+  - name: lake_staging_pro_moradia
+    description: >
+      Arquivos do Canal FGTS que a CAIXA envia todo mês pelo SharePoint: contratos,
+      desembolsos, obras e domínios de todos os programas do fundo, e o orçamento anual do
+      FGTS. O Pró-Moradia é uma das linhas de financiamento.
+    schema: staging
+    meta:
+      bucket: data-lake-mcid
+      camada: staging
+      governance:
+        product: pro_moradia
+        owner_key: mcid_data_engineering
+        classification: restricted
+        rag_publication: prohibited
+    tables:
+      - name: shpt_fgts_canal_contratos
+        description: >
+          Contratos do FGTS de todos os programas do fundo, um por linha, com linha de
+          financiamento, modalidade, tomador, agente financeiro, valores e ano do
+          orçamento.
+        meta:
+          caminho: snh/staging/**/fgts_canal_tab_ao_1_contratos_fgts.parquet
+          dag: lake_transform_dag
+      - name: shpt_fgts_canal_desembolsos
+        description: >
+          Liberações mensais de recurso do FGTS por contrato, desde 2000, de todos os
+          programas. Valores negativos são estornos.
+        meta:
+          caminho: snh/staging/**/fgts_canal_tab_ao_2_tab_desembolsos_fgts.parquet
+          dag: lake_transform_dag
+      - name: shpt_fgts_canal_empreendimentos_posicoes
+        description: >
+          Última posição de obra por empreendimento do FGTS: percentual executado e datas
+          de início, término e inauguração.
+        meta:
+          caminho: snh/staging/**/fgts_canal_tab_ao_1_tab_empreendimentos_posicoes.parquet
+          dag: lake_transform_dag
+      - name: shpt_fgts_canal_empreendimentos
+        description: >
+          Cadastro de empreendimentos do FGTS: nome, objeto, município e metas de unidades
+          habitacionais, população beneficiada e empregos.
+        meta:
+          caminho: snh/staging/**/fgts_canal_tab_ao_1_tab_empreendimentos.parquet
+          dag: lake_transform_dag
+      - name: shpt_fgts_canal_execucoes_obras
+        description: >
+          Acompanhamento mensal de obra por contrato do FGTS: percentual previsto e
+          realizado acumulado, situação da obra e providências.
+        meta:
+          caminho: snh/staging/**/fgts_canal_tab_ao_2_tab_execucoes_obras.parquet
+          dag: lake_transform_dag
+      - name: shpt_fgts_canal_paralisadas_setor_publico
+        description: >
+          Operações do FGTS com o setor público cuja obra está paralisada: dias sem
+          evolução, faixa e motivo da paralisação e plano de ação.
+        meta:
+          caminho: snh/staging/**/fgts_canal_tab_ao_2_operacoes_paralisadas_fgts_setorpublico.parquet
+          dag: lake_transform_dag
+      - name: shpt_fgts_canal_tdom_entidades
+        description: >
+          Domínio das entidades do FGTS: tomadores e agentes financeiros, com CNPJ.
+        meta:
+          caminho: snh/staging/**/fgts_canal_tdom_ao_1_entidades.parquet
+          dag: lake_transform_dag
+      - name: shpt_fgts_canal_tdom_linha
+        description: >
+          Domínio das linhas de financiamento do FGTS. É por ele que se identifica o Pró-
+          Moradia.
+        meta:
+          caminho: snh/staging/**/fgts_canal_tdom_ao_1_linha.parquet
+          dag: lake_transform_dag
+      - name: shpt_fgts_canal_tdom_modalidade
+        description: >
+          Domínio das modalidades de operação do FGTS, que indicam o tipo de intervenção.
+        meta:
+          caminho: snh/staging/**/fgts_canal_tdom_ao_1_modalidade.parquet
+          dag: lake_transform_dag
+      - name: shpt_fgts_canal_tdom_municipios
+        description: >
+          Domínio dos municípios do FGTS: liga o código de município da CAIXA ao código
+          IBGE.
+        meta:
+          caminho: snh/staging/**/fgts_canal_tdom_ao_1_municipios.parquet
+          dag: lake_transform_dag
+      - name: shpt_fgts_canal_tdom_situacao_contrato
+        description: >
+          Domínio das situações de contrato do FGTS.
+        meta:
+          caminho: snh/staging/**/fgts_canal_tdom_ao_1_situacao_do_contrato.parquet
+          dag: lake_transform_dag
+      - name: shpt_fgts_canal_tdom_situacao_obra
+        description: >
+          Domínio das situações de obra do FGTS.
+        meta:
+          caminho: snh/staging/**/fgts_canal_tdom_ao_1_situacao_da_obra.parquet
+          dag: lake_transform_dag
+      - name: shpt_fgts_canal_tdom_uor
+        description: >
+          Domínio das unidades operacionais da CAIXA (superintendências regionais) que
+          acompanham os contratos.
+        meta:
+          caminho: snh/staging/**/fgts_canal_tdom_ao_1_uor.parquet
+          dag: lake_transform_dag
+      - name: shpt_fgts_orcamento_final
+        description: >
+          Orçamento do FGTS por programa e região, da prestação de contas anual ao
+          Conselho Curador: orçamento original, final e alocado.
+        meta:
+          caminho: snh/staging/**/tpc_*_fgts_canal_tab_dbo_pc_*_orcamento_final.parquet
+          dag: lake_transform_dag

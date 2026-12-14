@@ -237,6 +237,16 @@ def openmetadata_ingestion_dag() -> None:
                     f"{resultado.stdout[-1500:]}\n{resultado.stderr[-2000:]}"
                 )
 
+    # Vigia: depende de todas as tasks e só roda se alguma falhou (`one_failed`), para falhar
+    # de propósito; sem falha, é pulada. Sem ela, a única folha seria a reaplicar_governanca,
+    # que usa `all_done` e sai verde mesmo depois de uma falha. Essa task não pode ser
+    # teardown porque a falha dela também tem de deixar a execução vermelha.
+    @task(task_id="vigia", trigger_rule="one_failed", retries=0)
+    def vigia() -> None:
+        raise AirflowFailException(
+            "Alguma task desta execução falhou: veja na grade quais ficaram em vermelho."
+        )
+
     # O glossário vem ANTES das recipes: os FQNs que os `schema.yml` do dbt
     # referenciam em `meta.openmetadata.glossary` precisam existir para que a
     # ingestão dbt consiga resolvê-los.
@@ -261,7 +271,11 @@ def openmetadata_ingestion_dag() -> None:
         for recipe in ALL_RECIPES
     }
 
-    _encadear(glossario, tarefas, relacoes, reaplicar_governanca())
+    governanca = reaplicar_governanca()
+    _encadear(glossario, tarefas, relacoes, governanca)
+    # Toda task da DAG entra aqui: uma que ficasse de fora poderia falhar sem a vigia ver.
+    opcionais = [relacoes] if relacoes is not None else []
+    [glossario, *tarefas.values(), *opcionais, governanca] >> vigia()
 
 
 openmetadata_ingestion_dag()

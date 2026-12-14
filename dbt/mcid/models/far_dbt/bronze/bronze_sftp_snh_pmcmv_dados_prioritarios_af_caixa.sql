@@ -3,7 +3,7 @@
 -- Bronze: Dados prioritários reportados pela CAIXA, todas as modalidades — a prata
 -- filtra FAR.
 -- Fonte: SFTP — sftp/fabrica/GEFUS/
-{% set padrao = "s3://data-lake-mcid/snh/staging/**/*_SNH_PMCMV_DADOS_PRIORITARIOS_AF_CAIXA.parquet" %}
+{% set padrao = caminho_fonte_lake('sftp_snh_pmcmv_dados_prioritarios_af_caixa', 'lake_staging_far') %}
 
 select *
 from read_parquet('{{ padrao }}', filename => true, union_by_name => true) as r

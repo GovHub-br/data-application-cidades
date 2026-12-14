@@ -3,9 +3,11 @@ version: 2
 sources:
   - name: lake_staging_far
     description: >
-      Parquets da staging com os contratos das famílias beneficiárias do FAR.
-      Chegam pelo SFTP/GEFUS e passam pelo mascaramento antes da staging:
-      CPF e NIS viram HMAC, nome e endereço são redigidos.
+      Arquivos do FAR no lake: contratos das famílias beneficiárias e dados
+      prioritários, que chegam pelo SFTP/GEFUS, e os relatórios de monitoramento
+      e o consolidado do GFAR, que chegam pelo SharePoint. Os contratos passam pelo
+      mascaramento antes da staging: CPF e NIS viram HMAC, nome e endereço são
+      redigidos.
     schema: staging
     meta:
       bucket: data-lake-mcid
@@ -47,4 +49,48 @@ sources:
         meta:
           caminho: snh/staging/sftp/fabrica/GEFUS/CadUnico/**/ARQ_FAMILIA_PBF_09012026_SB8.parquet
           mais_recente: true
+          dag: lake_transform_dag
+      # Os caminhos abaixo repetem a busca que os bronzes faziam com o caminho
+      # escrito no SQL; o `**` acha o arquivo em qualquer pasta, e o bronze escolhe
+      # a remessa pela data no nome. Passam para `load_id=*` quando o canal migrar.
+      - name: sftp_snh_pmcmv_dados_prioritarios_af_caixa
+        description: >
+          Dados prioritários que a CAIXA reporta por empreendimento, de todas as
+          modalidades do MCMV. Cada remessa é um retrato completo do mês.
+        meta:
+          caminho: snh/staging/**/*_SNH_PMCMV_DADOS_PRIORITARIOS_AF_CAIXA.parquet
+          dag: lake_transform_dag
+      - name: sftp_snh_pmcmv_dados_prioritarios_af_caixa_serie
+        description: >
+          Remessas mensais dos dados prioritários da CAIXA, sem as de histórico
+          recente: cada uma é o retrato de uma competência, e juntas formam a série.
+        meta:
+          caminho: snh/staging/**/2*_SNH_PMCMV_DADOS_PRIORITARIOS_AF_CAIXA.parquet
+          dag: lake_transform_dag
+      - name: shpt_his_mcidades_consolidado
+        description: >
+          Consolidado das propostas do FAR mantido pelo GFAR, uma remessa por
+          semana. Cada remessa é a foto completa da base naquela semana.
+        meta:
+          caminho: snh/staging/**/*HIS_MCIDADES_CONSOLIDADO_*.parquet
+          dag: lake_transform_dag
+      - name: shpt_monit_cad_pj_far_mensal
+        description: >
+          Cadastro mensal dos empreendimentos contratados do FAR (pessoa jurídica).
+        meta:
+          caminho: snh/staging/**/*MONIT_CAD_PJ_FAR_MENSAL_*.parquet
+          dag: lake_transform_dag
+      - name: shpt_monit_mov_financ_far_mensal
+        description: >
+          Movimento financeiro mensal do FAR: liberações e desembolsos por
+          empreendimento.
+        meta:
+          caminho: snh/staging/**/*MONIT_MOV_FINANC_FAR_MENSAL_*.parquet
+          dag: lake_transform_dag
+      - name: shpt_monit_mov_obra_far_mensal
+        description: >
+          Movimento mensal de obra do FAR: medições físicas e entregas. Cada
+          arquivo é o retrato de um mês, uma linha por APF.
+        meta:
+          caminho: snh/staging/**/*MONIT_MOV_OBRA_FAR_MENSAL_*.parquet
           dag: lake_transform_dag

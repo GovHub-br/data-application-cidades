@@ -6,7 +6,7 @@
 -- versão de quem saiu. A data da remessa sai do nome (`_CONSOLIDADO_<aaaammdd>`) na
 -- prata; inclui as remessas de 2025 em `Arquivados/`.
 -- Fonte: SHPT — sharepoint/Novo MCMV - FAR/
-{% set padrao = "s3://data-lake-mcid/snh/staging/**/*HIS_MCIDADES_CONSOLIDADO_*.parquet" %}
+{% set padrao = caminho_fonte_lake('shpt_his_mcidades_consolidado', 'lake_staging_far') %}
 
 select *
 from read_parquet('{{ padrao }}', filename => true, union_by_name => true) as r

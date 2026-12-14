@@ -4,7 +4,7 @@
 -- Aplica as regras de negócio finais (status, prazo, ritmo) sobre a silver.
 with
     base_silver as (select * from {{ ref("prata_far_empreendimento") }}),
-    dominio as (select campo, codigo, rotulo from {{ ref("dominio_far_perguntas") }})
+    dominio as (select campo, codigo, rotulo from {{ ref("prata_far_dominio_perguntas") }})
 
 select
     -- Identificadores
