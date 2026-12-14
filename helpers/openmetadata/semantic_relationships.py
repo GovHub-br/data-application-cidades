@@ -490,6 +490,7 @@ def sync_semantic_relationships(
         "joinClauses": int(catalog["model_join_logic"]["join_count"]),
         "patched": 0,
         "unchanged": 0,
+        "missing": 0,
     }
     if dry_run:
         logging.info("Catálogo semântico validado em dry-run: %s", summary)
@@ -572,9 +573,16 @@ def sync_semantic_relationships(
             missing_tables.append(fqn)
         else:
             tables[table_key] = table
+    # Tabela ausente é aviso, não erro: a ingestão base é do Metadata Agent, que roda
+    # uma vez por semana, e uma tabela nova entra no catálogo semântico antes de entrar
+    # no OpenMetadata. Falhar deixava a DAG vermelha até o agente rodar. Ela fica de
+    # fora desta execução, e as vizinhas não apontam para ela; quando aparecer, a
+    # próxima execução publica as duas pontas.
     if missing_tables:
-        raise RuntimeError(
-            "Tabelas do catálogo ausentes no OpenMetadata: " + ", ".join(missing_tables)
+        summary["missing"] = len(missing_tables)
+        logging.warning(
+            "Tabelas do catálogo ainda ausentes no OpenMetadata, puladas nesta execução: %s",
+            ", ".join(missing_tables),
         )
 
     # Evita publicar referências que ficaram obsoletas após alteração de schema.
@@ -590,6 +598,8 @@ def sync_semantic_relationships(
                 relationship[endpoint_name]
             )
             table_key = f"{schema_name}.{table_name}"
+            if table_key not in live_columns:  # tabela ausente, já avisada acima
+                continue
             if column_name not in live_columns[table_key]:
                 raise RuntimeError(
                     f"Coluna do catálogo ausente no OpenMetadata: {relationship[endpoint_name]}"
@@ -602,6 +612,7 @@ def sync_semantic_relationships(
         related_payload = [
             _reference_payload(tables[related_key])
             for related_key in _related_table_keys(catalog, table_key)
+            if related_key in tables
         ]
         existing = _extension_dict(table)
         unchanged = str(existing.get(markdown_name, "")) == markdown and _reference_identity_set(

@@ -90,8 +90,9 @@ INGERIR_CLASSIFIER = _flag("OM_INGEST_CLASSIFIER", default=False)
 #: snapshot de 2026-07-23, que nem passava no `load_semantic_catalog`.
 #:
 #: O catálogo é foto do dado do dia da medição. Tabela nova ou renomeada fica
-#: sem relação até a próxima rodada; tabela que saiu do OpenMetadata derruba a
-#: task (`sync_semantic_relationships` exige todas as do escopo), e aí basta
+#: sem relação até a próxima rodada. Tabela do catálogo que ainda não está no
+#: OpenMetadata (o agente só a ingere no domingo) é pulada com aviso; coluna do
+#: catálogo que sumiu de uma tabela existente derruba a task, e aí basta
 #: desligar com `OM_SYNC_RELACOES_SEMANTICAS=false` até regenerar — a
 #: reaplicação de governança roda mesmo assim (`all_done`).
 SINCRONIZAR_RELACOES_SEMANTICAS = _flag("OM_SYNC_RELACOES_SEMANTICAS", default=True)
