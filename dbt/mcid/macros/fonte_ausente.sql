@@ -44,9 +44,11 @@
         {{ exceptions.raise_compiler_error("FONTE AUSENTE: " ~ ausentes | join(", ")) }}
     {%- endif -%}
     {%- if fonte_inalterada(sql) -%}
-        {%- do log(this ~ " mantida: o arquivo de origem não mudou", info=true) -%}
+        {%- do log(this ~ " mantida: o arquivo de origem e o SQL não mudaram", info=true) -%}
         {%- call noop_statement("main", "FONTE INALTERADA") -%} {{ sql }} {%- endcall -%}
         {{ return({"relations": [this]}) }}
     {%- endif -%}
-    {{ return(dbt.materialization_table_default()) }}
+    {%- set resultado = dbt.materialization_table_default() -%}
+    {%- do gravar_marca_da_tabela(sql) -%}
+    {{ return(resultado) }}
 {% endmaterialization %}
