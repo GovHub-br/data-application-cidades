@@ -68,8 +68,32 @@ Z = f"{RAW}/base.zip"
             conf.NA_STAGING,
             COM,
             [linha(COM, "error", hora=1), linha(COM, chave=K, hora=2)],
-            [conv(K, "error", hora=1), conv(K, "converted", hora=2)],
+            [conv(K, "error", hora=1), conv(K, "converted", hora=2, saida="snh/staging/x.parquet")],
             [K],
+        ),
+        # e o inverso: a última tentativa falhou, mesmo com um parquet da anterior
+        (
+            conf.ERRO_CONVERTER,
+            COM,
+            [linha(COM, chave=K)],
+            [conv(K, "converted", hora=1, saida="snh/staging/x.parquet"), conv(K, "error", hora=2)],
+            [K],
+        ),
+        # as abas de uma mesma tentativa contam juntas
+        (
+            conf.ERRO_CONVERTER,
+            COM,
+            [linha(COM, chave=K)],
+            [conv(K, "converted", saida="a"), conv(K, "error", saida="b")],
+            [K],
+        ),
+        # o controle antigo não tem load_id, e a chave dele pode não existir mais na raw
+        (
+            conf.CONTROLE_ANTIGO,
+            "base.zip",
+            [linha("base.zip@a.txt", chave="snh/raw/sftp/fabrica/GEFUS/a.txt")],
+            [],
+            [],
         ),
         # zip: um membro com erro basta, mesmo com os outros na staging
         (
@@ -100,6 +124,10 @@ def test_relatorio_compara_a_serie_e_lista_o_que_reprocessar():
     assert "NÃO LISTADO" in texto
     # o que a execução diária ainda vai baixar não entra no `files`
     assert json.loads(texto.splitlines()[-1]) == [f"{PASTA}/202610{base}"]
+
+
+def test_controle_antigo_nao_entra_no_files():
+    assert conf.CONTROLE_ANTIGO not in conf.REPROCESSAR
 
 
 def test_mesmos_logins_e_retry_da_sftp_ingest_dag():

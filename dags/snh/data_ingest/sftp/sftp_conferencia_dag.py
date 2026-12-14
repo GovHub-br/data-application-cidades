@@ -13,7 +13,7 @@ from botocore.config import Config
 
 from plugins.datalake import contract
 from plugins.datalake.config import fail_fast_on_missing_config
-from plugins.datalake.keys import RAW_PREFIX
+from plugins.datalake.keys import RAW_PREFIX, load_id_of
 from plugins.datalake.sftp import INGEST_PREFIX, SUPPORTED, mirror, walk
 from plugins.datalake.tasks import CONTROL_PREFIX, read_rows
 
@@ -40,6 +40,7 @@ QUARENTENA = "quarentena: diverge do contrato"
 FALTA_CONVERTER = "na raw, com contrato, sem conversão"
 ERRO_CONVERTER = "erro na conversão"
 FORA_DA_RAW = "ingerido, mas fora da raw"
+CONTROLE_ANTIGO = "ingerido pelo controle antigo, fora da raw nesta chave"
 # a execução diária não refaz estes sozinha: só pelo param `files` da sftp_ingest_dag
 REPROCESSAR = (FALTA_CONVERTER, ERRO_CONVERTER, FORA_DA_RAW)
 SEM_LISTA = (NA_STAGING, DUPLICADO, ZIP_VAZIO, SEM_CONTRATO)  # no log, só os totais por série
@@ -89,8 +90,9 @@ def _situacao(caminho, mtime, ingestoes, raw, conversoes, datasets) -> tuple[str
         return ZIP_VAZIO, ""
     entrega = _entrega(chave)
     if entrega not in raw:
-        return FORA_DA_RAW, entrega
-    return _conversao(raw[entrega], list(conversoes.get(entrega, {}).values()), datasets)
+        # sem load_id, a linha veio do controle antigo: o arquivo pode estar em outra chave
+        return (FORA_DA_RAW if load_id_of(chave) else CONTROLE_ANTIGO), entrega
+    return _conversao(raw[entrega], conversoes.get(entrega, []), datasets)
 
 
 def conferir(arquivos, ingestao, conversao, chaves_raw, datasets) -> list[dict]:
@@ -101,9 +103,15 @@ def conferir(arquivos, ingestao, conversao, chaves_raw, datasets) -> list[dict]:
         ingestoes[r["sftp_path"].split("@")[0]].append(r)
     for chave in chaves_raw:
         raw[_entrega(chave)].append(chave)
-    conversoes: dict = defaultdict(dict)  # entrega -> registro mais novo de cada saída
-    for r in sorted(conversao, key=lambda r: r["created_at"]):
-        conversoes[_entrega(r["raw_key"])][(r["raw_key"], r["staging_key"])] = r
+    # só a última tentativa de cada chave da raw: as saídas dela têm o mesmo created_at, e a
+    # chave da staging não serve para comparar, porque o registro de erro não tem
+    ultima: dict = {}
+    for r in conversao:
+        ultima[r["raw_key"]] = max(ultima.get(r["raw_key"], r["created_at"]), r["created_at"])
+    conversoes = defaultdict(list)
+    for r in conversao:
+        if r["created_at"] == ultima[r["raw_key"]]:
+            conversoes[_entrega(r["raw_key"])].append(r)
     linhas = []
     for caminho, _, mtime in sorted(arquivos):
         situacao, detalhe = _situacao(caminho, mtime, ingestoes, raw, conversoes, datasets)
