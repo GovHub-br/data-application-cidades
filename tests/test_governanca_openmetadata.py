@@ -514,6 +514,30 @@ def test_limpeza_tira_so_a_marcacao_do_mcid() -> None:
     assert r["tags"] == [{"tagFQN": "PII.NonSensitive"}]
 
 
+def test_sem_servico_do_airflow_a_orquestracao_vira_aviso() -> None:
+    """Quem cria o serviço `airflow` é a ingestão do Airflow, desligada por padrão.
+
+    Numa instância sem ele, registrar falha deixava a `reaplicar_governanca` vermelha
+    sempre, por algo que o script não cria.
+    """
+    import sincronizar_lake as lake
+
+    class OMSemServico:
+        offline = False
+
+        def __init__(self) -> None:
+            self.avisos: list[str] = []
+            self.falhas: list[str] = []
+
+        def existe(self, *_, **__):
+            return None
+
+    om = OMSemServico()
+    lake.sincronizar_orquestracao(om, None, [], {})
+    assert om.falhas == []
+    assert len(om.avisos) == 1 and "airflow" in om.avisos[0]
+
+
 # ── restrições vindas dos testes do dbt (HU-11) ─────────────────────────────
 def test_unique_mais_not_null_vira_chave_primaria() -> None:
     """O dbt não tem `primary key`; tem teste. A chave se lê dos dois juntos."""

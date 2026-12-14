@@ -518,8 +518,15 @@ def sincronizar_orquestracao(
     print("Orquestração")
     atual = om.existe("services/pipelineServices", servico, campos="owners,domains,tags")
     if not atual:
+        # Aviso, não falha: quem cria o serviço é a ingestão do Airflow (recipe
+        # `airflow_metadata`, desligada por padrão, ou um agente do OpenMetadata). Numa
+        # instância sem ele, falhar aqui deixava a `reaplicar_governanca` vermelha
+        # sempre, por algo que este script não cria. Lake e linhagem já foram feitos.
         if not om.offline:
-            om.falhas.append(f"serviço de pipeline '{servico}' não existe na instância")
+            om.avisos.append(
+                f"serviço de pipeline '{servico}' não existe na instância; "
+                "orquestração e DAGs ficam sem documentação até a ingestão do Airflow criá-lo"
+            )
         return
     if declarado.get("compartilhado"):
         # Serviço que não é nosso: só a descrição é, e a marcação do MCid é
