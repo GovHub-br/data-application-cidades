@@ -14,7 +14,7 @@ import pytest
 import yaml
 
 from openmetadata import runner
-from openmetadata.rendering import sdk_host_port
+from openmetadata.rendering import sdk_host_port, sem_porta_padrao
 
 RAIZ = Path(__file__).resolve().parents[1]
 
@@ -69,3 +69,22 @@ def test_recipe_renderizada_leva_o_api_mesmo_com_url_sem_api(monkeypatch) -> Non
 
     servidor = capturado["recipe"]["workflowConfig"]["openMetadataServerConfig"]
     assert servidor["hostPort"] == "http://openmetadata:8585/api"
+
+
+@pytest.mark.parametrize(
+    ("da_connection", "esperada"),
+    [
+        # o que o OpenMetadataHook monta com `port: 443` na openmetadata_default
+        ("https://openmetadata.exemplo.gov.br:443", "https://openmetadata.exemplo.gov.br"),
+        ("https://om.exemplo.gov.br:443/api", "https://om.exemplo.gov.br/api"),
+        ("http://om:80", "http://om"),
+        # porta que não é a padrão do esquema fica
+        ("http://openmetadata:8585", "http://openmetadata:8585"),
+        ("https://om.exemplo.gov.br:8443", "https://om.exemplo.gov.br:8443"),
+        ("https://om.exemplo.gov.br", "https://om.exemplo.gov.br"),
+    ],
+)
+def test_url_do_openmetadata_sai_sem_a_porta_padrao(da_connection: str, esperada: str) -> None:
+    """Com `:443`, o `urllib` manda `Host: host:443`, e o roteador de HMG trata como outro
+    site: o PUT do glossário recebia `415 Invalid content type` de fora do OpenMetadata."""
+    assert sem_porta_padrao(da_connection) == esperada

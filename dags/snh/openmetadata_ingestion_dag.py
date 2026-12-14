@@ -49,11 +49,15 @@ def _credenciais_openmetadata() -> dict[str, str | None]:
     """
     from airflow_provider_openmetadata.hooks.openmetadata import OpenMetadataHook
 
+    from openmetadata.rendering import sem_porta_padrao
+
     hook = OpenMetadataHook(openmetadata_conn_id="openmetadata_default")
     om = hook.get_connection(hook.openmetadata_conn_id)
     return {
-        # sem o /api: as recipes e os scripts acrescentam (ver openmetadata/rendering.py)
-        "OPENMETADATA_URL": hook.get_conn().hostPort.removesuffix("/api"),
+        # sem o /api: as recipes e os scripts acrescentam (ver openmetadata/rendering.py).
+        # Sem o :443 que o hook põe a partir da `port` da Connection: com ele, o roteador
+        # de HMG manda o pedido para outro site (ver sem_porta_padrao).
+        "OPENMETADATA_URL": sem_porta_padrao(hook.get_conn().hostPort.removesuffix("/api")),
         "OPENMETADATA_JWT_TOKEN": om.password,
         "OPENMETADATA_DATABASE_SERVICE": om.extra_dejson.get("database_service"),
         "OPENMETADATA_DATABASE_NAME": om.extra_dejson.get("database_name"),
