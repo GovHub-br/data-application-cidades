@@ -103,18 +103,68 @@ class Gate:
         return key
 
 
+GONE = {"NoSuchKey", "404"}
+
+
+def _read_table(client, bucket: str, key: str) -> Optional[pa.Table]:
+    """One control Parquet; None when it vanished (the compaction deleted it)."""
+    try:
+        body = client.get_object(Bucket=bucket, Key=key)["Body"].read()
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") in GONE:
+            return None
+        raise
+    # sem threads: arquivos pequenos, e o pool do read_table aborta o processo na saída
+    return pq.read_table(io.BytesIO(body), use_threads=False)
+
+
 def read_rows(hook, bucket: str, prefix: str) -> list[dict]:
     """Every row of the control Parquets below `prefix`."""
-    # shortcut: reads every control file on each call; partition by folder if it grows large
+    # shortcut: o número de GetObject cresce com as runs entre duas compactações (`compact`,
+    # lake_controle_compactar_dag); particionar por pasta se o volume diário já pesar
     # GetObject direto: o S3Hook.get_key faz um HeadObject antes de cada leitura (obj.load()),
     # o que dobra as chamadas e já levou o storage a responder 429 (Too Many Requests)
     client = hook.get_conn()
-    rows = []
-    for key in hook.list_keys(bucket, prefix) or []:
-        body = client.get_object(Bucket=bucket, Key=key)["Body"].read()
-        # sem threads: arquivos pequenos, e o pool do read_table aborta o processo na saída
-        rows += pq.read_table(io.BytesIO(body), use_threads=False).to_pylist()
-    return rows
+    for _ in range(3):
+        rows = []
+        for key in hook.list_keys(bucket, prefix) or []:
+            table = _read_table(client, bucket, key)
+            # sumiu: a compactação já gravou o compactado (que não estava na listagem) e apagou
+            # este; pular perderia as linhas dele, então relista
+            if table is None:
+                break
+            rows += table.to_pylist()
+        else:
+            return rows
+    raise RuntimeError(f"controle mudando durante a leitura: {prefix}")
+
+
+def compact(
+    hook, bucket: str, prefix: str, older_than: datetime, dry_run: bool = False
+) -> tuple[int, int]:
+    """Joins the control Parquets of `prefix` not modified after `older_than` into one
+    (<prefix>_compactado/<UTC timestamp>.parquet), then deletes them. Returns (objects, rows).
+
+    Previous compactions are joined again. The recent ones stay out: they are being written.
+    The new object goes up before the old ones are deleted: a fall in between leaves duplicate
+    rows (the control readers take sets or the newest row) until the next compaction.
+    """
+    # to_datetime filtra pelo LastModified (inclusive); o hook já pagina a listagem
+    keys = hook.list_keys(bucket, prefix, to_datetime=older_than) or []
+    if len(keys) < 2:
+        return 0, 0
+    client = hook.get_conn()
+    tables = [t for t in (_read_table(client, bucket, k) for k in keys) if t is not None]
+    # união por nome que mantém os tipos e falha se divergirem (from_pylist converteria calado)
+    table = pa.concat_tables(tables, promote_options="default")
+    if not dry_run:
+        # shortcut: tudo em memória e um único Parquet; particionar por mês se passar de alguns GB
+        buf = io.BytesIO()
+        pq.write_table(table, buf)
+        new_key = f"{prefix}_compactado/{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.parquet"
+        hook.load_bytes(buf.getvalue(), new_key, bucket, replace=True)
+        hook.delete_objects(bucket, [k for k in keys if k != new_key])
+    return len(keys), table.num_rows
 
 
 def rows_key(prefix: str, execution_id: str, name: str) -> str:
