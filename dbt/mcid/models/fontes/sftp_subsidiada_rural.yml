@@ -15,7 +15,7 @@ sources:
     description: 'INT055: liberações do PNHR (Rural) da CAIXA e do BB. Sem remessa nova desde 18/03/2025;
       o histórico está em GEFUS/ANTERIORES/ e na staging antiga. Colunas da remessa INT055_MinisterioCidades_LIBERACOES_CAIXA_BB_20250318.TXT.'
     meta:
-      caminho: snh/staging/sftp/fabrica/GEFUS/INT055_MinisterioCidades_LIBERACOES_CAIXA_BB_*.parquet
+      caminho: snh/staging/sftp/fabrica/GEFUS*/INT055_MinisterioCidades_LIBERACOES_CAIXA_BB_*.parquet
       file_pattern: INT055_MinisterioCidades_LIBERACOES_CAIXA_BB_\d{8}\.TXT
       load_type: full
       dag: sftp_ingest_dag
@@ -29,7 +29,7 @@ sources:
     description: 'INT057: empreendimentos do PNHR (Rural) operados pelo BB. Sem remessa nova desde 29/11/2024;
       o histórico está em GEFUS/ANTERIORES/ e na staging antiga. Colunas da remessa INT057_MinisterioCidades_PNHR_BB_EMPREENDIMENTOS_20241129.TXT.'
     meta:
-      caminho: snh/staging/sftp/fabrica/GEFUS/INT057_MinisterioCidades_PNHR_BB_EMPREENDIMENTOS_*.parquet
+      caminho: snh/staging/sftp/fabrica/GEFUS*/INT057_MinisterioCidades_PNHR_BB_EMPREENDIMENTOS_*.parquet
       file_pattern: INT057_MinisterioCidades_PNHR_BB_EMPREENDIMENTOS_\d{8}\.TXT
       load_type: full
       dag: sftp_ingest_dag
@@ -79,7 +79,7 @@ sources:
     description: 'INT065: empreendimentos do PNHR (Rural) operados pela CAIXA. Sem remessa nova desde
       29/11/2024; o histórico está em GEFUS/ANTERIORES/ e na staging antiga. Colunas da remessa INT065_MinisterioCidades_PNHR_CAIXA_EMPREENDIMENTOS_20241129.TXT.'
     meta:
-      caminho: snh/staging/sftp/fabrica/GEFUS/INT065_MinisterioCidades_PNHR_CAIXA_EMPREENDIMENTOS_*.parquet
+      caminho: snh/staging/sftp/fabrica/GEFUS*/INT065_MinisterioCidades_PNHR_CAIXA_EMPREENDIMENTOS_*.parquet
       file_pattern: INT065_MinisterioCidades_PNHR_CAIXA_EMPREENDIMENTOS_\d{8}\.TXT
       load_type: full
       dag: sftp_ingest_dag
@@ -128,7 +128,7 @@ sources:
     description: 'INT058: famílias (contratos PF) do PNHR (Rural) operadas pelo BB. Retrato completo por
       remessa; a bronze lê só a mais recente.'
     meta:
-      caminho: snh/staging/sftp/fabrica/GEFUS/INT058_MinisterioCidades_PNHR_BB_PF_*.parquet
+      caminho: snh/staging/sftp/fabrica/GEFUS*/INT058_MinisterioCidades_PNHR_BB_PF_*.parquet
       file_pattern: INT058_MinisterioCidades_PNHR_BB_PF_\d{8}(_CONTINGENCIA)?\.TXT
       load_type: full
       dag: sftp_ingest_dag
@@ -183,7 +183,7 @@ sources:
     description: 'INT064: famílias (contratos PF) do PNHR (Rural) operadas pela CAIXA. Retrato completo
       por remessa; a bronze lê só a mais recente.'
     meta:
-      caminho: snh/staging/sftp/fabrica/GEFUS/INT064_MinisterioCidades_PNHR_CAIXA_PF_*.parquet
+      caminho: snh/staging/sftp/fabrica/GEFUS*/INT064_MinisterioCidades_PNHR_CAIXA_PF_*.parquet
       file_pattern: INT064_MinisterioCidades_PNHR_CAIXA_PF_\d{8}(_CONTINGENCIA)?\.TXT
       load_type: full
       dag: sftp_ingest_dag
@@ -242,8 +242,8 @@ sources:
     description: Andamento de obra informado pela CAIXA (GEHIS), com APFs do Rural, do FAR e do Entidades.
       A bronze guarda todas as remessas, porque usa a trajetória da obra.
     meta:
-      caminho: snh/staging/sftp/fabrica/GEFUS/CAIXA_AF_GEHIS_ANDAMENTO_OBRA_M*.parquet
-      file_pattern: CAIXA_AF_GEHIS_ANDAMENTO_OBRA_M\d{8}\.(TXT|txt)
+      caminho: snh/staging/sftp/fabrica/GEFUS*/CAIXA_AF_GEHIS_ANDAMENTO_OBRA_M*.parquet
+      file_pattern: CAIXA_AF_GEHIS_ANDAMENTO_OBRA_M\d{6,8}\.(TXT|txt)
       load_type: full
       dag: sftp_ingest_dag
     columns:
@@ -252,3 +252,19 @@ sources:
     - name: dt_prevista_conclusao
     - name: dt_prevista_inauguracao
     - name: situacao_obra
+  - name: rural_portaria_162_2018
+    description: Anexo Rural da Portaria MCidades nº 162, de 27/02/2018 (GEFUS/FDS), a única lista nominal
+      de empreendimentos do PNHR selecionados no ciclo. Contrato básico, só com as colunas que o dbt usa;
+      o nome e a extensão do arquivo e a aba lida ainda não foram confirmados.
+    meta:
+      caminho: snh/staging/sftp/fabrica/GEFUS/FDS/Anexo_Portaria MCidades*162*.parquet
+      file_pattern: Anexo_Portaria MCidades.*162.*\.xlsx
+      load_type: full
+      dag: sftp_ingest_dag
+    columns:
+    - name: regiao
+    - name: uf
+    - name: municipio
+    - name: cnpj_entidade
+    - name: codigo_do_empreendimento
+    - name: qtde_de_uh
