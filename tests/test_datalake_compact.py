@@ -95,26 +95,44 @@ def test_dry_run_only_counts(s3):
     assert s3.objects == before
 
 
-def test_read_rows_skips_a_key_that_vanished_after_the_listing(s3):
-    gone = tasks.rows_key(PREFIX, "run", "a")
-    listed = list(s3.objects)
-    s3.list_keys = lambda bucket, prefix="": listed
-    del s3.objects[gone]  # a compactação apagou entre a listagem e a leitura
+def test_read_rows_relists_when_the_compaction_runs_during_the_reading(s3):
+    before = by_name(tasks.read_rows(s3, "b", PREFIX))
+    client, calls = s3.get_conn(), []
+    real = client.get_object
 
-    def get_object(self, Bucket, Key):
+    def get_object(Bucket, Key):
+        calls.append(Key)
+        if len(calls) == 2:  # a compactação grava o compactado e apaga os pequenos no meio
+            tasks.compact(s3, "b", PREFIX, LIMITE)
+        if Key not in s3.objects:  # o S3 responde NoSuchKey
+            raise ClientError({"Error": {"Code": "NoSuchKey"}}, "GetObject")
+        return real(Bucket=Bucket, Key=Key)
+
+    client.get_object = get_object
+    s3.get_conn = lambda: client
+    assert by_name(tasks.read_rows(s3, "b", PREFIX)) == before
+
+
+def test_read_rows_fails_when_the_control_keeps_changing(s3):
+    client = s3.get_conn()
+
+    def gone(Bucket, Key):
         raise ClientError({"Error": {"Code": "NoSuchKey"}}, "GetObject")
 
-    client = s3.get_conn()
-    real = client.get_object
-    client.get_object = lambda Bucket, Key: (
-        get_object(client, Bucket, Key) if Key == gone else real(Bucket=Bucket, Key=Key)
-    )
+    client.get_object = gone
     s3.get_conn = lambda: client
-    assert by_name(tasks.read_rows(s3, "b", PREFIX)) == [
-        {"name": "b", "n": 2},
-        {"name": "b2", "n": 3},
-        {"name": "c", "n": 4},
-    ]
+    with pytest.raises(RuntimeError, match="controle mudando"):
+        tasks.read_rows(s3, "b", PREFIX)
+
+
+def test_compact_fails_on_types_that_diverge_without_deleting():
+    s3 = DatedS3()
+    s3.put("a", [{"name": "a", "n": 1}], age_days=5)
+    s3.put("b", [{"name": "b", "n": "dois"}], age_days=5)
+    before = dict(s3.objects)
+    with pytest.raises(Exception):
+        tasks.compact(s3, "b", PREFIX, LIMITE)
+    assert s3.objects == before
 
 
 def test_read_rows_still_fails_on_other_errors(s3):
