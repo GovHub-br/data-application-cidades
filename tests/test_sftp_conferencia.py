@@ -1,6 +1,5 @@
 """A conferência do SFTP (sftp_conferencia_dag): a situação de cada arquivo e o relatório."""
 
-import json
 from datetime import datetime, timezone
 
 import pytest
@@ -57,9 +56,13 @@ Z = f"{RAW}/base.zip"
         (conf.DUPLICADO, COM, [linha(COM, "duplicate")], [], []),
         (conf.SEM_SUPORTE, "a.7z", [], [], []),
         (conf.NA_STAGING, COM, [linha(COM, chave=K)], [conv(K, "converted")], [K]),
+        (conf.NA_STAGING, COM, [linha(COM, chave=K)], [conv(K, "skipped_already")], [K]),
         (conf.QUARENTENA, COM, [linha(COM, chave=K)], [conv(K, "quarantined")], [K]),
         (conf.FORA_DA_RAW, COM, [linha(COM, chave=K)], [conv(K, "converted")], []),
+        # sem contrato o arquivo fica só na raw
+        (conf.SEM_CONTRATO, SEM, [linha(SEM, chave=S)], [], [S]),
         (conf.SEM_CONTRATO, SEM, [linha(SEM, chave=S)], [conv(S, "uncataloged")], [S]),
+        (conf.NA_STAGING, SEM, [linha(SEM, chave=S)], [conv(S, "converted")], [S]),
         # o contrato entrou depois do arquivo, ou a conversão nem chegou a rodar
         (conf.FALTA_CONVERTER, COM, [linha(COM, chave=K)], [conv(K, "uncataloged")], [K]),
         (conf.FALTA_CONVERTER, COM, [linha(COM, chave=K)], [], [K]),
@@ -115,19 +118,27 @@ def test_relatorio_compara_a_serie_e_lista_o_que_reprocessar():
         {"situacao": s, "arquivo": f"{PASTA}/{n}{base}", "data": d, "detalhe": ""}
         for s, n, d in [
             (conf.NA_STAGING, "202609", "2026-10-18"),
-            (conf.FALTA_CONVERTER, "202610", "2026-11-18"),
-            (conf.NUNCA_BAIXADO, "202611", "2026-12-12"),
+            (conf.FORA_DA_RAW, "202610", "2026-11-18"),
+            (conf.FALTA_CONVERTER, "202611", "2026-12-01"),
+            (conf.ERRO_CONVERTER, "202612", "2026-12-05"),
+            (conf.NUNCA_BAIXADO, "202701", "2026-12-12"),
         ]
     ]
     texto = conf.relatorio(linhas, ["sftp_geavo /x: sem acesso"])
-    assert f"{PASTA}/#{base} | 1/3 | 2026-10-18/2026-12-12" in texto
+    assert f"{PASTA}/#{base} | 1/5 | 2026-10-18/2026-12-12" in texto
     assert "NÃO LISTADO" in texto
-    # o que a execução diária ainda vai baixar não entra no `files`
-    assert json.loads(texto.splitlines()[-1]) == [f"{PASTA}/202610{base}"]
+    # só o que precisa baixar de novo, um caminho por linha; a conversão é da sftp_ingest_dag
+    linhas_texto = texto.splitlines()
+    i = linhas_texto.index("um por linha")
+    assert linhas_texto[i + 1 : i + 2] == [f"{PASTA}/202610{base}"]
+    assert (
+        f"{PASTA}/202611{base}" not in linhas_texto and f"{PASTA}/202612{base}" not in linhas_texto
+    )
+    assert any("sftp_ingest_dag" in x for x in linhas_texto[i + 2 :])
 
 
-def test_controle_antigo_nao_entra_no_files():
-    assert conf.CONTROLE_ANTIGO not in conf.REPROCESSAR
+def test_so_o_fora_da_raw_vai_para_o_files():
+    assert conf.REPROCESSAR == (conf.FORA_DA_RAW,)
 
 
 def test_mesmos_logins_e_retry_da_sftp_ingest_dag():

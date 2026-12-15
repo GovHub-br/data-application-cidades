@@ -1,4 +1,3 @@
-import json
 import logging
 import re
 from collections import Counter, defaultdict
@@ -29,7 +28,6 @@ LAKE_CLIENT = Config(retries={"mode": "legacy", "max_attempts": 10})
 NA_STAGING = "ok: na staging"
 DUPLICADO = "ok: duplicado de outro já ingerido"
 ZIP_VAZIO = "ok: zip sem arquivo aproveitável"
-SEM_CONTRATO = "só na raw: sem contrato"
 NUNCA_BAIXADO = "nunca baixado"
 CANAL_MANUAL = "só pelo canal manual (raw sem load_id)"
 VERSAO_NOVA = "versão nova ainda não baixada"
@@ -37,12 +35,14 @@ ERRO_BAIXAR = "erro ao baixar"
 RECUSADO = "recusado: pedir reenvio à CAIXA"
 SEM_SUPORTE = "formato sem suporte"
 QUARENTENA = "quarentena: diverge do contrato"
+SEM_CONTRATO = "só na raw: sem contrato"
 FALTA_CONVERTER = "na raw, com contrato, sem conversão"
 ERRO_CONVERTER = "erro na conversão"
 FORA_DA_RAW = "ingerido, mas fora da raw"
 CONTROLE_ANTIGO = "ingerido pelo controle antigo, fora da raw nesta chave"
-# a execução diária não refaz estes sozinha: só pelo param `files` da sftp_ingest_dag
-REPROCESSAR = (FALTA_CONVERTER, ERRO_CONVERTER, FORA_DA_RAW)
+# Só o que precisa baixar de novo vai para o `files` da sftp_ingest_dag. "Na raw, com contrato,
+# sem conversão" e "erro na conversão" a sftp_ingest_dag converte sozinha na execução seguinte.
+REPROCESSAR = (FORA_DA_RAW,)
 SEM_LISTA = (NA_STAGING, DUPLICADO, ZIP_VAZIO, SEM_CONTRATO)  # no log, só os totais por série
 
 
@@ -58,11 +58,12 @@ def _conversao(chaves, registros, datasets) -> tuple[str, str]:
         erros = [r for r in registros if r["status"] == status]
         if erros:
             return nome, erros[0]["error_message"] or ""
-    # o contrato pode ter entrado depois do arquivo, que nesse caso ficou só na raw
+    # com contrato e sem linha final, a sftp_ingest_dag ainda vai converter; sem contrato o
+    # arquivo fica só na raw (o contrato pode ter entrado depois dele)
     feitas = {r["raw_key"] for r in registros if r["status"] != "uncataloged"}
     if any(contract.match(k, datasets) for k in chaves if k not in feitas):
         return FALTA_CONVERTER, ""
-    if any(r["status"] == "converted" for r in registros):
+    if any(r["status"] in ("converted", "skipped_already") for r in registros):
         return NA_STAGING, ""
     if feitas:
         return f"não convertido ({', '.join(sorted({r['status'] for r in registros}))})", ""
@@ -145,8 +146,13 @@ def relatorio(linhas: list[dict], falhas: list[str]) -> str:
 
     refazer = [x["arquivo"] for x in linhas if x["situacao"] in REPROCESSAR]
     if refazer:
-        texto += ["", "PARA REPROCESSAR: dispare a sftp_ingest_dag com este `files`"]
-        texto.append(json.dumps(refazer, ensure_ascii=False))
+        texto += ["", "PARA REPROCESSAR: dispare a sftp_ingest_dag com estes caminhos no `files`,"]
+        texto += ["um por linha", *refazer]
+    if any(x["situacao"] in (FALTA_CONVERTER, ERRO_CONVERTER) for x in linhas):
+        texto += [
+            "",
+            "A sftp_ingest_dag converte a raw pendente na próxima execução (ou dispare-a).",
+        ]
     return "\n".join(texto)
 
 
@@ -164,7 +170,7 @@ def sftp_conferencia_dag() -> None:
     Lista as pastas da `sftp_ingest_dag` sem baixar nada, lê o controle da ingestão e da
     conversão (snh/_controle/) e a listagem da raw, e não grava em lugar nenhum. O resultado
     sai no log da task `conferir_sftp`: os totais por situação, cada série com o mais novo do SFTP
-    e da staging, os arquivos que pedem atenção e a lista pronta para o param `files` da
+    e da staging, os arquivos que pedem atenção e a lista pronta (um caminho por linha) para o param `files` da
     `sftp_ingest_dag`. Só nomes, datas e status, nunca dado.
 
     A task falha, depois de escrever o relatório, se alguma pasta não pôde ser listada.

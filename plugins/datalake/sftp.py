@@ -1,4 +1,5 @@
-"""`extract` of the SFTP of the MCid (ADR-0004): download, mask, land in raw with load_id.
+"""SFTP of the MCid (ADR-0004): list what is new (`pending`), then download, mask and land each
+file in raw with load_id (`_one`).
 
 The DAG builds the hooks (SFTPHook, S3Hook) and this module calls their
 methods, so it is tested with in-memory fakes of them. A file whose masking fails is not uploaded: the other files go
@@ -14,6 +15,7 @@ mtime but the same hash: still rejected, or a duplicate once those bytes landed 
 from __future__ import annotations
 
 import gzip
+import io
 import json
 import os
 import shutil
@@ -23,7 +25,9 @@ import zipfile
 from datetime import datetime, timezone
 from functools import cached_property
 from pathlib import Path
-from typing import Callable, Iterator, Optional
+from typing import Iterator, Optional
+
+import pyarrow.parquet as pq
 
 from plugins.datalake.keys import LAKE_ROOT, raw_key
 from plugins.datalake.masking import (
@@ -34,7 +38,7 @@ from plugins.datalake.masking import (
     export_access,
     mask_file,
 )
-from plugins.datalake.tasks import read_rows, write_rows
+from plugins.datalake.tasks import read_rows, rows_key, write_rows
 
 SUPPORTED = TABULAR | EXCEL | ACCESS | {".zip"}
 UNSUPPORTED = {".xls"}  # neither the masking nor the conversion reads it (no xlrd)
@@ -105,6 +109,36 @@ class Control:
             if r["file_mtime"] is not None
             and (r["file_hash"] is not None or r["status"] == "unsupported")
         }
+
+    def landed(self, path: str, mtime: int, size: int) -> Optional[str]:
+        """`minio_key` of the newest success of this path with this mtime and size, if any."""
+        rows = [
+            r
+            for r in self._log
+            if r["sftp_path"] == path
+            and r["status"] == "success"
+            and r["minio_key"]
+            and r["file_mtime"] is not None
+            and int(r["file_mtime"].timestamp()) == mtime
+            and r["file_size"] == size
+        ]
+        oldest = datetime.min.replace(tzinfo=timezone.utc)  # migrated rows may lack finished_at
+        return max(rows, key=lambda r: r["finished_at"] or oldest)["minio_key"] if rows else None
+
+    def landed_in_run(self, path: str, mtime: int) -> bool:
+        """Whether this run already recorded a success for the path with this mtime: reads only
+        its one object."""
+        key = rows_key(INGEST_PREFIX, self.execution_id, path)
+        if not self.hook.check_for_key(key, self.bucket):
+            return False
+        body = self.hook.get_key(key, self.bucket).get()["Body"].read()
+        rows = pq.read_table(io.BytesIO(body), use_threads=False).to_pylist()
+        return any(
+            r["status"] == "success"
+            and r["file_mtime"] is not None
+            and int(r["file_mtime"].timestamp()) == mtime
+            for r in rows
+        )
 
     def hashes(self) -> set:
         """Hashes of content already landed: the same bytes again are a duplicate."""
@@ -219,8 +253,8 @@ def _one(
 ) -> None:
     """Download, mask and land one delivered file; a failure is collected, never raised.
 
-    Nothing of one file may escape: an exception here drops the whole login in the DAG, and
-    a retry would skip what this login already landed, so `transform` never sees its keys.
+    Nothing of one file may escape: an exception here would drop the whole login in the DAG,
+    so the failure goes to `result` and the control instead.
     """
     path, size, mtime = entry
     rejected = set() if rejected is None else rejected
@@ -258,45 +292,33 @@ def _one(
             pass
 
 
-def extract(
+def pending(
     sftp,
-    upload: Callable[[str, str], None],
     control: Control,
-    load: str,
-    md5: Callable[[str], str],
-    tmpdir: Optional[str] = None,
-    limit: int = 0,
     folders: tuple = (),
     files: tuple = (),
+    limit: int = 0,
     root: str = "",
-) -> dict:
-    """Lands every new file of the monitored folders in snh/raw/sftp/.../load_id=<load>/.
+) -> tuple[list[tuple[str, int, int]], dict]:
+    """The new files of the monitored folders as (path, size, mtime), and the listing warnings.
 
-    `files` (full SFTP paths) forces just those, even if already landed: no skip by
-    path/mtime nor by hash.
+    `files` (full SFTP paths) forces just those, even if already landed: no skip by path/mtime.
     `root`: for a login jailed (chroot) in a folder, where its `/` sits. `folders`, `files`,
     the lake keys and the control tables use the canonical path (root + server path); only
-    the listing and the download go to the server without `root`.
-    Returns {"keys": landed raw keys, "errors": [...], "unsupported": [...],
-    "duplicates": [...], "rejected": [...]}; only keys travel between tasks, never content.
+    the listing goes to the server without `root`.
+    Returns (entries, {"keys", "errors", "unsupported", "duplicates", "rejected"}): only
+    `errors` and `unsupported` are filled here; `_one` fills the rest for each entry.
     """
     wanted, missing = frozenset(files), set(files)
-    # forced files skip every check, the refusal included: after a fix on our side (e.g. a
-    # positional map for a text without header) the same bytes can be ingested again
-    seen, known_hashes, rejected = (
-        (set(), set(), set())
-        if wanted
-        else (control.ingested(), control.hashes(), control.rejected_hashes())
-    )
+    seen = set() if wanted else control.ingested()  # forced files skip every check
     if wanted:  # only the folders that hold a forced file
         folders = tuple(f for f in folders if any(w.startswith(f + "/") for w in wanted))
     result = {"keys": [], "errors": [], "unsupported": [], "duplicates": [], "rejected": []}
-    done = 0
+    entries = []
     for folder in folders:
         try:  # listing first: a vanished folder must not stop the others
             listed = [(root + p, s, m) for p, s, m in walk(sftp, folder.removeprefix(root) or "/")]
-        # any error, not only OSError: a dropped session is paramiko's SSHException, and out of
-        # `extract` it would drop the login with what the earlier folders already landed
+        # any error, not only OSError: a dropped session is paramiko's SSHException
         except Exception as error:  # noqa: BLE001
             reason = f"{type(error).__name__}: {error}"
             result["errors"].append(f"{folder}: pasta inexistente ou sem acesso ({reason})"[:500])
@@ -312,26 +334,13 @@ def extract(
                 result["unsupported"].append(path)
                 try:  # not recorded: listed again tomorrow, nothing lost
                     control.ingest(path, None, size, mtime, None, "unsupported")
-                except Exception as error:  # noqa: BLE001 — out of `_one`, it would drop the login
+                except Exception as error:  # noqa: BLE001 — it would drop the login
                     result["errors"].append(f"{path}: {type(error).__name__}: {error}"[:500])
                 continue
-            if limit and done >= limit:
-                return result
-            done += 1
-            _one(
-                sftp,
-                upload,
-                control,
-                load,
-                md5,
-                tmpdir,
-                (path, size, mtime),
-                known_hashes,
-                result,
-                root,
-                rejected,
-            )
+            if limit and len(entries) >= limit:
+                return entries, result
+            entries.append((path, size, mtime))
     result["errors"] += [
         f"{path}: não encontrado nas pastas monitoradas" for path in sorted(missing)
     ]
-    return result
+    return entries, result
