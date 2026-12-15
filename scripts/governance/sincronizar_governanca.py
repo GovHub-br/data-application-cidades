@@ -43,6 +43,7 @@ from governanca_comum import (
     operacoes_de_diferenca,
     referencia,
     relacao_de_termo,
+    schema_fisico,
     texto,
 )
 
@@ -705,7 +706,7 @@ def catalogar_schemas(
             if not decl:
                 om.falhas.append(f"schema '{nome}' do produto sem entrada em schemas.yml")
                 continue
-            fqn = f"{servico}.{banco}.{nome}"
+            fqn = f"{servico}.{banco}.{schema_fisico(nome, banco)}"
             atual = om.existe("databaseSchemas", fqn, campos="owners,domains,tags,certification")
             if not atual:
                 if om.offline:
@@ -822,7 +823,7 @@ def catalogar_tabelas(
         }
         for schema in produto["schemas"]:
             camada_do_schema = declarados.get(schema, {}).get("layer", "gold")
-            fqn_schema = f"{servico}.{banco}.{schema}"
+            fqn_schema = f"{servico}.{banco}.{schema_fisico(schema, banco)}"
             tabelas = om.listar(
                 "tables",
                 {

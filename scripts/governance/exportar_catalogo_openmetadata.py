@@ -20,6 +20,7 @@ from pathlib import Path
 import yaml
 
 import documentacao_dbt
+from governanca_comum import schema_logico
 from semantic_descriptions import for_column
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -159,7 +160,10 @@ def model_export(node_id: str, node: dict, catalog: dict, violations: list[str])
         "owner_key": governance.get("owner_key"),
         "layer": governance.get("layer"),
         "classification": governance.get("classification"),
-        "schema": node.get("schema"),
+        # nome lógico da camada: o manifest do banco do ministério traz
+        # `snh_bronze`, o do lab `bronze`, e o catálogo versionado tem de ser
+        # o mesmo nos dois. O prefixo volta no FQN (governanca_comum.schema_fisico).
+        "schema": schema_logico(node.get("schema") or ""),
         "name": node.get("alias") or node.get("name"),
         "description": description,
         "documentation_status": status_da_tabela,

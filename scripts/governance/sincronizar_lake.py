@@ -45,6 +45,7 @@ from governanca_comum import (
     etiqueta,
     operacoes_de_diferenca,
     referencia,
+    schema_fisico,
     texto,
 )
 
@@ -57,7 +58,8 @@ CATALOGO = RAIZ / "dbt" / "mcid" / "governance" / "openmetadata_semantic_catalog
 CHAMADA_FONTE = re.compile(r"(?:fonte_lake|bronze_dhist)\(\s*['\"]([^'\"]+)['\"]")
 #: Toda pasta `bronze/` do `dbt_project.yml` declara `+schema: bronze`. É onde
 #: procurar o model que o catálogo semântico ainda não lista: produto novo entra
-#: no dbt antes de entrar no catálogo, e sem isto a linhagem dele falhava.
+#: no dbt antes de entrar no catálogo, e sem isto a linhagem dele falhava. Nome
+#: lógico: no banco do ministério vira `snh_bronze` (ver `schema_fisico`).
 SCHEMA_BRONZE = "bronze"
 #: `alias` muda o nome da tabela no banco, não o do model. Só vale dentro do
 #: `config()` — "alias" em comentário de SQL não é apelido.
@@ -362,7 +364,7 @@ def anotar_dags_de_origem(om: ClienteOM, arquivos: list[Arquivo], servico: str, 
         schema = schemas.get(modelo)
         if not schema:
             continue
-        fqn = f"{servico}.{banco}.{schema}.{modelo}"
+        fqn = f"{servico}.{banco}.{schema_fisico(schema, banco)}.{modelo}"
         if not om.confirmar:
             om.atualizados += 1
             continue
@@ -411,7 +413,8 @@ def sincronizar_linhagem(
                 print(f"  [{om.modo}] ligaria {arquivo.caminho} -> {modelo}")
                 om.atualizados += 1
                 continue
-            endereco = f"{schemas.get(modelo, SCHEMA_BRONZE)}.{nomes.get(modelo, modelo)}"
+            schema = schema_fisico(schemas.get(modelo, SCHEMA_BRONZE), banco)
+            endereco = f"{schema}.{nomes.get(modelo, modelo)}"
             tabela = om.existe("tables", f"{servico_banco}.{banco}.{endereco}", campos="extension")
             if not origem:
                 om.falhas.append(

@@ -24,7 +24,7 @@ from urllib.parse import quote
 
 import requests
 
-from governanca_comum import RAIZ, ambiente, carregar, mesmo_texto
+from governanca_comum import RAIZ, ambiente, carregar, mesmo_texto, schema_fisico, schema_logico
 from linhagem_colunas import agrupar_por_aresta, derivar, schema_do_catalogo
 from restricoes_dbt import (
     Restricoes,
@@ -135,7 +135,9 @@ def build_payload(catalog: dict, service: str, database: str) -> dict:
     schemas: dict[str, dict] = {}
     ids_to_fqn = {}
 
-    ausentes = sorted({m["schema"] for m in models} - declarados.keys())
+    # `schemas.yml` declara a camada pelo nome lógico; no banco do ministério o
+    # schema físico tem o prefixo `snh_` (ver `schema_fisico`).
+    ausentes = sorted({schema_logico(m["schema"]) for m in models} - declarados.keys())
     if ausentes:
         # Antes, um schema não declarado recebia uma frase montada por regra de
         # sufixo do nome. Descrição de catálogo é curadoria: se não foi escrita,
@@ -146,13 +148,14 @@ def build_payload(catalog: dict, service: str, database: str) -> dict:
         )
 
     for model in models:
-        fqn = f"{service}.{database}.{model['schema']}.{model['name']}"
+        schema = schema_fisico(model["schema"], database)
+        fqn = f"{service}.{database}.{schema}.{model['name']}"
         ids_to_fqn[model["id"]] = fqn
-        declarado = declarados[model["schema"]]
+        declarado = declarados[schema_logico(model["schema"])]
         schemas.setdefault(
-            model["schema"],
+            schema,
             {
-                "name": model["schema"],
+                "name": schema,
                 "database": f"{service}.{database}",
                 "description": declarado["description"],
                 **(
@@ -166,7 +169,7 @@ def build_payload(catalog: dict, service: str, database: str) -> dict:
         colunas_publicadas = {coluna["name"] for coluna in model["columns"]}
         tabela = {
             "name": model["name"],
-            "databaseSchema": f"{service}.{database}.{model['schema']}",
+            "databaseSchema": f"{service}.{database}.{schema}",
             "description": model["description"],
             "tableType": TIPOS_DE_TABELA.get(model.get("materialized"), "Regular"),
             "columns": [om_column(coluna, restricoes) for coluna in model["columns"]],
