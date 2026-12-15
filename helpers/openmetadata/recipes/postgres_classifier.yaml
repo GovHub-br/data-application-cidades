@@ -28,8 +28,6 @@ source:
           - "^snh_bronze$"
           - "^snh_prata$"
           - "^snh_ouro$"
-      # Deve permanecer identica a allowlist de postgres_metadata.yaml. As `snh_*`
-      # são as mesmas camadas no banco do ministério (`mcid`).
 
 processor:
   type: orm-profiler

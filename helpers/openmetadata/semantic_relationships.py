@@ -195,10 +195,6 @@ def validate_catalog_against_dbt(
     }
 
 
-#: No banco do ministério as camadas moram em `snh_bronze`, `snh_prata` e `snh_ouro`; no
-#: lab, sem o prefixo. Mesma regra da macro `generate_schema_name` do dbt e de
-#: `scripts/governance/governanca_comum.py` (`schema_fisico`), que o teste compara com esta.
-#: O catálogo guarda o nome lógico (`prata.tabela`); o prefixo só existe no FQN.
 BANCO_COM_PREFIXO = "mcid"
 PREFIXO_DO_BANCO = "snh_"
 CAMADAS_COM_PREFIXO = ("bronze", "prata", "ouro")

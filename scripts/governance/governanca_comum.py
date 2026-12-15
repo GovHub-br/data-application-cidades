@@ -96,12 +96,6 @@ def ambiente(exigir_acesso: bool) -> dict[str, str | None]:
     }
 
 
-#: No banco do ministério as camadas moram em `snh_bronze`, `snh_prata` e
-#: `snh_ouro`; no lab (`cidades`), em `bronze`, `prata` e `ouro`. É a regra da
-#: macro `generate_schema_name` (dbt/mcid/macros/get_custom_schema.sql), que
-#: decide pelo nome do banco — e aqui também: o database do OpenMetadata tem o
-#: nome do banco do Postgres. Os YAMLs de governança e o catálogo semântico
-#: guardam o nome LÓGICO da camada, sem prefixo; o físico só existe no FQN.
 BANCO_COM_PREFIXO = "mcid"
 PREFIXO_DO_BANCO = "snh_"
 CAMADAS_COM_PREFIXO = ("bronze", "prata", "ouro")

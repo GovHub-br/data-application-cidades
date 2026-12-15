@@ -160,9 +160,6 @@ def model_export(node_id: str, node: dict, catalog: dict, violations: list[str])
         "owner_key": governance.get("owner_key"),
         "layer": governance.get("layer"),
         "classification": governance.get("classification"),
-        # nome lógico da camada: o manifest do banco do ministério traz
-        # `snh_bronze`, o do lab `bronze`, e o catálogo versionado tem de ser
-        # o mesmo nos dois. O prefixo volta no FQN (governanca_comum.schema_fisico).
         "schema": schema_logico(node.get("schema") or ""),
         "name": node.get("alias") or node.get("name"),
         "description": description,

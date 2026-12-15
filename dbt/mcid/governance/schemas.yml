@@ -15,12 +15,6 @@ schemas:
   #
   # A camada, por outro lado, é do SCHEMA: cada um guarda uma só. Foi o que
   # permitiu aposentar os schemas por produto, o `conjuntura` inclusive.
-  #
-  # Os nomes abaixo são LÓGICOS. No banco do ministério (`mcid`) as três
-  # camadas moram em `snh_bronze`, `snh_prata` e `snh_ouro` (macro
-  # `generate_schema_name`); os sincronizadores montam o FQN com o prefixo pelo
-  # nome do database da instância (`governanca_comum.schema_fisico`). Não
-  # duplique as entradas com `snh_`: a descrição é a mesma camada.
   - name: bronze
     display_name: Bronze
     layer: bronze
