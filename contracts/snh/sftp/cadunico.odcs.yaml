@@ -27,6 +27,8 @@ schema:
     value: ARQ_FAMILIA_PBF_\d{8}_SB8\.TXT
   - property: load_type
     value: full
+  - property: historico
+    value: true
   - property: dag
     value: lake_transform_dag
   - property: dbt_tables
@@ -190,6 +192,8 @@ schema:
     value: ARQ_PESSOA_PBF_\d{8}_SB8\.TXT
   - property: load_type
     value: full
+  - property: historico
+    value: true
   - property: dag
     value: lake_transform_dag
   - property: dbt_tables

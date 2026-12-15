@@ -10,6 +10,10 @@ positional map...) is `rejected`: it goes to the control with its hash and is no
 until the CAIXA sends something else. Same path and mtime: skipped without download; new
 mtime but the same hash: still rejected, or a duplicate once those bytes landed through
 `files`; a new hash: ingested as any new file.
+
+The same content never lands twice, whatever the format it came in (loose, zip member, gzip,
+Access table): each file that would land is checked by its landed (masked) hash against the
+masking log, and a repeated one is a `duplicate` that is not masked nor uploaded (`_one`).
 """
 
 from __future__ import annotations
@@ -29,7 +33,7 @@ from typing import Iterator, Optional
 
 import pyarrow.parquet as pq
 
-from plugins.datalake.keys import LAKE_ROOT, raw_key
+from plugins.datalake.keys import LAKE_ROOT, load_id_of, raw_key
 from plugins.datalake.masking import (
     ACCESS,
     EXCEL,
@@ -56,6 +60,7 @@ MASKING_FIELDS = ["execution_id", "minio_key", "file_name", "source_hash", "mask
 INVALID_CONTENT = (zipfile.BadZipFile, gzip.BadGzipFile, EOFError, NoColumnsError)
 GZIP_MAGIC = b"\x1f\x8b"
 REJECTED = "rejected"
+MOVED = "moved"  # same name, size and mtime as a file already ingested, under another path
 
 
 def walk(sftp, folder: str, depth: int = 0) -> Iterator[tuple[str, int, int]]:
@@ -107,8 +112,24 @@ class Control:
             (r["sftp_path"].split("@")[0], int(r["file_mtime"].timestamp()))
             for r in self._log
             if r["file_mtime"] is not None
-            and (r["file_hash"] is not None or r["status"] == "unsupported")
+            and (r["file_hash"] is not None or r["status"] in ("unsupported", MOVED))
         }
+
+    def moved_files(self) -> dict:
+        """(file name, size, mtime) of what was ingested (`success` or `duplicate`) -> its paths.
+
+        A file the CAIXA moves to another folder keeps those three, so it is known without a
+        download. Rows without mtime (migrated) and ZIP members of the old log are out."""
+        known: dict = {}
+        for r in self._log:
+            if (
+                r["status"] in ("success", "duplicate")
+                and r["file_mtime"] is not None
+                and "@" not in r["sftp_path"]
+            ):
+                key = (r["file_name"], r["file_size"], int(r["file_mtime"].timestamp()))
+                known.setdefault(key, []).append(r["sftp_path"])
+        return known
 
     def landed(self, path: str, mtime: int, size: int) -> Optional[str]:
         """`minio_key` of the newest success of this path with this mtime and size, if any."""
@@ -124,6 +145,22 @@ class Control:
         ]
         oldest = datetime.min.replace(tzinfo=timezone.utc)  # migrated rows may lack finished_at
         return max(rows, key=lambda r: r["finished_at"] or oldest)["minio_key"] if rows else None
+
+    def lost_hashes(self, path: str, in_raw) -> list:
+        """Hashes of the successes of this path that no longer stand in the raw (no success row
+        with that hash has a key `in_raw` says exists): forcing the path must land them again."""
+        landed = {}
+        for r in self._log:
+            if r["status"] == "success" and r["file_hash"]:
+                landed.setdefault(r["file_hash"], []).append(r["minio_key"])
+        # a path the CAIXA moved here stands for the origin it was recorded as moved from
+        paths = {path} | {
+            r["error_message"].removeprefix("mesmo arquivo de ")
+            for r in self._log
+            if r["sftp_path"] == path and r["status"] == MOVED and r["error_message"]
+        }
+        mine = {r["file_hash"] for r in self._log if r["sftp_path"] in paths} & landed.keys()
+        return sorted(h for h in mine if not any(in_raw(k) for k in landed[h]))
 
     def landed_in_run(self, path: str, mtime: int) -> bool:
         """Whether this run already recorded a success for the path with this mtime: reads only
@@ -147,6 +184,22 @@ class Control:
             for r in self._log
             if r["file_hash"] is not None and r["status"] != REJECTED
         }
+
+    @cached_property
+    def _masking(self) -> list[dict]:
+        return read_rows(self.hook, self.bucket, MASKING_PREFIX)
+
+    def landed_files(self) -> dict:
+        """`landed_id` -> raw keys of every file ever landed in a `load_id=` key (immutable ones;
+        the flat legacy keys do not count): the content that is in the raw, whatever the format
+        it came in (loose, zip member, gzip, Access table)."""
+        out: dict = {}
+        for r in self._masking:
+            if r["masked_hash"] and load_id_of(r["minio_key"]):
+                out.setdefault(landed_id(r["minio_key"], r["masked_hash"]), []).append(
+                    r["minio_key"]
+                )
+        return out
 
     def rejected_hashes(self) -> set:
         """Hashes of content refused as invalid: the same bytes again stay refused."""
@@ -242,6 +295,28 @@ def _land(
     return [(key, path, rec)]
 
 
+def landed_id(key: str, landed_hash: str) -> str:
+    """What the same content is compared by: the hash of the landed file and its file name (the last
+    part of the key: no folder, no zip name), so `X_SUBSTITUIDO.zip/X.TXT` still matches `X.zip/X.TXT`
+    but a delivery with another name never does, even if it ends up equal after the masking."""
+    return f"{landed_hash}:{Path(key).name}"
+
+
+def _split_fresh(landed, md5, landed_hashes, exists, result):
+    """(new files, with their `landed_id`) of what `_land` returned; the repeated ones are dropped
+    (their key goes to `result["members"]`)."""
+    fresh, here = [], set()
+    for key, file, rec in landed:
+        lid = landed_id(key, md5(file))
+        if lid in here or any(exists is None or exists(k) for k in landed_hashes.get(lid, ())):
+            result["members"].append(key)
+            _discard(file)
+            continue
+        here.add(lid)
+        fresh.append((key, file, rec, lid))
+    return fresh
+
+
 def _reject(control, result, entry, file_hash, message) -> None:
     path, size, mtime = entry
     result["rejected"].append(f"{path} (md5 {file_hash}): {message}"[:500])
@@ -249,15 +324,26 @@ def _reject(control, result, entry, file_hash, message) -> None:
 
 
 def _one(
-    sftp, upload, control, load, md5, tmpdir, entry, known_hashes, result, root="", rejected=None
-) -> None:
+    sftp, upload, control, load, md5, tmpdir, entry, known_hashes, result, root="", rejected=None,
+    landed_hashes=None, exists=None,
+) -> None:  # fmt: skip
     """Download, mask and land one delivered file; a failure is collected, never raised.
+
+    Two barriers against the same content landing twice: the hash of the delivered file
+    (`known_hashes`; a repeat goes to `result["duplicates"]`), and the hash and name of each file
+    that would land (`landed_hashes`, `landed_id` -> raw keys), whatever the format it came in: a
+    member of two different zips, or a loose .TXT and the same .TXT inside a zip. The masking
+    runs before (the hash is of the landed file); a repeated one only skips the masking record and
+    the upload, and goes to `result["members"]` with the key it would have. When every file of
+    the delivery is repeated the delivery is a `duplicate` in the control. A key only counts while
+    `exists` says it is still in the raw (a file the raw lost lands again).
 
     Nothing of one file may escape: an exception here would drop the whole login in the DAG,
     so the failure goes to `result` and the control instead.
     """
     path, size, mtime = entry
     rejected = set() if rejected is None else rejected
+    landed_hashes = {} if landed_hashes is None else landed_hashes
     try:  # the workdir too: a full disk fails this file, not the login
         with tempfile.TemporaryDirectory(dir=tmpdir) as workdir:
             local = os.path.join(workdir, Path(path).name)
@@ -277,9 +363,16 @@ def _one(
                 _reject(control, result, entry, file_hash, f"{type(error).__name__}: {error}")
                 rejected.add(file_hash)
                 return
-            for key, file, rec in landed:
-                control.mask(key, rec, file_hash, md5(file))
+            fresh = _split_fresh(landed, md5, landed_hashes, exists, result)
+            if landed and not fresh:  # every file of it is in the raw already
+                control.ingest(path, None, size, mtime, file_hash, "duplicate")
+                return
+            landed = []
+            for key, file, rec, lid in fresh:
+                control.mask(key, rec, file_hash, lid.split(":")[0])
                 upload(file, key)
+                landed_hashes.setdefault(lid, []).append(key)
+                landed.append((key, file, rec))
             first = landed[0][0] if landed else None
             control.ingest(path, first, size, mtime, file_hash, "success")
             known_hashes.add(file_hash)
@@ -292,13 +385,32 @@ def _one(
             pass
 
 
-def pending(
+def _moved(control, result, ingested, path, size, mtime, present, folders) -> bool:
+    """Whether the CAIXA moved an ingested file here: counted in `moved`, recorded, not downloaded.
+
+    Moving takes the file out of its origin: if any old path is still listed (a copy), or lies
+    outside the folders listed now (we cannot tell), it goes on to the download and the hash
+    barrier decides."""
+    old = [p for p in ingested.get((Path(path).name, size, mtime), ()) if p != path]
+    here = tuple(f + "/" for f in folders)
+    if not old or any(p in present or not p.startswith(here) for p in old):
+        return False
+    result["moved"].append(f"{path} (de {old[0]})")
+    try:  # a failed row is not counted by ingested(): checked again tomorrow, nothing lost
+        control.ingest(path, None, size, mtime, None, MOVED, f"mesmo arquivo de {old[0]}")
+    except Exception as error:  # noqa: BLE001 — it would drop the login
+        result["errors"].append(f"{path}: {type(error).__name__}: {error}"[:500])
+    return True
+
+
+def pending(  # noqa: C901 - one check after the other, one pass over the listing
     sftp,
     control: Control,
     folders: tuple = (),
     files: tuple = (),
     limit: int = 0,
     root: str = "",
+    redownload: bool = False,
 ) -> tuple[list[tuple[str, int, int]], dict]:
     """The new files of the monitored folders as (path, size, mtime), and the listing warnings.
 
@@ -306,40 +418,52 @@ def pending(
     `root`: for a login jailed (chroot) in a folder, where its `/` sits. `folders`, `files`,
     the lake keys and the control tables use the canonical path (root + server path); only
     the listing goes to the server without `root`.
-    Returns (entries, {"keys", "errors", "unsupported", "duplicates", "rejected"}): only
-    `errors` and `unsupported` are filled here; `_one` fills the rest for each entry.
+    A file with the name, size and mtime of one already ingested under another path (moved by the
+    CAIXA) is not downloaded: it goes to "moved" and gets a `moved` row, so the next run skips it
+    by path. `redownload` turns that off.
+    Returns (entries, {"keys", "errors", "unsupported", "duplicates", "rejected", "moved"}): only
+    `errors`, `unsupported` and `moved` are filled here; `_one` fills the rest for each entry.
     """
     wanted, missing = frozenset(files), set(files)
     seen = set() if wanted else control.ingested()  # forced files skip every check
     if wanted:  # only the folders that hold a forced file
         folders = tuple(f for f in folders if any(w.startswith(f + "/") for w in wanted))
     result = {"keys": [], "errors": [], "unsupported": [], "duplicates": [], "rejected": []}
-    entries = []
-    for folder in folders:
+    result["moved"], result["members"] = [], []
+    listing = []
+    for folder in folders:  # every folder first: a move is only a move if the origin is gone
         try:  # listing first: a vanished folder must not stop the others
-            listed = [(root + p, s, m) for p, s, m in walk(sftp, folder.removeprefix(root) or "/")]
+            listing += [
+                (root + p, s, m) for p, s, m in walk(sftp, folder.removeprefix(root) or "/")
+            ]
         # any error, not only OSError: a dropped session is paramiko's SSHException
         except Exception as error:  # noqa: BLE001
             reason = f"{type(error).__name__}: {error}"
             result["errors"].append(f"{folder}: pasta inexistente ou sem acesso ({reason})"[:500])
+    present = {p for p, _, _ in listing}
+    # no move for forced files, with `redownload`, nor when a folder could not be listed (its
+    # files would look gone)
+    ingested = {} if wanted or redownload or result["errors"] else control.moved_files()
+    entries = []
+    for path, size, mtime in listing:
+        ext = Path(path).suffix.lower()
+        if wanted and path not in wanted:
             continue
-        for path, size, mtime in listed:
-            ext = Path(path).suffix.lower()
-            if wanted and path not in wanted:
-                continue
-            missing.discard(path)
-            if (path, mtime) in seen or ext not in SUPPORTED | UNSUPPORTED:
-                continue
-            if ext in UNSUPPORTED:
-                result["unsupported"].append(path)
-                try:  # not recorded: listed again tomorrow, nothing lost
-                    control.ingest(path, None, size, mtime, None, "unsupported")
-                except Exception as error:  # noqa: BLE001 — it would drop the login
-                    result["errors"].append(f"{path}: {type(error).__name__}: {error}"[:500])
-                continue
-            if limit and len(entries) >= limit:
-                return entries, result
-            entries.append((path, size, mtime))
+        missing.discard(path)
+        if (path, mtime) in seen or ext not in SUPPORTED | UNSUPPORTED:
+            continue
+        if _moved(control, result, ingested, path, size, mtime, present, folders):
+            continue
+        if ext in UNSUPPORTED:
+            result["unsupported"].append(path)
+            try:  # not recorded: listed again tomorrow, nothing lost
+                control.ingest(path, None, size, mtime, None, "unsupported")
+            except Exception as error:  # noqa: BLE001 — it would drop the login
+                result["errors"].append(f"{path}: {type(error).__name__}: {error}"[:500])
+            continue
+        if limit and len(entries) >= limit:
+            return entries, result
+        entries.append((path, size, mtime))
     result["errors"] += [
         f"{path}: não encontrado nas pastas monitoradas" for path in sorted(missing)
     ]

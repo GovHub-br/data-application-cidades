@@ -121,9 +121,37 @@ def test_each_sftp_dbt_source_has_a_contract(tabela):
     [
         _G + "CAIXA_AF_GEHIS_ANDAMENTO_OBRA_M202107.TXT",  # retrato mensal de 6 dígitos
         _G + "ANTERIORES/CAIXA_AF_GEHIS_ANDAMENTO_OBRA_M20250131.TXT",
-        _G + "ANTERIORES/INT055_MinisterioCidades_LIBERACOES_CAIXA_BB_20250318.TXT",
-        _G + "ANTERIORES/INT057_MinisterioCidades_PNHR_BB_EMPREENDIMENTOS_20241129.TXT",
     ],
 )
-def test_rural_history_is_matched(key):
+def test_gehis_history_is_matched(key):
+    """A bronze do GEHIS lê a série toda, inclusive o que está em ANTERIORES/."""
     assert contract.match(key, contract.load())
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        _G + "ANTERIORES/INT055_MinisterioCidades_LIBERACOES_CAIXA_BB_20250318.TXT",
+        _G + "ANTERIORES/INT057_MinisterioCidades_PNHR_BB_EMPREENDIMENTOS_20241129.TXT",
+        _G + "ANTERIORES/INT058_MinisterioCidades_PNHR_BB_PF_20241129.TXT",
+        _G + "ANTERIORES/INT064_MinisterioCidades_PNHR_CAIXA_PF_20241129.TXT",
+        _G + "ANTERIORES/INT065_MinisterioCidades_PNHR_CAIXA_EMPREENDIMENTOS_20241129.TXT",
+    ],
+)
+def test_rural_int_history_is_not_matched(key):
+    """Essas bronzes leem só a remessa mais recente: o histórico de ANTERIORES/ fica na raw."""
+    assert contract.match(key, contract.load()) is None
+
+
+def test_datasets_read_whole_by_the_dbt_carry_the_historico_mark():
+    """Os contratos cuja bronze lê a série inteira (ou um corte fixo) convertem todo arquivo."""
+    marcados = {d.name for d in contract.load() if d.historico}
+    assert marcados == {
+        "andamento_obra_caixa",
+        "rural_portaria_162_2018",
+        "dados_prioritarios_af_caixa",
+        "far_empreendimentos_caixa",
+        "fds_empreendimentos_caixa",
+        "cadunico_familia",
+        "cadunico_pessoa",
+    }

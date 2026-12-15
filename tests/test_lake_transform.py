@@ -1,7 +1,9 @@
 """The hand-uploaded channel (lake_transform_dag): selection, conversion and report, with fakes."""
 
 import io
+import re
 import shutil
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -34,8 +36,8 @@ def legacy(monkeypatch, tmp_path):
     )
 
 
-def keys(legacy, listing, rows=(), **kw):
-    items, result = legacy.select(listing, list(rows), [DS], **kw)
+def keys(legacy, listing, rows=(), dataset=DS, **kw):
+    items, result = legacy.select(listing, list(rows), [dataset], **kw)
     return [i["key"] for i in items], result
 
 
@@ -55,6 +57,7 @@ def test_only_flat_files_of_the_channel_go_to_conversion(legacy):
     assert result["twins"] == 1
 
 
+HISTORICO = replace(DS, historico=True)  # the whole series is converted: no `superseded`
 LANDED = f"{GEFUS}/load_id=20261111T050000Z/D_1.csv"
 
 
@@ -64,9 +67,9 @@ def test_ingested_takes_the_landed_sftp_keys_left_without_a_final_row(legacy):
         obj(older), obj(LANDED, "e1"), obj(f"{GEFUS}/D_1.csv"), obj(f"{SP}/a.csv"),
         obj("snh/raw/sharepoint/Pasta/load_id=20261111T050000Z/D_1.csv"),
     ]  # fmt: skip
-    got, _ = keys(legacy, listing, ingested=True)
+    got, _ = keys(legacy, listing, ingested=True, dataset=HISTORICO)
     assert got == [older, LANDED]
-    got, result = keys(legacy, listing, [row(LANDED, etag="e1")], ingested=True)
+    got, result = keys(legacy, listing, [row(LANDED, etag="e1")], ingested=True, dataset=HISTORICO)
     assert got == [older] and result["unchanged"] == 1
 
 
@@ -104,8 +107,99 @@ def test_a_landed_key_without_contract_stays_in_raw_but_a_flat_one_is_converted(
 
 def test_loads_of_the_same_file_are_not_twins_of_each_other(legacy):
     older = f"{GEFUS}/load_id=20261110T050000Z/D_1.csv"
-    got, result = keys(legacy, [obj(older), obj(LANDED)], ingested=True)
+    got, result = keys(legacy, [obj(older), obj(LANDED)], ingested=True, dataset=HISTORICO)
     assert got == [older, LANDED] and result["twins"] == 0
+
+
+def _load(n, name):
+    return f"{GEFUS}/load_id=2026110{n}T050000Z/{name}"
+
+
+SERIE = replace(DS, file_pattern=re.compile(r"D_\d+\.(csv|txt)"))
+
+
+def serie(legacy, listing, rows=(), dataset=SERIE):
+    items, result = legacy.select(listing, list(rows), [dataset], ingested=True)
+    return [i["key"] for i in items], result
+
+
+def test_a_series_converts_only_the_newest_and_supersedes_the_older_pending(legacy):
+    d1, d2, d3 = _load(1, "D_20260101.csv"), _load(2, "D_20260201.csv"), _load(3, "D_20260301.csv")
+    got, result = serie(legacy, [obj(d3), obj(d1), obj(d2)])
+    assert got == [d3] and sorted(result["superseded"]) == [d1, d2]
+    assert result["superseded_by"][d1] == "D20260301" and result["superseded_final"] == []
+    # the same name delivered again: the newest load wins, as in arquivo_mais_recente.sql
+    again = _load(4, "D_20260301.csv")
+    got, result = serie(legacy, [obj(d3), obj(again)])
+    assert got == [again] and result["superseded"] == [d3]
+
+
+def test_the_extension_does_not_decide_the_newest(legacy):
+    """The dbt compares `.parquet` names: a `.txt` and a `.csv` of the same name tie, the load decides."""
+    old, new = _load(1, "D_20260301.txt"), _load(2, "D_20260301.csv")
+    got, result = serie(legacy, [obj(old), obj(new)], [row(old)])
+    assert got == [new] and result["superseded"] == []
+
+
+def test_the_newest_already_converted_supersedes_every_older_pending(legacy):
+    d1, d2, d3 = _load(1, "D_20260101.csv"), _load(2, "D_20260201.csv"), _load(3, "D_20260301.csv")
+    got, result = serie(legacy, [obj(d1), obj(d2), obj(d3)], [row(d3)])
+    assert got == [] and sorted(result["superseded"]) == [d1, d2] and result["unchanged"] == 1
+    assert sorted(result["superseded_final"]) == [d1, d2]
+    # a pending one newer than the converted one is the item
+    d4 = _load(4, "D_20260401.csv")
+    got, result = serie(legacy, [obj(d1), obj(d3), obj(d4)], [row(d3)])
+    assert got == [d4] and result["superseded"] == [d1] and result["superseded_final"] == []
+
+
+def test_a_dataset_marked_historico_converts_every_file(legacy):
+    d1, d2 = _load(1, "D_20260101.csv"), _load(2, "D_20260201.csv")
+    got, result = serie(legacy, [obj(d1), obj(d2)], dataset=replace(SERIE, historico=True))
+    assert got == [d1, d2] and result["superseded"] == []
+
+
+def test_the_series_of_one_dataset_do_not_supersede_another(legacy):
+    other = replace(SERIE, name="o", file_pattern=re.compile(r"O_\d+\.csv"))
+    d1, o1 = _load(1, "D_20260101.csv"), _load(1, "O_20250101.csv")
+    items, result = legacy.select([obj(d1), obj(o1)], [], [SERIE, other], ingested=True)
+    assert [i["key"] for i in items] == [d1, o1] and result["superseded"] == []
+
+
+def test_the_manual_channel_keeps_every_file(legacy):
+    got, result = keys(legacy, [obj(f"{SP}/D_1.csv"), obj(f"{SP}/D_2.csv")])
+    assert got == [f"{SP}/D_1.csv", f"{SP}/D_2.csv"] and result["superseded"] == []
+
+
+def test_superseded_leave_the_queue_with_a_final_row_and_the_limit_counts_only_items(legacy):
+    from types import SimpleNamespace
+
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    d1, d2, d3 = _load(1, "D_20260101.csv"), _load(2, "D_20260201.csv"), _load(3, "D_20260301.csv")
+    listing = [obj(d1), obj(d2), obj(d3)]
+    lake = SimpleNamespace(hook=FakeS3(), bucket="b")
+    s3 = lake.hook
+    # newest still pending: the older ones only wait, with no final row (it may fail)
+    items, result = legacy.select(listing, [], [SERIE], ingested=True, limit=1)
+    assert [i["key"] for i in items] == [d3] and result["left"] == 0
+    legacy.mark_superseded(lake, result, "run-1")
+    assert legacy.read_rows(s3, "b", legacy.CONTROL_PREFIX) == []
+    # the newest failed: the dispute repeats and nothing is lost
+    items, result = legacy.select(listing, [row(d3, status="error")], [SERIE], ingested=True)
+    assert [i["key"] for i in items] == [d3] and sorted(result["superseded"]) == [d1, d2]
+    # the newest converted: the older ones get the final row
+    items, result = legacy.select(listing, [row(d3)], [SERIE], ingested=True)
+    legacy.mark_superseded(lake, result, "run-2")
+    rows = legacy.read_rows(s3, "b", legacy.CONTROL_PREFIX)
+    assert sorted((r["raw_key"], r["status"], r["error_message"]) for r in rows) == [
+        (d1, "skipped_superseded", "superado por D20260301"),
+        (d2, "skipped_superseded", "superado por D20260301"),
+    ]
+    # next run: they are final rows, nothing superseded is left
+    items, result = legacy.select(listing, [row(d3), *rows], [SERIE], ingested=True)
+    assert items == [] and result["superseded"] == [] and result["unchanged"] == 3
+    body, failed, _ = legacy.report({"keys": [], "superseded": [d1, d2]}, [])
+    assert "Superados por um arquivo mais recente (sem conversão): 2" in body and not failed
 
 
 def test_anything_converted_looks_for_a_converted_among_the_errors(legacy):

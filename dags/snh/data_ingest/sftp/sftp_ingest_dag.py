@@ -50,6 +50,11 @@ def _lake(dry_run: bool):
     )
 
 
+def _as_list(pulled) -> list:
+    """The dicts of an XCom pull of all the mapped tasks: one dict or a list, without None or {}."""
+    return [r for r in ([pulled] if isinstance(pulled, dict) else pulled or []) if r]
+
+
 def _in_raw(lake, key) -> bool:
     """Whether the key the control says was landed still exists in the lake."""
     return bool(key) and lake.hook.check_for_key(key, lake.bucket)
@@ -89,7 +94,10 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
     staging_log, não só o desta run: o que ficou sem converter numa run é pego na seguinte.
     `transform` converte cada arquivo (mesma conversão do canal manual, em
     `plugins/datalake/legacy.py`): o contrato quando existe, a conversão genérica quando não, e o
-    que diverge do contrato vai para a staging marcado `divergent`, só com aviso. O erro de um
+    que diverge do contrato vai para a staging marcado `divergent`, só com aviso. De uma série
+    que o dbt lê só no arquivo mais recente (contrato sem `historico`) só o mais recente é
+    convertido; os pendentes mais antigos ganham a linha final `skipped_superseded` e saem da fila
+    (`list_conversions`). O erro de um
     arquivo não segura o dbt: `anything_converted` dispara o `mcid_cosmos_dag` se algo foi
     convertido.
 
@@ -100,8 +108,9 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
     Params: `dry_run` faz tudo embaixo de `dryrun/`; lê o controle (snh/_controle/) mas não grava,
     não reaproveita a raw, não converte e não dispara o dbt; `limit` lista no máximo N arquivos por login e
     converte no máximo N (0 = sem limite); `files` (caminhos completos no SFTP, ex. "/home/fabrica/GEFUS/x.csv") força
-    só esses, mesmo os já pousados; `redownload` baixa e mascara de novo mesmo com o arquivo já
-    na raw.
+    só esses, mesmo os já pousados (sem baixar de novo o que já está na raw); um arquivo já ingerido
+    com os mesmos bytes sai como duplicado; use `redownload` para pousar de novo. `redownload`
+    baixa e mascara de novo mesmo com o arquivo já na raw e ignora os hashes já conhecidos.
     """
 
     @task(execution_timeout=timedelta(hours=1))
@@ -111,9 +120,10 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
         ctx = get_current_context()
         dry = bool(ctx["params"]["dry_run"])
         forced = tuple(ctx["params"]["files"] or ())
-        check = bool(forced) and not dry and not ctx["params"]["redownload"]
+        redownload = bool(ctx["params"]["redownload"])
+        check = bool(forced) and not dry and not redownload
         result = {"keys": [], "errors": [], "unsupported": [], "duplicates": [], "rejected": []}
-        result["left"] = []
+        result["left"], result["moved"], result["members"] = [], [], []
         # max_active_runs=1: no other run of this DAG uses the folder while it is emptied
         fresh_tmpdir(os.environ.get("LAKE_TMPDIR"), "sftp_ingest_dag")
         real = _lake(False)  # the control is read from the real lake even in the dry run
@@ -135,6 +145,7 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
                         files=files,
                         limit=int(ctx["params"]["limit"] or 0),
                         root=root,
+                        redownload=redownload,
                     )
             except Exception as error:  # noqa: BLE001 — `report` fails the run
                 ti = ctx["ti"]
@@ -153,6 +164,11 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
                     "size": size,
                     "mtime": mtime,
                     "landed": check and _in_raw(real, control.landed(path, mtime, size)),
+                    # a forced file the control lists but the raw lost lands again: its own
+                    # bytes are no duplicate (the same bytes under another path still are)
+                    "ignore_hash": control.lost_hashes(path, lambda k: _in_raw(real, k))
+                    if check
+                    else [],
                 }
                 for path, size, mtime in found
             ]
@@ -168,8 +184,11 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
         ctx["ti"].xcom_push(
             key="known",
             value={
-                "hashes": [] if forced else sorted(control.hashes()),
-                "rejected": [] if forced else sorted(control.rejected_hashes()),
+                # only `redownload` ignores them: a forced file with known bytes is a duplicate
+                "hashes": [] if redownload else sorted(control.hashes()),
+                "rejected": [] if redownload else sorted(control.rejected_hashes()),
+                # masked hash -> raw key: the same content never lands twice (see `_one`)
+                "landed": {} if redownload else control.landed_files(),
             },
         )
         return entries
@@ -184,7 +203,15 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
         path, ti = entry["path"], ctx["ti"]
         real = _lake(False)  # the control is read from the real lake even in the dry run
         control = Control(real.hook, real.bucket, ctx["run_id"], write=not dry)
-        out = {"keys": [], "errors": [], "duplicates": [], "rejected": [], "already": []}
+        out = {
+            "keys": [],
+            "errors": [],
+            "duplicates": [],
+            "rejected": [],
+            "already": [],
+            "members": [],
+            "landed": {},
+        }
         # the raw is the guarantee of no new download: a retry, or a forced file already landed
         if (
             not dry
@@ -198,6 +225,20 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
             os.environ.get("LAKE_TMPDIR"),
             f"sftp_ingest_dag/{hashlib.md5(path.encode(), usedforsecurity=False).hexdigest()}",
         )
+        # what the extract_load before this one landed, by XCom and not by the lake, whose reads
+        # would grow with the run. A retry has no guaranteed order and a pod killed after the
+        # mask loses its hash: the file may land twice, never get lost
+        landed = (
+            {}
+            if ctx["params"]["redownload"]
+            else {k: list(v) for k, v in known.get("landed", {}).items()}
+        )
+        for r in (
+            [] if ctx["params"]["redownload"] else _as_list(ti.xcom_pull(task_ids="extract_load"))
+        ):
+            for lid, keys in (r.get("landed") or {}).items():
+                landed.setdefault(lid, []).extend(keys)
+        before = {k: list(v) for k, v in landed.items()}
         sftp = SFTPHook(ssh_conn_id=entry["conn_id"])
         with sftp.get_managed_conn():
             _one(
@@ -208,11 +249,18 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
                 md5_file,
                 tmpdir,
                 (path, entry["size"], entry["mtime"]),
-                set(known.get("hashes", [])),
+                set(known.get("hashes", [])) - set(entry.get("ignore_hash", [])),
                 out,
                 entry["root"],
                 set(known.get("rejected", [])),
+                landed,
+                lambda key: _in_raw(real, key),
             )
+        out["landed"] = {
+            lid: new
+            for lid, keys in landed.items()
+            if (new := [k for k in keys if k not in before.get(lid, ())])
+        }
         if out["errors"] and ti.try_number <= getattr(ti, "max_tries", 0):
             raise RuntimeError(out["errors"][0])  # only this file is tried again
         return out
@@ -230,6 +278,7 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
         logging.info(
             "[sftp_ingest_dag] list_conversions: %d no canal, %d a converter", total, len(items)
         )
+        legacy.mark_superseded(_lake(False), result, ctx["run_id"])  # they leave the queue
         ctx["ti"].xcom_push(key="result", value=result)
         return items
 
@@ -254,8 +303,8 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
         results = [r for r in results or [] if r]
         lost = len(entries) - len(results)
         for r in results:
-            for name in ("keys", "errors", "duplicates", "rejected", "already"):
-                extracted[name] = [*extracted.get(name, []), *r[name]]
+            for name in ("keys", "errors", "duplicates", "rejected", "already", "members"):
+                extracted[name] = [*extracted.get(name, []), *r.get(name, [])]
         dry = bool(ctx["params"]["dry_run"])
         plan = pull(task_ids="list_conversions", key="result")
         if plan is None and not dry:  # the listing of the conversion failed
@@ -267,11 +316,13 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
         converted = [c for c in converted or [] if c is not None]
         records = [rec for recs in converted for rec in recs]
         if not (
-            lost or any(extracted.values()) or any(plan.get(k) for k in ("keys", "errors", "left"))
+            lost
+            or any(extracted.values())
+            or any(plan.get(k) for k in ("keys", "errors", "left", "superseded_final"))
         ):
             raise AirflowSkipException("nada novo no SFTP: nenhum arquivo, erro ou aviso")
         body, failed, notable = summary(extracted, [], lost)
-        if plan["keys"] or plan.get("errors") or records:
+        if plan["keys"] or plan.get("errors") or plan.get("superseded_final") or records:
             conv_body, conv_failed, conv_notable = legacy.report(
                 plan, records, len(plan["keys"]) - len(converted)
             )
