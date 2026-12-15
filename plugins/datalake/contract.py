@@ -33,6 +33,9 @@ class Dataset:
     reader: Optional[str] = None
     columns: tuple = ()
     aliases: dict = field(default_factory=dict)  # column -> other names it arrived with
+    # a bronze reads the whole series of the dataset, not only the newest file (customProperty
+    # `historico`): the SFTP conversion converts every file of it
+    historico: bool = False
 
     @property
     def folder(self) -> str:
@@ -76,6 +79,7 @@ def load(folder: Path = CONTRACTS) -> list[Dataset]:
                     reader=props.get("reader"),
                     columns=columns,
                     aliases=aliases,
+                    historico=bool(props.get("historico")),
                 )
             )
     if not datasets:  # sem isso, toda entrega vira "uncataloged" e a DAG fica verde

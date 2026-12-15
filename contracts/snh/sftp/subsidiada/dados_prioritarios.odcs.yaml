@@ -27,6 +27,8 @@ schema:
     value: \d{6}_SNH_PMCMV_DADOS_PRIORITARIOS_AF_CAIXA\.csv
   - property: load_type
     value: full
+  - property: historico
+    value: true
   - property: dag
     value: sftp_ingest_dag
   - property: dbt_tables

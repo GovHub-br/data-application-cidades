@@ -288,8 +288,10 @@ def summary(extracted: dict, records: list[dict], lost: int = 0) -> tuple[str, b
     for title, items in (
         ("Erros na extração (arquivo não pousou)", extracted.get("errors")),
         ("Formato sem suporte (ficou no SFTP)", extracted.get("unsupported")),
-        ("Duplicados (mesmo conteúdo já ingerido)", extracted.get("duplicates")),
+        ("Arquivos duplicados (SFTP: mesmo conteúdo já ingerido)", extracted.get("duplicates")),
+        ("Membros duplicados (já na raw, não gravados)", extracted.get("members")),
         ("Já na raw (não baixado de novo)", extracted.get("already")),  # informative
+        ("Já ingeridos em outra pasta (sem download)", extracted.get("moved")),  # informative
         ("Ficaram para a próxima execução (limite de tasks)", extracted.get("left")),
         # not a failure: the file waits for the CAIXA, recorded with its hash in the control
         ("Recusados por conteúdo inválido (pedir reenvio à CAIXA)", extracted.get("rejected")),

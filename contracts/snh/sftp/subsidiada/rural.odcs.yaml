@@ -21,7 +21,7 @@ schema:
     o histórico está em GEFUS/ANTERIORES/ e na staging antiga. Colunas da remessa INT055_MinisterioCidades_LIBERACOES_CAIXA_BB_20250318.TXT.'
   customProperties:
   - property: path
-    value: snh/staging/sftp/fabrica/GEFUS*/INT055_MinisterioCidades_LIBERACOES_CAIXA_BB_*.parquet
+    value: snh/staging/sftp/fabrica/GEFUS/INT055_MinisterioCidades_LIBERACOES_CAIXA_BB_*.parquet
   - property: file_pattern
     value: INT055_MinisterioCidades_LIBERACOES_CAIXA_BB_\d{8}\.TXT
   - property: load_type
@@ -48,7 +48,7 @@ schema:
     o histórico está em GEFUS/ANTERIORES/ e na staging antiga. Colunas da remessa INT057_MinisterioCidades_PNHR_BB_EMPREENDIMENTOS_20241129.TXT.'
   customProperties:
   - property: path
-    value: snh/staging/sftp/fabrica/GEFUS*/INT057_MinisterioCidades_PNHR_BB_EMPREENDIMENTOS_*.parquet
+    value: snh/staging/sftp/fabrica/GEFUS/INT057_MinisterioCidades_PNHR_BB_EMPREENDIMENTOS_*.parquet
   - property: file_pattern
     value: INT057_MinisterioCidades_PNHR_BB_EMPREENDIMENTOS_\d{8}\.TXT
   - property: load_type
@@ -147,7 +147,7 @@ schema:
     o histórico está em GEFUS/ANTERIORES/ e na staging antiga. Colunas da remessa INT065_MinisterioCidades_PNHR_CAIXA_EMPREENDIMENTOS_20241129.TXT.'
   customProperties:
   - property: path
-    value: snh/staging/sftp/fabrica/GEFUS*/INT065_MinisterioCidades_PNHR_CAIXA_EMPREENDIMENTOS_*.parquet
+    value: snh/staging/sftp/fabrica/GEFUS/INT065_MinisterioCidades_PNHR_CAIXA_EMPREENDIMENTOS_*.parquet
   - property: file_pattern
     value: INT065_MinisterioCidades_PNHR_CAIXA_EMPREENDIMENTOS_\d{8}\.TXT
   - property: load_type
@@ -244,7 +244,7 @@ schema:
     remessa; a bronze lê só a mais recente.'
   customProperties:
   - property: path
-    value: snh/staging/sftp/fabrica/GEFUS*/INT058_MinisterioCidades_PNHR_BB_PF_*.parquet
+    value: snh/staging/sftp/fabrica/GEFUS/INT058_MinisterioCidades_PNHR_BB_PF_*.parquet
   - property: file_pattern
     value: INT058_MinisterioCidades_PNHR_BB_PF_\d{8}(_CONTINGENCIA)?\.TXT
   - property: load_type
@@ -344,7 +344,7 @@ schema:
     por remessa; a bronze lê só a mais recente.'
   customProperties:
   - property: path
-    value: snh/staging/sftp/fabrica/GEFUS*/INT064_MinisterioCidades_PNHR_CAIXA_PF_*.parquet
+    value: snh/staging/sftp/fabrica/GEFUS/INT064_MinisterioCidades_PNHR_CAIXA_PF_*.parquet
   - property: file_pattern
     value: INT064_MinisterioCidades_PNHR_CAIXA_PF_\d{8}(_CONTINGENCIA)?\.TXT
   - property: load_type
@@ -457,6 +457,8 @@ schema:
     value: CAIXA_AF_GEHIS_ANDAMENTO_OBRA_M\d{6,8}\.(TXT|txt)
   - property: load_type
     value: full
+  - property: historico
+    value: true
   - property: dag
     value: sftp_ingest_dag
   - property: dbt_tables
@@ -485,6 +487,8 @@ schema:
     value: Anexo_Portaria MCidades.*162.*\.xlsx
   - property: load_type
     value: full
+  - property: historico
+    value: true
   - property: dag
     value: sftp_ingest_dag
   - property: dbt_tables

@@ -26,6 +26,8 @@ schema:
     value: INT059_MinisterioCidades_FDS_CAIXA_EMPREENDIMENTOS_\d{8}\.TXT
   - property: load_type
     value: full
+  - property: historico
+    value: true
   - property: dag
     value: sftp_ingest_dag
   - property: dbt_tables

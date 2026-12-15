@@ -54,7 +54,7 @@ class FakeControl:
     def __init__(self, events, seen=(), hashes=(), rejected=()):
         self.events, self.seen, self.known = events, set(seen), set(hashes)
         self.refused = set(rejected)
-        self.rows, self.hashed = [], []
+        self.rows, self.hashed, self.masked = [], [], []
 
     def ingested(self):
         return self.seen
@@ -65,11 +65,15 @@ class FakeControl:
     def rejected_hashes(self):
         return self.refused
 
+    def moved_files(self):
+        return {}
+
     def ingest(self, path, key, size, mtime, file_hash, status, error=None):
         self.rows.append((path, key, status))
         self.hashed.append((path, file_hash, status))
 
     def mask(self, key, rec, source_hash, landed_hash):
+        self.masked.append(landed_hash)
         self.events.append(("mask", key, rec["status"]))
 
 
@@ -81,17 +85,33 @@ def sftp_mod(monkeypatch):
 
 
 def extract(
-    mod, sftp, upload, control, load, md5, tmpdir=None, limit=0, folders=(), files=(), root=""
-):
+    mod, sftp, upload, control, load, md5, tmpdir=None, limit=0, folders=(), files=(), root="",
+    redownload=False, known_landed=None,
+):  # fmt: skip
     """`pending` and then `_one` for each entry: what list_files and ingest do, in one process."""
-    entries, result = mod.pending(sftp, control, folders, files, limit, root)
-    known, rejected = (set(), set()) if files else (control.hashes(), control.rejected_hashes())
+    entries, result = mod.pending(sftp, control, folders, files, limit, root, redownload)
+    known, rejected = (
+        (set(), set()) if redownload else (control.hashes(), control.rejected_hashes())
+    )
     for entry in entries:
-        mod._one(sftp, upload, control, load, md5, tmpdir, entry, known, result, root, rejected)
+        mod._one(
+            sftp,
+            upload,
+            control,
+            load,
+            md5,
+            tmpdir,
+            entry,
+            known,
+            result,
+            root,
+            rejected,
+            known_landed,
+        )
     return result
 
 
-def run(mod, files, force=(), **control):
+def run(mod, files, force=(), redownload=False, known_landed=None, **control):
     from scripts.lake_utils import md5_file
 
     events, landed = [], {}
@@ -104,8 +124,9 @@ def run(mod, files, force=(), **control):
     ctl = FakeControl(events, **control)
     sftp = FakeSftp(files)
     result = extract(
-        mod, sftp, upload, ctl, LOAD, md5_file, folders=("/home/fabrica/GEFUS",), files=force
-    )
+        mod, sftp, upload, ctl, LOAD, md5_file, folders=("/home/fabrica/GEFUS",), files=force,
+        redownload=redownload, known_landed=known_landed,
+    )  # fmt: skip
     return result, landed, events, ctl, sftp
 
 
@@ -159,6 +180,7 @@ def test_files_forces_only_those_even_if_already_landed(sftp_mod):
         sftp_mod,
         files,
         force=(seen, "/home/fabrica/GEFUS/nao_existe.csv"),
+        redownload=True,
         seen={(seen, 100)},
         hashes={hashlib.md5(files[seen]).hexdigest()},
     )
@@ -167,6 +189,213 @@ def test_files_forces_only_those_even_if_already_landed(sftp_mod):
     assert result["errors"] == [
         "/home/fabrica/GEFUS/nao_existe.csv: não encontrado nas pastas monitoradas"
     ]
+
+
+def test_files_without_redownload_sends_a_known_file_out_as_a_duplicate(sftp_mod):
+    import hashlib
+
+    seen = "/home/fabrica/GEFUS/visto.csv"
+    files = {seen: b"A;B\n1;2\n"}
+    known = {hashlib.md5(files[seen]).hexdigest()}
+    result, landed, _, ctl, _ = run(sftp_mod, files, force=(seen,), hashes=known)
+    assert result["duplicates"] == [seen] and not landed and not result["keys"]
+    result, landed, _, _, _ = run(sftp_mod, files, force=(seen,), redownload=True, hashes=known)
+    assert result["keys"] and landed
+
+
+def _zip(**members) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, content in members.items():
+            z.writestr(name, content)
+    return buf.getvalue()
+
+
+A, B = b"A;B\n1;2\n", b"A;B\n3;4\n"
+G = "/home/fabrica/GEFUS/"
+
+
+def test_two_different_zips_with_the_same_member_land_it_once(sftp_mod):
+    files = {
+        G + "a.zip": _zip(**{"x.csv": A, "nota.csv": b"X;Y\n1;1\n"}),
+        G + "b.zip": _zip(**{"x.csv": A, "nota.csv": b"X;Y\n2;2\n"}),
+    }
+    result, landed, events, ctl, _ = run(sftp_mod, files, known_landed={})
+    base = f"snh/raw/sftp/fabrica/GEFUS/load_id={LOAD}"
+    assert f"{base}/a.zip/x.csv" in landed and f"{base}/b.zip/x.csv" not in landed
+    assert f"{base}/b.zip/nota.csv" in landed  # the member that differs still lands
+    assert result["members"] == [f"{base}/b.zip/x.csv"] and len(ctl.masked) == 3
+
+
+def test_a_loose_file_and_the_same_file_in_a_zip_land_once(sftp_mod):
+    files = {G + "a.csv": A, G + "b.zip": _zip(**{"a.csv": A})}
+    result, landed, _, ctl, _ = run(sftp_mod, files, known_landed={})
+    assert list(landed) == [f"snh/raw/sftp/fabrica/GEFUS/load_id={LOAD}/a.csv"]
+    assert len(result["members"]) == 1 and ctl.rows[-1][2] == "duplicate"
+
+
+def test_a_zip_with_a_new_member_and_a_repeated_one_lands_only_the_new(sftp_mod):
+    files = {G + "a.csv": A, G + "b.zip": _zip(**{"a.csv": A, "n.csv": B})}
+    result, landed, _, ctl, _ = run(sftp_mod, files, known_landed={})
+    base = f"snh/raw/sftp/fabrica/GEFUS/load_id={LOAD}"
+    assert sorted(landed) == [f"{base}/a.csv", f"{base}/b.zip/n.csv"]
+    assert result["members"] == [f"{base}/b.zip/a.csv"]
+    assert ctl.rows[-1] == (G + "b.zip", f"{base}/b.zip/n.csv", "success")
+
+
+def test_the_same_content_with_another_file_name_lands_both(sftp_mod):
+    files = {G + "a.zip": _zip(**{"a.csv": A}), G + "b.zip": _zip(**{"b.csv": A})}
+    result, landed, _, _, _ = run(sftp_mod, files, known_landed={})
+    assert len(landed) == 2 and result["members"] == []
+
+
+def test_a_hash_whose_raw_key_is_gone_lands_again_and_redownload_ignores_them(sftp_mod):
+    import hashlib
+
+    known = {f"{hashlib.md5(A).hexdigest()}:a.csv": ["snh/raw/velha"]}
+    _, landed, _, _, _ = run(sftp_mod, {G + "a.csv": A}, known_landed=dict(known))
+    assert not landed  # no `exists`: the hash stands
+    _, landed, _, _, _ = run(
+        sftp_mod, {G + "a.csv": A}, known_landed={}
+    )  # redownload: the DAG sends none
+    assert landed
+
+
+def test_the_masking_log_gives_the_landed_ids_of_the_load_id_keys_only(sftp_mod):
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    s3 = FakeS3()
+    rec = {"masked_columns": [], "registros_total": 1, "registros_alterados": 0, "status": "masked"}
+    k1 = f"snh/raw/sftp/fabrica/GEFUS/load_id={LOAD}/k1.csv"
+    k2 = "snh/raw/sftp/fabrica/GEFUS/k2.csv"  # flat legacy key: it can be rewritten, it does not count
+    sftp_mod.Control(s3, "bucket", "run1").mask(k1, rec, "src", "h1")
+    sftp_mod.Control(s3, "bucket", "run2").mask(k2, rec, "src", "h2")
+    assert sftp_mod.Control(s3, "bucket", "run2").landed_files() == {"h1:k1.csv": [k1]}
+
+
+def _moved_world(sftp_mod, size_delta=0):
+    """A control that already ingested ANTERIORES/m.csv; the CAIXA now lists it in GEFUS/."""
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    s3 = FakeS3()
+    old = "/home/fabrica/GEFUS/ANTERIORES/m.csv"
+    sftp_mod.Control(s3, "bucket", "run0").ingest(
+        old, "snh/raw/x", len(A) + size_delta, 100, "hm", "success"
+    )
+    return s3, old
+
+
+def _again(sftp_mod, s3, run, redownload=False, files=None):
+    from scripts.lake_utils import md5_file
+
+    sftp = FakeSftp(files or {"/home/fabrica/GEFUS/m.csv": A})
+    ctl = sftp_mod.Control(s3, "bucket", run)
+    result = extract(
+        sftp_mod, sftp, lambda f, k: None, ctl, LOAD, md5_file,
+        folders=("/home/fabrica/GEFUS",), redownload=redownload,
+    )  # fmt: skip
+    return result, sftp
+
+
+def test_a_file_moved_to_another_folder_is_not_downloaded_and_the_next_run_skips_it(sftp_mod):
+    s3, old = _moved_world(sftp_mod)
+    result, sftp = _again(sftp_mod, s3, "run1")
+    assert sftp.downloads == [] and not result["keys"]
+    assert result["moved"] == [f"/home/fabrica/GEFUS/m.csv (de {old})"]
+    rows = sftp_mod.Control(s3, "bucket", "run2")
+    assert ("/home/fabrica/GEFUS/m.csv", 100) in rows.ingested()  # `moved` counts as ingested
+    result, sftp = _again(sftp_mod, s3, "run2")
+    assert sftp.downloads == [] and result["moved"] == []  # skipped by path now
+
+
+def test_a_copy_whose_origin_is_still_listed_is_downloaded_not_moved(sftp_mod):
+    s3, old = _moved_world(sftp_mod)
+    files = {"/home/fabrica/GEFUS/m.csv": A, old: A}  # the origin stays: it is a copy
+    result, sftp = _again(sftp_mod, s3, "run1", files=files)
+    assert "/home/fabrica/GEFUS/m.csv" in sftp.downloads and result["moved"] == []
+
+
+def test_a_forced_moved_file_is_downloaded_and_the_hash_barrier_decides(sftp_mod):
+    from scripts.lake_utils import md5_file
+
+    s3, _ = _moved_world(sftp_mod)
+    sftp = FakeSftp({"/home/fabrica/GEFUS/m.csv": A})
+    ctl = sftp_mod.Control(s3, "bucket", "run1")
+    result = extract(
+        sftp_mod, sftp, lambda f, k: None, ctl, LOAD, md5_file,
+        folders=("/home/fabrica/GEFUS",), files=("/home/fabrica/GEFUS/m.csv",),
+    )  # fmt: skip
+    assert sftp.downloads == ["/home/fabrica/GEFUS/m.csv"] and result["moved"] == []
+    assert result["keys"]  # the origin hash is not A's: the barrier lets it land
+
+
+def test_same_name_and_mtime_with_another_size_is_downloaded(sftp_mod):
+    s3, _ = _moved_world(sftp_mod, size_delta=1)
+    result, sftp = _again(sftp_mod, s3, "run1")
+    assert sftp.downloads == ["/home/fabrica/GEFUS/m.csv"] and result["moved"] == []
+
+
+def test_redownload_downloads_a_moved_file_and_the_listing_names_it(sftp_mod):
+    s3, _ = _moved_world(sftp_mod)
+    result, sftp = _again(sftp_mod, s3, "run1", redownload=True)
+    assert sftp.downloads == ["/home/fabrica/GEFUS/m.csv"] and result["moved"] == []
+    body, _, _ = __import__("plugins.datalake.tasks", fromlist=["x"]).summary(
+        {"keys": [], "moved": ["/p (de /q)"]}, []
+    )
+    assert "Já ingeridos em outra pasta (sem download): 1" in body
+
+
+def test_extract_load_with_the_real_one_lands_the_new_member_and_lists_the_repeated(
+    dag, monkeypatch
+):
+    import hashlib
+
+    from plugins.datalake import sftp as sftp_plugin
+
+    old, new = b"A;B\n1;2\n", b"A;B\n3;4\n"
+    base = "snh/raw/sftp/fabrica/GEFUS/load_id=20261201T000000Z/z.zip"
+    uploaded, rows = [], []
+
+    def fake_land(local, name, folder, load, workdir):
+        out = []
+        for member, content in (("old.csv", old), ("new.csv", new)):
+            path = f"{workdir}/{member}"
+            Path(path).write_bytes(content)
+            out.append((f"{base}/{member}", path, {"status": "masked"}))
+        return out
+
+    class Sftp(dag.mod.SFTPHook):
+        def retrieve_file(self, path, local):
+            Path(local).write_bytes(b"zip bytes")
+
+    class Ctl:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def landed_in_run(self, path, mtime):
+            return False
+
+        def ingest(self, *row):
+            rows.append(row)
+
+        def mask(self, key, rec, source_hash, landed_hash):
+            pass
+
+    lake = SimpleNamespace(
+        hook=SimpleNamespace(check_for_key=lambda k, b: True),
+        bucket="b",
+        upload_arquivo=lambda f, k: uploaded.append(k),
+    )
+    monkeypatch.setattr(sftp_plugin, "_land", fake_land)
+    dag.mod._one = sftp_plugin._one
+    dag.mod.SFTPHook, dag.mod.Control, dag.mod._lake = Sftp, Ctl, lambda dry: lake
+    known = {f"{hashlib.md5(old).hexdigest()}:old.csv": ["snh/raw/earlier/old.csv"]}
+    dag.pulled = {("list_files", "known"): {"hashes": [], "rejected": [], "landed": known}}
+    out = task_of(dag, "extract_load")(entry())
+    assert uploaded == [f"{base}/new.csv"] and out["members"] == [f"{base}/old.csv"]
+    assert out["keys"] == [f"{base}/new.csv"] and not out["errors"]
+    assert list(out["landed"]) == [f"{hashlib.md5(new).hexdigest()}:new.csv"]
+    assert rows[-1][5] == "success"
 
 
 def test_files_does_not_open_the_gate_once_every_forced_file_is_found(sftp_mod):
@@ -509,6 +738,7 @@ def test_forcing_a_file_skips_the_refusal(sftp_mod):
         sftp_mod,
         {"/home/fabrica/GEFUS/B.csv": good},
         force=("/home/fabrica/GEFUS/B.csv",),
+        redownload=True,
         rejected={hashlib.md5(good).hexdigest()},
     )
     assert landed and not result["rejected"]
@@ -527,7 +757,7 @@ def test_bytes_that_landed_after_a_refusal_are_a_duplicate_not_rejected(sftp_mod
         "/home/fabrica/GEFUS/A.csv", None, 14, 100, hashlib.md5(good).hexdigest(), "rejected"
     )
 
-    def again_run(run_id, files, force=()):
+    def again_run(run_id, files, force=(), redownload=False):
         ctl = sftp_mod.Control(s3, "bucket", run_id)
         folders = ("/home/fabrica/GEFUS",)
         return extract(
@@ -539,13 +769,16 @@ def test_bytes_that_landed_after_a_refusal_are_a_duplicate_not_rejected(sftp_mod
             md5_file,
             folders=folders,
             files=force,
+            redownload=redownload,
         )
 
-    forced = again_run("run2", {"/home/fabrica/GEFUS/A.csv": good}, ("/home/fabrica/GEFUS/A.csv",))
+    one = ("/home/fabrica/GEFUS/A.csv",)
+    assert again_run("run2", {one[0]: good}, one)["rejected"]  # `files` alone: still refused
+    forced = again_run("run2", {"/home/fabrica/GEFUS/A.csv": good}, one, redownload=True)
     assert forced["keys"]
-    files = {"/home/fabrica/GEFUS/A.csv": good, "/home/fabrica/GEFUS/NOVO/A.csv": good}
+    files = {"/home/fabrica/GEFUS/A.csv": good, "/home/fabrica/GEFUS/NOVO/B.csv": good}
     again = again_run("run3", files)
-    assert again["duplicates"] == ["/home/fabrica/GEFUS/NOVO/A.csv"] and not again["rejected"]
+    assert again["duplicates"] == ["/home/fabrica/GEFUS/NOVO/B.csv"] and not again["rejected"]
 
 
 def test_control_keeps_rejected_apart_and_skips_them_by_path_and_mtime(sftp_mod):
@@ -725,14 +958,14 @@ def test_landed_in_run_reads_only_the_object_of_the_run(sftp_mod):
 
 
 @pytest.fixture
-def dag(monkeypatch):
+def dag(monkeypatch):  # noqa: C901 - the fakes of the tasks live inside it
     from datetime import datetime, timezone
 
     from dags.snh.data_ingest.sftp import sftp_ingest_dag as mod
 
     state = SimpleNamespace(
         downloads=[], in_run=False, params={}, pulled={}, fail=False, try_number=1, max_tries=1,
-        pushed={}, in_control=False, in_lake=False, found=[],
+        pushed={}, in_control=False, in_lake=False, found=[], lost=[], known_seen=None, landed_seen=None,
     )  # fmt: skip
 
     class Sftp:
@@ -758,9 +991,30 @@ def dag(monkeypatch):
         def hashes(self):
             return set()
 
+        def lost_hashes(self, path, in_raw):
+            return state.lost
+
+        def landed_files(self):
+            return {"hm": ["k0"]}
+
         rejected_hashes = hashes
 
-    def one(sftp, upload, control, load, md5, tmpdir, entry, known, result, root="", rejected=None):
+    def one(
+        sftp,
+        upload,
+        control,
+        load,
+        md5,
+        tmpdir,
+        entry,
+        known,
+        result,
+        root="",
+        rejected=None,
+        landed=None,
+        exists=None,
+    ):
+        state.known_seen, state.landed_seen = known, landed
         sftp.retrieve_file(entry[0], "")
         result["errors" if state.fail else "keys"].append(entry[0])
 
@@ -768,7 +1022,9 @@ def dag(monkeypatch):
         ti = SimpleNamespace(
             try_number=state.try_number,
             max_tries=state.max_tries,
-            xcom_pull=lambda task_ids, key="return_value": state.pulled.get((task_ids, key)),
+            xcom_pull=lambda task_ids, key="return_value", map_indexes=None: state.pulled.get(
+                (task_ids, key)
+            ),
             xcom_push=lambda key, value: state.pushed.__setitem__(key, value),
         )
         return {
@@ -903,6 +1159,101 @@ def test_report_fails_when_list_files_failed_even_with_an_empty_result(dag):
         task_of(dag, "report")([], [])
 
 
+def test_a_forced_file_the_raw_lost_lands_again_but_its_bytes_elsewhere_stay_duplicates(dag):
+    dag.params = {"files": ["/home/fabrica/GEFUS/A.csv"]}
+    dag.found = [("/home/fabrica/GEFUS/A.csv", 1, 100)]
+    dag.lost = ["h1"]
+    [e] = task_of(dag, "list_files")()
+    assert e["ignore_hash"] == ["h1"]
+    dag.pulled = {("list_files", "known"): {"hashes": ["h1", "h9"], "rejected": []}}
+    task_of(dag, "extract_load")(e)
+    assert dag.known_seen == {"h9"}  # a copy under another path still is a duplicate
+    dag.params = {}
+    assert all(e["ignore_hash"] == [] for e in task_of(dag, "list_files")())
+
+
+def test_extract_load_adds_what_the_earlier_ones_landed_and_redownload_sends_none(dag):
+    dag.pulled = {
+        ("list_files", "known"): {"hashes": [], "rejected": [], "landed": {"h1:a": ["k1"]}}
+    }
+    task_of(dag, "extract_load")(entry())
+    assert dag.landed_seen == {"h1:a": ["k1"]}  # nothing pulled yet
+    dag.pulled[("extract_load", "return_value")] = [{"landed": {"h2:b": ["k2"]}}, None, {}]
+    task_of(dag, "extract_load")(entry())
+    assert dag.landed_seen == {"h1:a": ["k1"], "h2:b": ["k2"]}
+    dag.pulled[("extract_load", "return_value")] = {"landed": {"h1:a": ["k3"]}}  # a single dict
+    task_of(dag, "extract_load")(entry())
+    assert dag.landed_seen == {"h1:a": ["k1", "k3"]}
+    dag.params = {"redownload": True}
+    task_of(dag, "extract_load")(entry())
+    assert dag.landed_seen == {}
+    dag.params = {}
+    task_of(dag, "list_files")()
+    assert dag.pushed["known"]["landed"] == {"hm": ["k0"]}
+    dag.params = {"redownload": True}
+    task_of(dag, "list_files")()
+    assert dag.pushed["known"]["landed"] == {}
+
+
+def test_control_lost_hashes_are_the_ones_of_the_path_missing_from_the_raw(sftp_mod):
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    s3 = FakeS3()
+    for run, row in enumerate(
+        [
+            ("/p/A.csv", "k/a1", "h1", "success"),  # gone from the raw
+            ("/p/A.csv", "k/a2", "h2", "success"),  # still there
+            ("/p/B.csv", "k/b", "h3", "success"),  # another path, gone
+            ("/p/C.csv", "k/c", "h2", "success"),  # a copy of h2
+            ("/p/A.csv", None, "h4", "duplicate"),
+        ]
+    ):  # one run each: a row per path and run
+        path, key, file_hash, status = row
+        sftp_mod.Control(s3, "bucket", f"run{run}").ingest(path, key, 1, 100, file_hash, status)
+    ctl = sftp_mod.Control(s3, "bucket", "read")
+    assert ctl.lost_hashes("/p/A.csv", lambda k: k == "k/a2") == ["h1"]
+    assert ctl.lost_hashes("/p/A.csv", lambda k: k == "k/c") == ["h1"]
+    assert ctl.lost_hashes("/p/A.csv", lambda k: False) == ["h1", "h2"]
+
+
+def test_known_hashes_go_empty_only_with_redownload(dag):
+    class Ctl:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def landed(self, path, mtime, size):
+            return None
+
+        def lost_hashes(self, path, in_raw):
+            return []
+
+        def landed_files(self):
+            return {}
+
+        def hashes(self):
+            return {"h1"}
+
+        def rejected_hashes(self):
+            return {"h2"}
+
+    dag.mod.Control = Ctl
+    dag.found = [("/home/fabrica/GEFUS/A.csv", 1, 100)]
+    for params, known in (
+        (
+            {"files": ["/home/fabrica/GEFUS/A.csv"]},
+            {"hashes": ["h1"], "rejected": ["h2"], "landed": {}},
+        ),
+        (
+            {"files": ["/home/fabrica/GEFUS/A.csv"], "redownload": True},
+            {"hashes": [], "rejected": [], "landed": {}},
+        ),
+        ({}, {"hashes": ["h1"], "rejected": ["h2"], "landed": {}}),
+    ):
+        dag.params = params
+        task_of(dag, "list_files")()
+        assert dag.pushed["known"] == known
+
+
 def test_a_forced_file_missing_from_the_lake_is_downloaded_not_marked_landed(dag):
     dag.params = {"files": ["/home/fabrica/GEFUS/A.csv"]}
     dag.found = [("/home/fabrica/GEFUS/A.csv", 1, 100)]
@@ -924,3 +1275,42 @@ def test_list_files_returns_at_most_max_files_and_says_how_many_are_left(dag):
     pulled(dag, entries[:1], {"keys": []}, result)
     done = {"keys": [], "errors": [], "duplicates": [], "rejected": [], "already": []}
     task_of(dag, "report")([done], [])  # not a failure
+
+
+def test_report_skips_when_the_only_news_are_superseded_waiting_for_a_pending_newest(dag):
+    waiting = {"keys": [], "superseded": ["k"], "superseded_final": []}
+    pulled(dag, [], waiting)
+    with pytest.raises(dag.mod.AirflowSkipException):
+        task_of(dag, "report")([], [])
+    pulled(dag, [], {**waiting, "superseded_final": ["k"]})
+    task_of(dag, "report")([], [])  # a final row was written: worth a line in the log
+
+
+def test_lost_hashes_follow_the_origin_of_a_moved_file(sftp_mod):
+    s3, _ = _moved_world(sftp_mod)  # the origin landed as snh/raw/x with hash "hm"
+    result, _ = _again(sftp_mod, s3, "run1")  # `_moved` records the real row for the new path
+    assert result["moved"]
+    new = "/home/fabrica/GEFUS/m.csv"
+    ctl = sftp_mod.Control(s3, "bucket", "run2")
+    assert ctl.lost_hashes(new, lambda key: False) == ["hm"]  # the raw lost the origin key
+    assert ctl.lost_hashes(new, lambda key: key == "snh/raw/x") == []
+
+
+class FailingSftp(FakeSftp):
+    def list_directory_with_attr(self, folder):
+        if folder.endswith("SUMIU"):
+            raise OSError("no such folder")
+        return super().list_directory_with_attr(folder)
+
+
+def test_a_listing_failure_turns_moved_off(sftp_mod):
+    from scripts.lake_utils import md5_file
+
+    s3, _ = _moved_world(sftp_mod)
+    sftp = FailingSftp({"/home/fabrica/GEFUS/m.csv": A})
+    result = extract(
+        sftp_mod, sftp, lambda f, k: None, sftp_mod.Control(s3, "bucket", "r1"), LOAD, md5_file,
+        folders=("/home/fabrica/GEFUS", "/home/fabrica/SUMIU"),
+    )  # fmt: skip
+    assert result["moved"] == [] and result["errors"]
+    assert "/home/fabrica/GEFUS/m.csv" in sftp.downloads
