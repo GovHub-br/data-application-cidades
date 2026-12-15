@@ -1,9 +1,10 @@
-"""The new SFTP ingestion (plugins/datalake): extract, transform and report, with fakes."""
+"""The new SFTP ingestion (plugins/datalake): pending, _one, transform and report, with fakes."""
 
 import io
 import re
 import stat
 import zipfile
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -79,6 +80,17 @@ def sftp_mod(monkeypatch):
     )
 
 
+def extract(
+    mod, sftp, upload, control, load, md5, tmpdir=None, limit=0, folders=(), files=(), root=""
+):
+    """`pending` and then `_one` for each entry: what list_files and ingest do, in one process."""
+    entries, result = mod.pending(sftp, control, folders, files, limit, root)
+    known, rejected = (set(), set()) if files else (control.hashes(), control.rejected_hashes())
+    for entry in entries:
+        mod._one(sftp, upload, control, load, md5, tmpdir, entry, known, result, root, rejected)
+    return result
+
+
 def run(mod, files, force=(), **control):
     from scripts.lake_utils import md5_file
 
@@ -91,8 +103,8 @@ def run(mod, files, force=(), **control):
 
     ctl = FakeControl(events, **control)
     sftp = FakeSftp(files)
-    result = mod.extract(
-        sftp, upload, ctl, LOAD, md5_file, folders=("/home/fabrica/GEFUS",), files=force
+    result = extract(
+        mod, sftp, upload, ctl, LOAD, md5_file, folders=("/home/fabrica/GEFUS",), files=force
     )
     return result, landed, events, ctl, sftp
 
@@ -190,7 +202,7 @@ def test_a_missing_folder_is_an_error_and_the_others_go_on(sftp_mod):
     sftp.list_directory_with_attr = listing
     ctl = FakeControl([])
     folders = ("/home/sumiu", "/home/fabrica/GEFUS")
-    result = sftp_mod.extract(sftp, lambda f, k: None, ctl, LOAD, md5_file, folders=folders)
+    result = extract(sftp_mod, sftp, lambda f, k: None, ctl, LOAD, md5_file, folders=folders)
     [error] = result["errors"]
     assert error.startswith("/home/sumiu: pasta inexistente")
     assert result["keys"] == [f"snh/raw/sftp/fabrica/GEFUS/load_id={LOAD}/X.csv"]
@@ -198,7 +210,7 @@ def test_a_missing_folder_is_an_error_and_the_others_go_on(sftp_mod):
 
 def test_a_dropped_session_while_listing_keeps_what_landed(sftp_mod):
     """Sessão SSH que cai vira SSHException no paramiko, que não é OSError: escapando do
-    `extract`, as chaves que a pasta anterior já pousou nunca chegariam ao `transform`."""
+    `pending`, a listagem das outras pastas se perderia e o login inteiro cairia."""
     import paramiko
     from scripts.lake_utils import md5_file
 
@@ -217,8 +229,8 @@ def test_a_dropped_session_while_listing_keeps_what_landed(sftp_mod):
 
     sftp.list_directory_with_attr = listing
     folders = ("/home/fabrica/Analise_SNH", "/home/fabrica/GEFUS")
-    result = sftp_mod.extract(
-        sftp, lambda f, k: None, FakeControl([]), LOAD, md5_file, folders=folders
+    result = extract(
+        sftp_mod, sftp, lambda f, k: None, FakeControl([]), LOAD, md5_file, folders=folders
     )
     assert result["keys"] == [f"snh/raw/sftp/fabrica/Analise_SNH/load_id={LOAD}/a.csv"]
     [error] = result["errors"]
@@ -327,24 +339,43 @@ KEY = f"snh/raw/sftp/fabrica/GEFUS/load_id={LOAD}/D_1.csv"
 
 
 @pytest.mark.parametrize(
-    "content, status, sent",
-    [(b"ID;NOME\n1;Ana\n", "converted", True), (b"ID;OUTRA\n1;Ana\n", "quarantined", False)],
+    "content, structural",
+    [(b"ID;NOME\n1;Ana\n", "approved"), (b"ID;OUTRA\n1;Ana\n", "divergent")],
 )
-def test_transform_lets_into_staging_only_what_fits_the_contract(
-    tasks, tmp_path, content, status, sent
+def test_the_contract_never_blocks_a_divergent_file_is_flagged(
+    tasks, tmp_path, content, structural
 ):
     lake = FakeLake(tmp_path, content)
     [rec] = tasks.transform(lake, KEY, "e", True, [DS], lambda ds, all_: None)
-    assert rec["status"] == status
-    assert bool(lake.sent) is sent
+    assert rec["status"] == "converted" and rec["structural"] == structural
+    assert lake.sent  # in staging either way
+    body, failed, notable = tasks.summary({"keys": [KEY]}, [rec])
+    assert not failed and notable is (structural == "divergent")
 
 
-def test_transform_leaves_uncataloged_in_raw(tasks, tmp_path):
-    lake = FakeLake(tmp_path, b"A\n1\n")
-    [rec] = tasks.transform(
-        lake, KEY.replace("D_1", "OUTRO"), "e", True, [DS], lambda ds, all_: None
-    )
-    assert rec["status"] == "uncataloged" and not lake.sent
+def test_a_divergent_load_is_no_base_for_the_row_variation_rule(tasks, monkeypatch):
+    from datetime import datetime, timezone
+
+    monkeypatch.setattr(tasks.contract, "match", lambda key, datasets: DS)
+    base = {"status": "converted", "n_linhas": 10, "structural": None}
+    rows = [
+        {**base, "raw_key": "old", "created_at": datetime(2026, 1, 1, tzinfo=timezone.utc)},
+        {**base, "raw_key": "new", "n_linhas": 99, "structural": "divergent",
+         "created_at": datetime(2026, 2, 1, tzinfo=timezone.utc)},
+    ]  # fmt: skip
+    assert tasks.previous_rows(None, "", rows)(DS, [DS]) == 10
+
+
+def test_record_keeps_the_divergent_flag_in_the_control(tasks):
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    s3 = FakeS3()
+    rec = dict.fromkeys(tasks.STAGING_FIELDS) | {
+        "execution_id": "e", "raw_key": "k", "column_map": {}, "structural": "divergent"
+    }  # fmt: skip
+    tasks.record(s3, "bucket", [rec])
+    [row] = tasks.read_rows(s3, "bucket", tasks.CONTROL_PREFIX)
+    assert row["structural"] == "divergent"
 
 
 def test_report_is_quiet_on_a_clean_run_and_groups_uncataloged(tasks):
@@ -396,7 +427,8 @@ def test_jailed_login_talks_to_the_server_without_root(sftp_mod):
 
     sftp = FakeSftp({"/GEAVO/x.csv": b"A;B\n1;2\n"})
     ctl = FakeControl([])
-    result = sftp_mod.extract(
+    result = extract(
+        sftp_mod,
         sftp,
         lambda f, k: None,
         ctl,
@@ -495,17 +527,24 @@ def test_bytes_that_landed_after_a_refusal_are_a_duplicate_not_rejected(sftp_mod
         "/home/fabrica/GEFUS/A.csv", None, 14, 100, hashlib.md5(good).hexdigest(), "rejected"
     )
 
-    def extract(run_id, files, force=()):
+    def again_run(run_id, files, force=()):
         ctl = sftp_mod.Control(s3, "bucket", run_id)
         folders = ("/home/fabrica/GEFUS",)
-        return sftp_mod.extract(
-            FakeSftp(files), lambda f, k: None, ctl, LOAD, md5_file, folders=folders, files=force
+        return extract(
+            sftp_mod,
+            FakeSftp(files),
+            lambda f, k: None,
+            ctl,
+            LOAD,
+            md5_file,
+            folders=folders,
+            files=force,
         )
 
-    forced = extract("run2", {"/home/fabrica/GEFUS/A.csv": good}, ("/home/fabrica/GEFUS/A.csv",))
+    forced = again_run("run2", {"/home/fabrica/GEFUS/A.csv": good}, ("/home/fabrica/GEFUS/A.csv",))
     assert forced["keys"]
     files = {"/home/fabrica/GEFUS/A.csv": good, "/home/fabrica/GEFUS/NOVO/A.csv": good}
-    again = extract("run3", files)
+    again = again_run("run3", files)
     assert again["duplicates"] == ["/home/fabrica/GEFUS/NOVO/A.csv"] and not again["rejected"]
 
 
@@ -626,8 +665,262 @@ def test_a_failing_control_write_does_not_drop_the_login(sftp_mod):
         real(path, local)
 
     sftp.retrieve_file = boom
-    result = sftp_mod.extract(
-        sftp, lambda f, k: None, Throttled([]), LOAD, md5_file, folders=("/home/fabrica/GEFUS",)
+    result = extract(
+        sftp_mod,
+        sftp,
+        lambda f, k: None,
+        Throttled([]),
+        LOAD,
+        md5_file,
+        folders=("/home/fabrica/GEFUS",),
     )
     assert result["keys"] == [f"snh/raw/sftp/fabrica/GEFUS/load_id={LOAD}/a.csv"]
     assert len(result["errors"]) == 2 and result["unsupported"] == ["/home/fabrica/GEFUS/b.xls"]
+
+
+def test_landed_picks_the_newest_success_with_the_same_mtime(sftp_mod):
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    s3, path = FakeS3(), "/home/fabrica/GEFUS/k.csv"
+    for run, key, mtime, status in (
+        ("r1", "snh/raw/a/load_id=20260101T000000Z/k.csv", 100, "success"),
+        ("r2", "snh/raw/a/load_id=20260102T000000Z/k.csv", 100, "success"),
+        ("r3", "snh/raw/a/load_id=20260103T000000Z/k.csv", 100, "error"),
+        ("r4", "snh/raw/a/load_id=20260104T000000Z/k.csv", 200, "success"),
+    ):
+        sftp_mod.Control(s3, "bucket", run).ingest(path, key, 1, mtime, "h", status)
+    ctl = sftp_mod.Control(s3, "bucket", "novo")
+    assert ctl.landed(path, 100, 1) == "snh/raw/a/load_id=20260102T000000Z/k.csv"
+    assert ctl.landed(path, 300, 1) is None and ctl.landed("/outro.csv", 100, 1) is None
+    assert ctl.landed(path, 100, 2) is None  # same mtime, another size
+
+
+def test_landed_in_run_reads_only_the_object_of_the_run(sftp_mod):
+    from tests.test_api_ingestion_fgv import FakeS3
+
+    class Counting(FakeS3):
+        def __init__(self):
+            super().__init__()
+            self.reads = []
+
+        def check_for_key(self, key, bucket):
+            return key in self.objects
+
+        def get_key(self, key, bucket):
+            self.reads.append(key)
+            return super().get_key(key, bucket)
+
+    s3, path = Counting(), "/home/fabrica/GEFUS/k.csv"
+    sftp_mod.Control(s3, "bucket", "r1").ingest(path, "k", 1, 1, "h", "success")
+    sftp_mod.Control(s3, "bucket", "r1").ingest("/outro.csv", "o", 1, 1, "h2", "success")
+    sftp_mod.Control(s3, "bucket", "r2").ingest("/falhou.csv", None, 1, 1, None, "error")
+    ctl = sftp_mod.Control(s3, "bucket", "r1")
+    assert ctl.landed_in_run(path, 1) and not ctl.landed_in_run("/nao_pousou.csv", 1)
+    assert not ctl.landed_in_run(path, 2)  # the file changed on the server since this row
+    assert set(s3.reads) == {s3.reads[0]} and "/r1/" in s3.reads[0]  # one object, never the log
+    assert not sftp_mod.Control(s3, "bucket", "r2").landed_in_run("/falhou.csv", 1)
+
+
+# the tasks of the DAG: where the decision not to download is made
+
+
+@pytest.fixture
+def dag(monkeypatch):
+    from datetime import datetime, timezone
+
+    from dags.snh.data_ingest.sftp import sftp_ingest_dag as mod
+
+    state = SimpleNamespace(
+        downloads=[], in_run=False, params={}, pulled={}, fail=False, try_number=1, max_tries=1,
+        pushed={}, in_control=False, in_lake=False, found=[],
+    )  # fmt: skip
+
+    class Sftp:
+        def __init__(self, ssh_conn_id):
+            pass
+
+        def get_managed_conn(self):
+            return nullcontext()
+
+        def retrieve_file(self, path, local):
+            state.downloads.append(path)
+
+    class Ctl:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def landed_in_run(self, path, mtime):
+            return state.in_run
+
+        def landed(self, path, mtime, size):
+            return "snh/raw/k.csv" if state.in_control else None
+
+        def hashes(self):
+            return set()
+
+        rejected_hashes = hashes
+
+    def one(sftp, upload, control, load, md5, tmpdir, entry, known, result, root="", rejected=None):
+        sftp.retrieve_file(entry[0], "")
+        result["errors" if state.fail else "keys"].append(entry[0])
+
+    def context():
+        ti = SimpleNamespace(
+            try_number=state.try_number,
+            max_tries=state.max_tries,
+            xcom_pull=lambda task_ids, key="return_value": state.pulled.get((task_ids, key)),
+            xcom_push=lambda key, value: state.pushed.__setitem__(key, value),
+        )
+        return {
+            "params": {"dry_run": False, "redownload": False, "limit": 0, "files": []}
+            | state.params,
+            "run_id": "r",
+            "dag_run": SimpleNamespace(run_after=datetime(2026, 2, 1, tzinfo=timezone.utc)),
+            "ti": ti,
+        }
+
+    hook = SimpleNamespace(check_for_key=lambda key, bucket: state.in_lake)
+    lake = SimpleNamespace(hook=hook, bucket="b", prefix="", upload_arquivo=None)
+    monkeypatch.setattr(mod, "pending", lambda sftp, control, **kw: (state.found, _listing()))
+    monkeypatch.setattr(mod, "get_current_context", context)
+    monkeypatch.setattr(mod, "_lake", lambda dry: lake)
+    monkeypatch.setattr(mod, "SFTPHook", Sftp)
+    monkeypatch.setattr(mod, "Control", Ctl)
+    monkeypatch.setattr(mod, "_one", one)
+    monkeypatch.setattr(mod, "fresh_tmpdir", lambda base, name: "/tmp")
+    state.mod = mod
+    return state
+
+
+def _listing():
+    return {"keys": [], "errors": [], "unsupported": [], "duplicates": [], "rejected": []}
+
+
+def entry(landed=False):
+    return {
+        "conn_id": "sftp_mcid", "root": "", "path": "/home/fabrica/GEFUS/A.csv",
+        "size": 1, "mtime": 100, "landed": landed,
+    }  # fmt: skip
+
+
+def task_of(dag, task_id):
+    return dag.mod.dag_instance.get_task(task_id).python_callable
+
+
+def test_a_forced_file_already_landed_is_not_downloaded(dag):
+    out = task_of(dag, "extract_load")(entry(landed=True))
+    assert dag.downloads == [] and out["already"] == ["/home/fabrica/GEFUS/A.csv"]
+    assert out["keys"] == [] and out["errors"] == []
+
+
+def test_a_retry_whose_run_already_landed_the_file_is_not_downloaded(dag):
+    dag.in_run = True
+    out = task_of(dag, "extract_load")(entry())
+    assert dag.downloads == [] and out["already"]
+
+
+def test_redownload_and_dry_run_download_again(dag):
+    for params in ({"redownload": True}, {"dry_run": True}):
+        dag.downloads.clear()
+        dag.params, dag.in_run = params, True
+        out = task_of(dag, "extract_load")(entry(landed=True))
+        assert dag.downloads == ["/home/fabrica/GEFUS/A.csv"] and not out["already"]
+
+
+def test_an_unlanded_file_is_downloaded(dag):
+    out = task_of(dag, "extract_load")(entry())
+    assert dag.downloads == ["/home/fabrica/GEFUS/A.csv"] and out["keys"] and not out["already"]
+
+
+def test_an_error_raises_while_there_is_a_try_left_and_is_returned_on_the_last(dag):
+    dag.fail = True
+    with pytest.raises(RuntimeError):
+        task_of(dag, "extract_load")(entry())
+    dag.try_number = 2  # the last one: the error goes to the report
+    assert task_of(dag, "extract_load")(entry())["errors"]
+
+
+NO_PLAN = {("list_conversions", "result"): {"keys": []}}
+
+
+def pulled(dag, entries, plan=None, result=None):
+    dag.pulled = {
+        ("list_files", "return_value"): entries,
+        ("list_files", "result"): result or {"keys": [], "errors": []},
+        ("list_conversions", "result"): plan,
+    }
+
+
+def test_report_fails_instead_of_skipping_when_a_file_task_left_no_result(dag):
+    report = task_of(dag, "report")
+    pulled(dag, [entry()], NO_PLAN[("list_conversions", "result")])
+    with pytest.raises(dag.mod.AirflowFailException):
+        report([], [])
+    pulled(dag, [], {"keys": []})
+    with pytest.raises(dag.mod.AirflowSkipException):
+        report([], [])
+    done = {"keys": ["k"], "errors": [], "duplicates": [], "rejected": [], "already": ["p"]}
+    pulled(dag, [entry()], {"keys": []})
+    report([done], [])  # landed or already in raw: green
+
+
+def test_report_fails_with_a_conversion_error_or_a_lost_conversion(dag):
+    report, done = task_of(dag, "report"), {
+        "keys": [], "errors": [], "duplicates": [], "rejected": [], "already": []
+    }  # fmt: skip
+    plan = {"keys": ["k1", "k2"], "errors": [], "unchanged": 0}
+    pulled(dag, [entry()], plan)
+    with pytest.raises(dag.mod.AirflowFailException):  # k2 left no result
+        report([done], [[{"raw_key": "k1", "status": "converted", "structural": "approved"}]])
+    ok = [[{"raw_key": k, "status": "converted", "structural": "approved"}] for k in ("k1", "k2")]
+    report([done], ok)  # everything converted: green
+    err = [[{"raw_key": "k1", "status": "converted"}], [{"raw_key": "k2", "status": "error"}]]
+    with pytest.raises(dag.mod.AirflowFailException):
+        report([done], err)
+    pulled(dag, [entry()], None)  # list_conversions failed
+    with pytest.raises(dag.mod.AirflowFailException):
+        report([done], [])
+    pulled(dag, [entry()], None)
+    dag.params = {"dry_run": True}  # a dry run converts nothing: not a failure
+    report([{**done, "keys": ["k"]}], [])
+
+
+def test_report_is_a_leaf_and_the_dbt_waits_for_the_conversion_through_anything_converted(dag):
+    d = dag.mod.dag_instance
+    assert d.get_task("report").downstream_task_ids == set()
+    assert d.get_task("list_conversions").upstream_task_ids == {"extract_load"}
+    assert d.get_task("transform").upstream_task_ids == {"list_conversions"}
+    assert d.get_task("anything_converted").upstream_task_ids == {"transform"}
+    assert d.get_task("trigger_dbt").upstream_task_ids == {"anything_converted"}
+    assert d.get_task("anything_converted").trigger_rule == "all_done"
+    assert d.get_task("trigger_dbt").trigger_dag_id == "mcid_cosmos_dag"
+    assert {"not_dry_run", "trigger_lake_transform"}.isdisjoint(d.task_ids)
+
+
+def test_report_fails_when_list_files_failed_even_with_an_empty_result(dag):
+    dag.pulled = {("list_files", "result"): {"keys": []}}  # no return value: the task failed
+    with pytest.raises(dag.mod.AirflowFailException, match="SFTP com erro"):
+        task_of(dag, "report")([], [])
+
+
+def test_a_forced_file_missing_from_the_lake_is_downloaded_not_marked_landed(dag):
+    dag.params = {"files": ["/home/fabrica/GEFUS/A.csv"]}
+    dag.found = [("/home/fabrica/GEFUS/A.csv", 1, 100)]
+    dag.in_control = True
+    [e] = task_of(dag, "list_files")()
+    assert e["landed"] is False  # the control says landed, the lake does not have the key
+    dag.in_lake = True
+    [e] = task_of(dag, "list_files")()
+    assert e["landed"] is True
+
+
+def test_list_files_returns_at_most_max_files_and_says_how_many_are_left(dag):
+    dag.found = [(f"/home/fabrica/GEFUS/{i}.csv", 1, 100) for i in range(dag.mod.MAX_FILES + 5)]
+    dag.params = {"files": ["/home/fabrica/GEFUS/0.csv"]}  # one login only
+    entries = task_of(dag, "list_files")()
+    assert len(entries) == dag.mod.MAX_FILES
+    result = dag.pushed["result"]
+    assert result["left"] == ["5 arquivo(s) para a próxima execução"]
+    pulled(dag, entries[:1], {"keys": []}, result)
+    done = {"keys": [], "errors": [], "duplicates": [], "rejected": [], "already": []}
+    task_of(dag, "report")([done], [])  # not a failure

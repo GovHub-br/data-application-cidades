@@ -64,5 +64,14 @@ def test_todas_as_dags_importam(monkeypatch, tmp_path):
     lt = dagbag.dags["lake_transform_dag"]
     assert lt.get_task("listar").trigger_rule == "none_failed"
     assert lt.get_task("listar").upstream_task_ids == {"mascarar_pii"}
-    assert lt.get_task("report").trigger_rule == "all_done"
-    assert lt.get_task("executar_dbt_apos_staging").upstream_task_ids == {"report"}
+    # O report é folha (falha a run com erro), e o dbt não depende dele: dispara se algo foi
+    # convertido, mesmo com erro em outro arquivo. O mesmo vale para a sftp_ingest_dag.
+    for dag_id, dbt in (
+        ("lake_transform_dag", "executar_dbt_apos_staging"),
+        ("sftp_ingest_dag", "trigger_dbt"),
+    ):
+        d = dagbag.dags[dag_id]
+        assert d.get_task("report").trigger_rule == "all_done"
+        assert not d.get_task("report").downstream_task_ids
+        assert d.get_task(dbt).upstream_task_ids == {"anything_converted"}
+        assert d.get_task("anything_converted").trigger_rule == "all_done"
