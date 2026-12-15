@@ -5,7 +5,9 @@
 # Três origens:
 # - banco: tabela que só existia no Postgres de dev, exportada em CSV UTF-8 com cabeçalho.
 #   O load_id é o da exportação: o estado do banco de dev em 11/12/2026. O `linhas` é a
-#   contagem daquele dia: se a tabela mudou, o preparar para.
+#   contagem daquele dia: se a tabela mudou, o preparar para. O md5 é o da exportação de
+#   15/12, com as mesmas linhas, e pega também a mudança que mantém a contagem: o banco de
+#   dev continua sendo editado, e o dev e o mcid precisam receber o mesmo arquivo.
 #   As cópias das DAGs de API antigas são exceção. Elas usam o load_id de quando a DAG gravou
 #   a cópia (23/11, 03:00 UTC) e vão para uma pasta própria (<tabela>_copia_postgres): a DAG
 #   abre a carga mais nova da pasta dela e procura o próprio .json, e numa pasta sem carga da
@@ -43,102 +45,130 @@ banco:
     - tabela: bronze.bronze_manual_dados_mensais
       destino: conjuntura_manual/dados_mensais
       linhas: 56
+      md5: 7e139a29133ad093745ea05307118992
     - tabela: bronze.bronze_manual_dados_trimestrais
       destino: conjuntura_manual/dados_trimestrais
       linhas: 20
+      md5: cc4f4b483c7c08c7ed216a7e7c830b1b
       # para a regra do mascaramento, "completo" é nome completo; aqui é o rótulo do trimestre
       colunas_sem_dado_pessoal: [trimestre_completo]
     - tabela: bronze.bronze_manual_empresas_balanco_lancamentos_vendas
       destino: conjuntura_manual/empresas_balanco_lancamentos_vendas
       linhas: 102
+      md5: 526491f63565876576211945ec5b09a3
     - tabela: bronze.bronze_manual_fgts_valor_medio_imoveis
       destino: conjuntura_manual/fgts_valor_medio_imoveis
       linhas: 56
+      md5: de9c780c606b8ce7bf30e764890c47e9
     - tabela: bronze.bronze_manual_sbpe_financiamentos_aquisicao_bancos
       destino: conjuntura_manual/sbpe_financiamentos_aquisicao_bancos
       linhas: 56
+      md5: 639376fc398fe25d528c3487cd227287
     - tabela: bronze.bronze_cbic_lancamentos_vendas
       destino: conjuntura_manual/cbic_lancamentos_vendas
       linhas: 19
+      md5: 0a4626e972a32c7357084a0b8340ed15
     # anexos de portarias, carregados à mão no schema seeds (fonte seeds_manuais)
     - tabela: seeds.rural_portaria_autorizacao_1133_2024
       destino: portarias/rural_portaria_autorizacao_1133_2024
       linhas: 263
+      md5: 5a0cecd05ee89e57fa31d6cbc169f17c
     - tabela: seeds.rural_portaria_autorizacao_1346_2024
       destino: portarias/rural_portaria_autorizacao_1346_2024
       linhas: 61
+      md5: cc12ac0b9a4738dd25ecc3169ff546a3
     - tabela: seeds.rural_portaria_autorizacao_1386_2024
       destino: portarias/rural_portaria_autorizacao_1386_2024
       linhas: 103
+      md5: 423b03f1453bc5650d7f5993efd8459a
     - tabela: seeds.rural_portaria_autorizacao_278_2025
       destino: portarias/rural_portaria_autorizacao_278_2025
       linhas: 9
+      md5: a39491e6437c360f69cf886b58ebaf55
     - tabela: seeds.rural_portaria_autorizacao_562_2025
       destino: portarias/rural_portaria_autorizacao_562_2025
       linhas: 203
+      md5: 43e951103ecc51fc74f986127a5eca86
     - tabela: seeds.rural_portaria_autorizacao_1362_2026
       destino: portarias/rural_portaria_autorizacao_1362_2026
       linhas: 13
+      md5: 3b53ad802a163e0fade2f9f03a0e2645
     - tabela: seeds.rural_portaria_autorizacao_1449_2026
       destino: portarias/rural_portaria_autorizacao_1449_2026
       linhas: 15
+      md5: b8dab2f19589371945ab6aad1720061b
     - tabela: seeds.rural_portaria_autorizacao_conferencia
       destino: portarias/rural_portaria_autorizacao_conferencia
       linhas: 7
+      md5: 67c832c7494f271b0419bf90a5c6bdc8
     - tabela: seeds.rural_portaria_enquadramento_1207_2025
       destino: portarias/rural_portaria_enquadramento_1207_2025
       linhas: 66
+      md5: 8c85acafba32ff356c16abfd595ec51f
     - tabela: seeds.rural_portaria_enquadramento_173_2024
       destino: portarias/rural_portaria_enquadramento_173_2024
       linhas: 55
+      md5: 00fa969e39fc959816edbc0ac9fa9722
     # sem fonte conhecida, que nenhum model lê: guardadas até alguém reconhecê-las
     - tabela: seeds.ts_marcos_portaria_738_2024
       destino: portarias/ts_marcos_portaria_738_2024
       linhas: 3
+      md5: d353fa2ab761c182605b77119e4f055f
     - tabela: seeds.marco_trabalho_social
       destino: manual_ts/marco_trabalho_social
       linhas: 71
+      md5: e919dd9ac4111b7e8e7827735dc92865
     - tabela: seeds.ts_dicionario_colunas
       destino: manual_ts/ts_dicionario_colunas
       linhas: 64
+      md5: 989a9f530f70e440954f673d5d10eafc
     - tabela: bronze.bronze_shpt_ts_arquivos
       destino: manual_ts/ts_arquivos
       linhas: 71
+      md5: 3749575bbb20aeb419e4db5b045d4add
     - tabela: dicionarios.ts_dicionario_leiaute
       destino: manual_ts/ts_dicionario_leiaute
       linhas: 92
+      md5: 2bdd6cbb20273f06089263d35e198723
     - tabela: seeds.orcamento_fundo_social_mcmv
       destino: orcamentos/orcamento_fundo_social_mcmv
       linhas: 4
+      md5: 621e8d4139fd19dae730c42669ef0419
     - tabela: seeds.orcamento_fgts_habitacao
       destino: orcamentos/orcamento_fgts_habitacao
       linhas: 388
+      md5: 9c21b745fce2a944cab02ef74484a1b6
     # cópias das DAGs de API antigas com um período que a API não devolve mais
     - tabela: ibge.ibge_pim_pf_brasil
       destino: ibge/ibge_pim_pf_brasil_copia_postgres
       arquivo: ibge_pim_pf_brasil_copia_postgres.csv
       load_id: "20261123T030000Z"
       linhas: 124
+      md5: 1906b23451b71ac0ed9ceec23db07a01
     - tabela: ibge.ibge_pmc_construcao
       destino: ibge/ibge_pmc_construcao_copia_postgres
       arquivo: ibge_pmc_construcao_copia_postgres.csv
       load_id: "20261123T030000Z"
       linhas: 186
+      md5: 6df01b849e0e1a321fdc7bd068cd9ecd
     - tabela: ibge.pnad_rendimento_construcao
       destino: ibge/pnad_rendimento_construcao_copia_postgres
       arquivo: pnad_rendimento_construcao_copia_postgres.csv
       load_id: "20261123T030000Z"
       linhas: 26
+      md5: 233a0c32a5555468826f342f9fe05bac
     - tabela: ibge.pnad_trabalho_construcao
       destino: ibge/pnad_trabalho_construcao_copia_postgres
       arquivo: pnad_trabalho_construcao_copia_postgres.csv
       load_id: "20261123T030000Z"
       linhas: 26
+      md5: d22979d82c278d9bec54bd4a951788dc
     - tabela: ibge.sinapi
       destino: ibge/sinapi_copia_postgres
       arquivo: sinapi_copia_postgres.csv
       load_id: "20261123T030000Z"
       linhas: 124
+      md5: 04357503c67aecc80b233eb4d22e750c
 
 lake:
   # portarias compiladas, convertidas em 22/10 e 03/11; a mesma tabela do banco

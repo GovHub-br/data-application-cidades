@@ -23,7 +23,7 @@ def test_a_lista_versionada_vira_chaves_do_raw_no_caminho_padrao():
         assert item.chave.startswith(RAW_PREFIX) and load_id_of(item.chave), item.chave
         assert not item.chave.startswith(LEGACY_PREFIXES)
         assert "manueal" not in item.chave  # a pasta muda de nome na migração
-    assert all(i.md5 for i in itens if i.origem != "banco")
+    assert all(i.md5 for i in itens)
     assert all(i.linhas is not None for i in itens if i.origem == "banco")
     assert [i.fonte for i in itens if i.liberadas] == ["bronze.bronze_manual_dados_trimestrais"]
 
@@ -41,7 +41,7 @@ def test_as_copias_das_apis_nao_casam_com_o_contrato_da_fonte():
 
 def test_o_plano_recusa_chave_repetida_load_id_torto_e_canal_legado():
     base = {"banco": {"load_id": "20261211T000000Z", "tabelas": []}}
-    tabela = {"tabela": "s.t", "destino": "fonte/t", "linhas": 1}
+    tabela = {"tabela": "s.t", "destino": "fonte/t", "linhas": 1, "md5": "c"}
     with pytest.raises(ValueError, match="repetida"):
         m.plano({"banco": {**base["banco"], "tabelas": [tabela, tabela]}})
     with pytest.raises(ValueError, match="formato"):
@@ -58,13 +58,14 @@ def test_o_arquivo_de_cada_origem():
             "banco": {
                 "load_id": "20261211T000000Z",
                 "tabelas": [
-                    {"tabela": "s.t", "destino": "f/tabela", "linhas": 1},
+                    {"tabela": "s.t", "destino": "f/tabela", "linhas": 1, "md5": "c"},
                     {
                         "tabela": "ibge.x",
                         "destino": "ibge/x",
                         "arquivo": "x_copia_postgres.csv",
                         "load_id": "20261123T030000Z",
                         "linhas": 1,
+                        "md5": "d",
                     },
                 ],
             },

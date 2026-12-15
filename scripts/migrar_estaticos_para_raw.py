@@ -8,10 +8,10 @@ snh/raw/<destino>/load_id=<id>/<arquivo> (ADR-0005).
 Roda em dois passos, para o mesmo arquivo ir ao lake de dev e ao do mcid:
 
 - preparar: lê as origens (banco e lake de dev, git) e grava cada arquivo em --pasta,
-  com o mesmo caminho do lake. Confere tudo: md5 do que veio do lake e do git; linhas,
-  cabeçalho e ausência de coluna com dado pessoal no que veio do banco.
+  com o mesmo caminho do lake. Confere o md5 de cada arquivo e, no que veio do banco,
+  também as linhas, o cabeçalho e a ausência de coluna com dado pessoal.
 - enviar: sobe a pasta para o lake do ambiente. Sem --apply, só mostra o que faria. Antes
-  de subir, confere de novo cada arquivo da pasta (md5 da lista, ou as linhas do banco).
+  de subir, confere de novo o md5 de cada arquivo da pasta.
   Nunca sobrescreve: arquivo que já está lá com o mesmo md5 é pulado, e com outro md5 é
   conflito. Um item com erro não para os outros; rodar de novo sobe só o que faltou.
 
@@ -53,7 +53,7 @@ class Item:
     origem: str  # banco | lake | repositorio
     fonte: str  # schema.tabela, chave antiga no lake ou caminho no repositório
     chave: str  # onde fica no raw
-    md5: Optional[str] = None  # lake e repositorio: o conteúdo esperado
+    md5: Optional[str] = None  # o conteúdo esperado
     linhas: Optional[int] = None  # banco: a contagem do dia da exportação
     commit: Optional[str] = None  # repositorio
     liberadas: tuple[str, ...] = ()  # banco: falso positivo da regra de dado pessoal
@@ -79,6 +79,7 @@ def plano(lista: dict) -> list[Item]:
                 t.get("arquivo") or f"{t['destino'].rsplit('/', 1)[-1]}.csv",
                 t.get("load_id") or banco["load_id"],
             ),
+            md5=t["md5"],
             linhas=t["linhas"],
             liberadas=tuple(t.get("colunas_sem_dado_pessoal") or ()),
         )
@@ -226,7 +227,7 @@ def preparar(itens: list[Item], pasta: Path, ler: dict[str, Callable[[Item], byt
 
 
 def conferir_local(item: Item, dados: bytes) -> None:
-    """O arquivo da pasta antes de subir: o md5 da lista, ou as linhas da exportação do banco.
+    """O arquivo da pasta antes de subir: o md5 da lista e, no que veio do banco, as linhas.
 
     Não repete a regra de dado pessoal: o config do mascaramento leria o .env da raiz, que é
     o de dev, e o enviar roda também com o arquivo de ambiente do mcid.
