@@ -32,7 +32,9 @@
 # - os seeds dos grupos B e C, que ficam como seed;
 # - rural_portaria_selecao_354_2024, rural_portaria_selecao_697_2026 e
 #   fds_portaria_selecao_698_2026 não saem do banco: já estavam no lake, e vai o original
-#   (seção lake).
+#   (seção lake);
+# - seeds.portaria_354_25 e seeds.portariamcid: cópias da 354 e da 697 compiladas, com as
+#   mesmas colunas e linhas dos originais que vão pela seção lake (conferido em 15/12).
 
 banco:
   load_id: "20261211T000000Z"
@@ -90,12 +92,6 @@ banco:
       destino: portarias/rural_portaria_enquadramento_173_2024
       linhas: 55
     # sem fonte conhecida, que nenhum model lê: guardadas até alguém reconhecê-las
-    - tabela: seeds.portaria_354_25
-      destino: portarias/portaria_354_25
-      linhas: 2110
-    - tabela: seeds.portariamcid
-      destino: portarias/portariamcid
-      linhas: 1217
     - tabela: seeds.ts_marcos_portaria_738_2024
       destino: portarias/ts_marcos_portaria_738_2024
       linhas: 3

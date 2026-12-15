@@ -15,7 +15,7 @@ def _lista():
 def test_a_lista_versionada_vira_chaves_do_raw_no_caminho_padrao():
     itens = m.plano(_lista())
     assert {o: sum(i.origem == o for i in itens) for o in m.ORIGENS} == {
-        "banco": 30,
+        "banco": 28,
         "lake": 17,
         "repositorio": 14,
     }
