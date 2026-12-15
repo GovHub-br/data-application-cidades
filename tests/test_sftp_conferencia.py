@@ -6,6 +6,7 @@ import pytest
 
 from dags.snh.data_ingest.sftp import sftp_conferencia_dag as conf
 from dags.snh.data_ingest.sftp import sftp_ingest_dag as ingest
+from plugins.datalake import contract
 
 PASTA = "/home/fabrica/GEFUS"
 RAW = "snh/raw/sftp/fabrica/GEFUS/load_id=20261208T000000Z"
@@ -36,7 +37,7 @@ def conv(chave, status, hora=1, erro=None, saida=None):
 
 
 def situacao(nome, ingestao=(), conversao=(), raw=()):
-    [x] = conf.conferir([(f"{PASTA}/{nome}", 1, MTIME)], ingestao, conversao, raw)
+    [x] = conf.conferir([(f"{PASTA}/{nome}", 1, MTIME)], ingestao, conversao, raw, contract.load())
     return x["situacao"]
 
 
@@ -58,8 +59,9 @@ Z = f"{RAW}/base.zip"
         (conf.NA_STAGING, COM, [linha(COM, chave=K)], [conv(K, "skipped_already")], [K]),
         (conf.QUARENTENA, COM, [linha(COM, chave=K)], [conv(K, "quarantined")], [K]),
         (conf.FORA_DA_RAW, COM, [linha(COM, chave=K)], [conv(K, "converted")], []),
-        # sem contrato também: a sftp_ingest_dag converte com a conversão genérica
-        (conf.FALTA_CONVERTER, SEM, [linha(SEM, chave=S)], [conv(S, "uncataloged")], [S]),
+        # sem contrato o arquivo fica só na raw
+        (conf.SEM_CONTRATO, SEM, [linha(SEM, chave=S)], [], [S]),
+        (conf.SEM_CONTRATO, SEM, [linha(SEM, chave=S)], [conv(S, "uncataloged")], [S]),
         (conf.NA_STAGING, SEM, [linha(SEM, chave=S)], [conv(S, "converted")], [S]),
         # o contrato entrou depois do arquivo, ou a conversão nem chegou a rodar
         (conf.FALTA_CONVERTER, COM, [linha(COM, chave=K)], [conv(K, "uncataloged")], [K]),

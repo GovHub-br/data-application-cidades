@@ -6,8 +6,9 @@ snh/raw/sftp/ and snh/raw/sharepoint/ without a `load_id=` folder; the DAG does 
 key, so the staging mirrors it as it is, and the dbt sources read those flat paths. The ingested
 one (sftp_ingest_dag): the files it lands below snh/raw/sftp/ have a `load_id=` folder and were
 masked before landing, so there is no masking step nor tag. The `load_id=` keys of the APIs and
-of SharePoint are in neither. The contract never blocks: a file without one goes through the
-generic conversion, and a divergent one reaches the staging flagged `divergent` in the report.
+of SharePoint are in neither. A divergent file never blocks: it
+reaches the staging flagged `divergent` in the report. Without a contract, the manual channel
+goes through the generic conversion, and a landed (ingested) file stays in raw (`uncataloged`).
 
 The control is snh/_controle/staging_log/, shared with the ingestion DAGs. A row of this
 channel carries the ETag of the object it converted, so an unchanged object is skipped without
@@ -120,6 +121,7 @@ def select(
         "held": [],
         "errors": [f"{k}: não está entre os arquivos do canal manual" for k in sorted(missing)],
         "twins": len(twins),
+        "uncataloged": 0,
         "unchanged": 0,
         "left": 0,
     }
@@ -139,6 +141,10 @@ def select(
             if (key, obj["etag"]) in done or (key, None) in done:
                 result["unchanged"] += 1
                 continue
+        dataset = contract.match(key, datasets)
+        if ingested and dataset is None:  # no contract: a landed file stays in raw (ADR-0006)
+            result["uncataloged"] += 1
+            continue
         if len(items) >= (min(limit, MAX_KEYS) if limit else MAX_KEYS):
             result["left"] += 1
             continue
@@ -152,7 +158,6 @@ def select(
         ):
             result["held"].append(key)
             continue
-        dataset = contract.match(key, datasets)
         items.append(
             {
                 "key": key,
@@ -177,6 +182,8 @@ def report(result: dict, records: list[dict], lost: int = 0) -> tuple[str, bool,
         f"Sem mudança desde a última conversão: {result.get('unchanged', 0)}",
         "",
     ]
+    if result.get("uncataloged"):
+        lines += [f"Sem contrato (ficam na raw): {result['uncataloged']}", ""]
     if lost:
         lines += [f"Conversões que falharam sem registro: {lost} (veja as tasks de conversão)", ""]
     for title, items in (

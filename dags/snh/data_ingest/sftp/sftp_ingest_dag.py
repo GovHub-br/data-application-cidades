@@ -175,7 +175,8 @@ def sftp_ingest_dag() -> None:  # noqa: C901 - as tasks da DAG ficam dentro dela
         return entries
 
     # hours: the CadÚnico arrives with tens of GB; a hung SSH session must not hold the run
-    @task(execution_timeout=timedelta(hours=6), max_active_tis_per_dagrun=2)
+    # um arquivo por vez: dois CadÚnicos juntos dobram o disco local
+    @task(execution_timeout=timedelta(hours=6), max_active_tis_per_dagrun=1)
     @fail_fast_on_missing_config
     def extract_load(entry: dict) -> dict:
         ctx = get_current_context()

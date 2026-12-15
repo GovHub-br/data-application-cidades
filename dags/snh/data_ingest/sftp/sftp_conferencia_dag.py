@@ -10,6 +10,7 @@ from airflow.sdk import Variable, dag, task
 from airflow.sdk.exceptions import AirflowFailException
 from botocore.config import Config
 
+from plugins.datalake import contract
 from plugins.datalake.config import fail_fast_on_missing_config
 from plugins.datalake.keys import RAW_PREFIX, load_id_of
 from plugins.datalake.sftp import INGEST_PREFIX, SUPPORTED, mirror, walk
@@ -34,14 +35,15 @@ ERRO_BAIXAR = "erro ao baixar"
 RECUSADO = "recusado: pedir reenvio à CAIXA"
 SEM_SUPORTE = "formato sem suporte"
 QUARENTENA = "quarentena: diverge do contrato"
-FALTA_CONVERTER = "na raw, sem conversão"
+SEM_CONTRATO = "só na raw: sem contrato"
+FALTA_CONVERTER = "na raw, com contrato, sem conversão"
 ERRO_CONVERTER = "erro na conversão"
 FORA_DA_RAW = "ingerido, mas fora da raw"
 CONTROLE_ANTIGO = "ingerido pelo controle antigo, fora da raw nesta chave"
 # Só o que precisa baixar de novo vai para o `files` da sftp_ingest_dag. "Na raw, com contrato,
 # sem conversão" e "erro na conversão" a sftp_ingest_dag converte sozinha na execução seguinte.
 REPROCESSAR = (FORA_DA_RAW,)
-SEM_LISTA = (NA_STAGING, DUPLICADO, ZIP_VAZIO)  # no log, só os totais por série
+SEM_LISTA = (NA_STAGING, DUPLICADO, ZIP_VAZIO, SEM_CONTRATO)  # no log, só os totais por série
 
 
 def _entrega(chave: str) -> str:
@@ -50,22 +52,25 @@ def _entrega(chave: str) -> str:
     return achado.group(1) if achado else chave
 
 
-def _conversao(chaves, registros) -> tuple[str, str]:
+def _conversao(chaves, registros, datasets) -> tuple[str, str]:
     """(situação, detalhe) de uma entrega que está na raw."""
     for status, nome in (("error", ERRO_CONVERTER), ("quarantined", QUARENTENA)):
         erros = [r for r in registros if r["status"] == status]
         if erros:
             return nome, erros[0]["error_message"] or ""
-    # sem linha final a sftp_ingest_dag ainda vai converter, com ou sem contrato
+    # com contrato e sem linha final, a sftp_ingest_dag ainda vai converter; sem contrato o
+    # arquivo fica só na raw (o contrato pode ter entrado depois dele)
     feitas = {r["raw_key"] for r in registros if r["status"] != "uncataloged"}
-    if any(k not in feitas for k in chaves):
+    if any(contract.match(k, datasets) for k in chaves if k not in feitas):
         return FALTA_CONVERTER, ""
     if any(r["status"] in ("converted", "skipped_already") for r in registros):
         return NA_STAGING, ""
-    return f"não convertido ({', '.join(sorted({r['status'] for r in registros}))})", ""
+    if feitas:
+        return f"não convertido ({', '.join(sorted({r['status'] for r in registros}))})", ""
+    return SEM_CONTRATO, ""
 
 
-def _situacao(caminho, mtime, ingestoes, raw, conversoes) -> tuple[str, str]:
+def _situacao(caminho, mtime, ingestoes, raw, conversoes, datasets) -> tuple[str, str]:
     """(situação, detalhe) de um arquivo do SFTP, pelo controle e pela listagem da raw."""
     if Path(caminho).suffix.lower() not in SUPPORTED:
         return SEM_SUPORTE, ""
@@ -88,10 +93,10 @@ def _situacao(caminho, mtime, ingestoes, raw, conversoes) -> tuple[str, str]:
     if entrega not in raw:
         # sem load_id, a linha veio do controle antigo: o arquivo pode estar em outra chave
         return (FORA_DA_RAW if load_id_of(chave) else CONTROLE_ANTIGO), entrega
-    return _conversao(raw[entrega], conversoes.get(entrega, []))
+    return _conversao(raw[entrega], conversoes.get(entrega, []), datasets)
 
 
-def conferir(arquivos, ingestao, conversao, chaves_raw) -> list[dict]:
+def conferir(arquivos, ingestao, conversao, chaves_raw, datasets) -> list[dict]:
     """Uma linha por arquivo do SFTP: situacao, arquivo, data (no SFTP) e detalhe."""
     ingestoes, raw = defaultdict(list), defaultdict(list)
     for r in ingestao:
@@ -110,7 +115,7 @@ def conferir(arquivos, ingestao, conversao, chaves_raw) -> list[dict]:
             conversoes[_entrega(r["raw_key"])].append(r)
     linhas = []
     for caminho, _, mtime in sorted(arquivos):
-        situacao, detalhe = _situacao(caminho, mtime, ingestoes, raw, conversoes)
+        situacao, detalhe = _situacao(caminho, mtime, ingestoes, raw, conversoes, datasets)
         data = datetime.fromtimestamp(mtime, timezone.utc).date().isoformat()
         linhas.append({"situacao": situacao, "arquivo": caminho, "data": data, "detalhe": detalhe})
     return linhas
@@ -195,6 +200,7 @@ def sftp_conferencia_dag() -> None:
             read_rows(lake, bucket, INGEST_PREFIX),
             read_rows(lake, bucket, CONTROL_PREFIX),
             lake.list_keys(bucket, f"{RAW_PREFIX}sftp/") or [],
+            contract.load(),
         )
         logging.info("[sftp_conferencia_dag] relatório\n%s", relatorio(linhas, falhas))
         if falhas:

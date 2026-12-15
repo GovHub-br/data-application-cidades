@@ -92,11 +92,14 @@ def test_a_landed_key_needs_no_masking_tag_and_a_flat_one_does(legacy):
     assert got == [] and result["held"] == [f"{SP}/a.csv"]
 
 
-def test_a_landed_key_without_contract_is_selected_too(legacy):
+def test_a_landed_key_without_contract_stays_in_raw_but_a_flat_one_is_converted(legacy):
     other = f"{GEFUS}/load_id=20261111T050000Z/SEM_CONTRATO.csv"
     items, result = legacy.select([obj(other)], [], [DS], ingested=True)
-    assert [i["key"] for i in items] == [other] and items[0]["previous_rows"] is None
-    assert not result["errors"]
+    assert items == [] and result["uncataloged"] == 1 and not result["errors"]
+    items, result = legacy.select([obj(f"{SP}/sem_contrato.csv")], [], [DS])
+    assert [i["key"] for i in items] == [f"{SP}/sem_contrato.csv"] and result["uncataloged"] == 0
+    body, failed, notable = legacy.report({"keys": [], "errors": [], "uncataloged": 1}, [])
+    assert "Sem contrato (ficam na raw): 1" in body and not failed
 
 
 def test_loads_of_the_same_file_are_not_twins_of_each_other(legacy):
