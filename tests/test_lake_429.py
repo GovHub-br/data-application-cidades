@@ -1,17 +1,20 @@
-"""O cliente S3 da sftp_ingest_dag repete a chamada quando o gateway do lake responde 429."""
+"""O cliente S3 das DAGs do lake repete a chamada quando o gateway do lake responde 429."""
 
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import boto3
+import pytest
 
-from dags.snh.data_ingest.sftp.sftp_ingest_dag import LAKE_CLIENT
+from dags.snh.data_ingest.lake import lake_transform_dag
+from dags.snh.data_ingest.sftp import sftp_ingest_dag
 
 # bem-formada e sem <Code>: o boto devolve "An error occurred () when calling..."
 PAGINA = b"<html><body><h1>429 Too Many Requests</h1></body></html>"
 
 
-def test_429_do_gateway_e_repetido() -> None:
+@pytest.mark.parametrize("dag", [sftp_ingest_dag, lake_transform_dag], ids=lambda m: m.__name__)
+def test_429_do_gateway_e_repetido(dag) -> None:
     respostas = [(429, PAGINA), (200, b"ok")]
 
     class Gateway(BaseHTTPRequestHandler):
@@ -33,7 +36,7 @@ def test_429_do_gateway_e_repetido() -> None:
             aws_access_key_id="x",
             aws_secret_access_key="x",  # noqa: S106
             region_name="us-east-1",
-            config=LAKE_CLIENT,
+            config=dag.LAKE_CLIENT,
         )
         try:
             assert cliente.get_object(Bucket="b", Key="k")["Body"].read() == b"ok"
