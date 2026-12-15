@@ -15,8 +15,9 @@ from plugins.datalake.config import fail_fast_on_missing_config
 from plugins.datalake.tasks import Lake
 
 LAKE_CONN = "aws_default"
-# O storage do lake responde 429 em rajada: o modo adaptativo espera mais entre as tentativas
-LAKE_CLIENT = Config(retries={"mode": "adaptive", "max_attempts": 10})
+# O gateway do lake responde 429 em rajada, numa página sem código de erro: só o modo legacy
+# do boto tenta de novo pelo status HTTP (tests/test_lake_429.py)
+LAKE_CLIENT = Config(retries={"mode": "legacy", "max_attempts": 10})
 
 
 def _lake() -> Lake:
