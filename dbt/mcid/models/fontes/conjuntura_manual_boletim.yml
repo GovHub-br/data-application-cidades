@@ -1,0 +1,500 @@
+# GERADO por scripts/contratos/gerar_sources.py a partir de contracts/snh/conjuntura_manual/boletim.odcs.yaml.
+# Não edite: mude o contrato e rode o gerador.
+version: 2
+sources:
+- name: conjuntura_manual_boletim
+  description: 'Séries do boletim de conjuntura habitacional que não vêm das bases administrativas: indicadores
+    de mercado, balanços de construtoras e agregados de financiamento consolidados pela equipe de economia.
+    Cada carga traz a tabela inteira; a raw guarda o arquivo como a equipe entrega.'
+  schema: staging
+  meta:
+    bucket: data-lake-mcid
+    camada: staging
+    contract: contracts/snh/conjuntura_manual/boletim.odcs.yaml
+    owner: MCid · CEAG
+  tables:
+  - name: dados_mensais
+    description: 'Série mensal de indicadores do boletim: saldo de emprego na construção, rendimento da
+      PNAD, índices de preços, estoques e concessões de crédito, SBPE por banco, financiamento a pessoa
+      física do MCMV por faixa e valor médio do imóvel financiado pelo FGTS.'
+    meta:
+      caminho: snh/staging/conjuntura_manual/dados_mensais/*.parquet
+      file_pattern: dados_mensais\.csv
+      load_type: full
+      dag: dados_estaticos_dag
+    columns:
+    - name: periodo
+    - name: trimestre
+    - name: ano
+    - name: mes
+    - name: emprego_const_saldo
+    - name: emprego_const_saldo_var_mes
+    - name: emprego_const_saldo_var_12_meses
+    - name: emprego_const_estoque
+    - name: emprego_const_estoque_var_mes
+    - name: emprego_const_estoque_var_12_meses
+    - name: caged_const_edificios_saldo
+    - name: caged_const_edificios_saldo_var_mes
+    - name: caged_const_edificios_saldo_var_12_meses
+    - name: caged_const_edificios_estoque
+    - name: caged_const_edificios_estoque_var_mes
+    - name: caged_const_edificios_estoque_var_ano
+    - name: caged_total_saldo
+    - name: caged_total_saldo_var_mes
+    - name: caged_total_saldo_var_12_meses
+    - name: caged_total_estoque
+    - name: caged_total_estoque_var_mes
+    - name: caged_total_estoque_var_12_meses
+    - name: emprego_pnad_const
+    - name: emprego_pnad_const_var_mes
+    - name: emprego_pnad_const_var_ano
+    - name: emprego_pnad_total
+    - name: emprego_pnad_total_var_mes
+    - name: emprego_pnad_total_var_ano
+    - name: pnad_rendimento_const
+    - name: pnad_rendimento_const_var_mes
+    - name: pnad_rendimento_const_var_ano
+    - name: pnad_rendimento_total
+    - name: pnad_rendimento_total_var_mes
+    - name: pnad_rendimento_total_ano
+    - name: indice_imob_var_mes
+    - name: indice_imob_var_mes_vs_mes_ano_ant
+    - name: indice_imob_var_acum_ano
+    - name: indice_abramat_var_mes
+    - name: indice_abramat_var_mes_vs_mes_ano_ant
+    - name: indice_abramat_var_acum_ano
+    - name: indice_fipezap_numero_indice_locacao
+    - name: indice_fipezap_locacao_var_mes
+    - name: indice_fipezap_locacao_var_mes_vs_mes_ano_ant
+    - name: indice_fipezap_locacao_acum_ano
+    - name: icst_serie_original_sem_ajuste_sazonal
+    - name: indice_icst_var_mes_serie_original
+    - name: indice_icst_var_mes_vs_mes_ano_ant_serie_original
+    - name: indice_icst_var_acum_ano_serie_original
+    - name: bacen_credito_imob_pib
+    - name: bacen_credito_estoque_sfh
+    - name: bacen_credito_estoque_livre
+    - name: bacen_credito_estoque_fgts
+    - name: bacen_credito_estoque_demais
+    - name: bacen_credito_estoque_total
+    - name: bacen_credito_contratado_sfh
+    - name: bacen_credito_contratado_livre
+    - name: bacen_credito_contratado_fgts
+    - name: bacen_credito_contratado_demais
+    - name: bacen_credito_contratado_total
+    - name: financiamento_pf_uh_total_geral
+    - name: financiamento_pf_valor_total_geral
+    - name: financiamento_pf_uh_total_faixa_1
+    - name: financiamento_pf_valor_total_faixa_1
+    - name: financiamento_pf_uh_total_faixa_2
+    - name: financiamento_pf_valor_total_faixa_2
+    - name: financiamento_pf_uh_total_faixa_3
+    - name: financiamento_pf_valor_total_faixa_3
+    - name: financiamento_pf_uh_faixa_3_sem_fundo_social
+    - name: financiamento_pf_valor_faixa_3_sem_fundo_social
+    - name: financiamento_pf_uh_faixa_3_fundo_social
+    - name: financiamento_pf_valor_faixa_3_fundo_social
+    - name: financiamento_pf_uh_total_classe_media
+    - name: financiamento_pf_valor_total_classe_media
+    - name: financiamento_pf_uh_pro_cotista_geral
+    - name: financiamento_pf_valor_pro_cotista_geral
+    - name: financiamento_pf_uh_pro_cotista_faixa_1
+    - name: financiamento_pf_valor_pro_cotista_faixa_1
+    - name: financiamento_pf_uh_pro_cotista_faixa_2
+    - name: financiamento_pf_valor_pro_cotista_faixa_2
+    - name: financiamento_pf_uh_pro_cotista_faixa_3
+    - name: financiamento_pf_valor_pro_cotista_faixa_3
+    - name: financiamento_pf_uh_pro_cotista_classe_media
+    - name: financiamento_pf_valor_pro_cotista_classe_media
+    - name: financiamento_pf_uh_fora_mcmv_apoio_e_cci
+    - name: financiamento_pf_valor_fora_mcmv_apoio_e_cci
+    - name: abecip_sbpe_fin_uh_const
+    - name: abecip_sbpe_fin_uh_aquisicao
+    - name: abecip_sbpe_fin_uh_total
+    - name: abecip_sbpe_fin_milhoes_const
+    - name: abecip_sbpe_fin_milhoes_aquisicao
+    - name: abecip_sbpe_fin_milhoes_total
+    - name: abecip_sbpe_fin_uh_aq_novos
+    - name: abecip_sbpe_fin_uh_aq_usados
+    - name: abecip_sbpe_fin_milhoes_aq_novos
+    - name: abecip_sbpe_fin_milhoes_aq_usados
+    - name: abecip_sbpe_fin_uh_acum_caixa
+    - name: abecip_sbpe_fin_uh_acum_bradesco
+    - name: abecip_sbpe_fin_uh_acum_itau
+    - name: abecip_sbpe_fin_uh_acum_santander
+    - name: abecip_sbpe_fin_uh_acum_bb
+    - name: abecip_sbpe_fin_uh_acum_total
+    - name: abecip_sbpe_fin_uh_acum_caixa_perc
+    - name: abecip_sbpe_fin_uh_acum_bradesco_perc
+    - name: abecip_sbpe_fin_uh_acum_itau_perc
+    - name: abecip_sbpe_fin_uh_acum_santander_perc
+    - name: abecip_sbpe_fin_uh_acum_bb_perc
+    - name: abecip_sbpe_fin_milhoes_acum_caixa
+    - name: abecip_sbpe_fin_milhoes_acum_bradesco
+    - name: abecip_sbpe_fin_milhoes_acum_itau
+    - name: abecip_sbpe_fin_milhoes_acum_santander
+    - name: abecip_sbpe_fin_milhoes_acum_bb
+    - name: abecip_sbpe_fin_milhoes_acum_total
+    - name: abecip_sbpe_fin_milhoes_acum_caixa_perc
+    - name: abecip_sbpe_fin_milhoes_acum_bradesco_perc
+    - name: abecip_sbpe_fin_milhoes_acum_itau_perc
+    - name: abecip_sbpe_fin_milhoes_acum_santander_perc
+    - name: abecip_sbpe_fin_milhoes_acum_bb_perc
+    - name: abecip_sbpe_captacao_poupanca_milhoes
+    - name: bacen_concessoes_pj_milhoes
+    - name: bacen_concessoes_pf_milhoes
+    - name: bacen_taxa_juros_pj
+    - name: bacen_taxa_juros_pf
+    - name: bacen_inadimplencia_pj
+    - name: bacen_inadimplencia_pf
+    - name: concessoes_pj_mercado
+    - name: concessoes_pj_regulado
+    - name: concessoes_pf_mercado
+    - name: concessoes_pf_regulado
+    - name: precos_sinapi
+    - name: var_sinapi_mes
+    - name: var_sinapi_12m
+    - name: var_sinapi_acum_ano
+    - name: precos_incc_m
+    - name: var_incc_mes
+    - name: var_incc_12m
+    - name: var_incc_acum_ano
+    - name: valor_medio_fgts
+    - name: var_fgts_mes
+    - name: var_fgts_12m
+    - name: var_fgts_acum_ano
+    - name: valor_medio_fgts_f1
+    - name: var_fgts_f1_mes
+    - name: var_fgts_f1_12m
+    - name: var_fgts_f1_acum_ano
+    - name: anbima_estoque_lci
+    - name: anbima_estoque_lca
+    - name: anbima_estoque_cri
+    - name: anbima_estoque_cra
+    - name: anbima_estoque_lig
+    - name: vendas_material_de_construcao_var_mensal_b_f
+    - name: vendas_material_de_construcao_var_mensal
+    - name: vendas_material_de_construcao_var_acum_ano
+    - name: vendas_material_de_construcao_12m
+    - name: variacao_acumulada_no_ano_em_relacao_ao_mesmo_periodo_do_ano
+    - name: variacao_acumulada_em_12_meses_em_relacao_ao_periodo_anterio
+    - name: pim_pf_insumos_tipicos_construcao_nro_indice
+    - name: pim_pf_var_mes
+    - name: pim_pf_var_mes_vs_mesmo_mes_do_ano_anterior
+    - name: pim_pf_var_acum_ano
+    - name: variacao_acumulada_no_ano_em_relacao_ao_mesmo_periodo_do_ano_1
+    - name: variacao_acumulada_em_12_meses_em_relacao_ao_periodo_anterio_1
+    - name: sfh_bi
+    - name: sfh_var_mes
+    - name: sfh_var_12_meses
+    - name: sfh_var_acum_ano
+    - name: fgts_bi
+    - name: fgts_var_mes
+    - name: fgts_var_12_meses
+    - name: fgts_var_acum_ano
+    - name: inadimplencia_sfh
+    - name: sfh_var_mes_1
+    - name: sfh_var_12_meses_1
+    - name: sfh_var_acum_ano_1
+    - name: inadimplencia_fgts
+    - name: sfh_var_mes_2
+    - name: sfh_var_12_meses_2
+    - name: sfh_var_acum_ano_2
+    - name: funding_sbpe
+    - name: funding_fgts
+    - name: abecip_sbpe_fin_uh_acum_demais
+    - name: abecip_sbpe_fin_milhoes_acum_demais
+  - name: dados_trimestrais
+    description: 'Série trimestral de indicadores do boletim: variação do PIB, lançamentos e vendas da
+      CBIC, balanço das construtoras, ocupados da PNAD, INCC, ticket médio e financiamentos habitacionais.'
+    meta:
+      caminho: snh/staging/conjuntura_manual/dados_trimestrais/*.parquet
+      file_pattern: dados_trimestrais\.csv
+      load_type: full
+      dag: dados_estaticos_dag
+    columns:
+    - name: periodo
+    - name: trimestre_completo
+    - name: trimestre
+    - name: ano
+    - name: pib_const_tri_tri_anterior
+    - name: pib_const_tx_acumulada_ano
+    - name: pib_const_tx_acumulada_4_trimestres
+    - name: cbic_lancamentos_total
+    - name: cbic_lancamentos_mcmv
+    - name: lancamentos_demais
+    - name: cbic_lancamentos_total_acumulado_12_meses
+    - name: cbic_lancamentos_mcmv_acumulado_12_meses
+    - name: cbic_lancamentos_total_var_tri_ano_anterior
+    - name: cbic_lancamentos_total_var_tri_anterior
+    - name: cbic_lancamentos_mcmv_var_tri_ano_anterior
+    - name: cbic_lancamentos_mcmv_var_tri_anterior
+    - name: cbic_lancamentos_total_n
+    - name: cbic_lancamentos_total_ne
+    - name: cbic_lancamentos_total_co
+    - name: cbic_lancamentos_total_se
+    - name: cbic_lancamentos_total_s
+    - name: cbic_lancamentos_mcmv_n
+    - name: cbic_lancamentos_mcmv_ne
+    - name: cbic_lancamentos_mcmv_co
+    - name: cbic_lancamentos_mcmv_se
+    - name: cbic_lancamentos_mcmv_s
+    - name: cbic_lancamentos_perc_mcmv_total_n
+    - name: cbic_lancamentos_perc_mcmv_total_ne
+    - name: cbic_lancamentos_perc_mcmv_total_co
+    - name: cbic_lancamentos_perc_mcmv_total_se
+    - name: cbic_lancamentos_perc_mcmv_total_s
+    - name: cbic_lancamentos_perc_mcmv_total_br
+    - name: cbic_vendas_total
+    - name: cbic_vendas_mcmv
+    - name: vendas_demais
+    - name: cbic_vendas_total_acumulado_12_meses
+    - name: cbic_vendas_mcmv_acumulado_12_meses
+    - name: cbic_vendas_total_var_tri_ano_anterior
+    - name: cbic_vendas_total_var_tri_anterior
+    - name: cbic_vendas_mcmv_var_tri_ano_anterior
+    - name: cbic_vendas_mcmv_var_tri_anterior
+    - name: cbic_vendas_total_n
+    - name: cbic_vendas_total_ne
+    - name: cbic_vendas_total_co
+    - name: cbic_vendas_total_se
+    - name: cbic_vendas_total_s
+    - name: cbic_vendas_mcmv_n
+    - name: cbic_vendas_mcmv_ne
+    - name: cbic_vendas_mcmv_co
+    - name: cbic_vendas_mcmv_se
+    - name: cbic_vendas_mcmv_s
+    - name: cbic_vendas_perc_mcmv_total_n
+    - name: cbic_vendas_perc_mcmv_total_ne
+    - name: cbic_vendas_perc_mcmv_total_co
+    - name: cbic_vendas_perc_mcmv_total_se
+    - name: cbic_vendas_perc_mcmv_total_s
+    - name: cbic_vendas_perc_mcmv_total_br
+    - name: lancamentos_totais
+    - name: var_lancamentos_totais_tri_anterior
+    - name: var_lancamentos_totais_mesmo_tri_ano_anterior
+    - name: var_lancamentos_totais_acumulado_mesmo_periodo_ano_anterior
+    - name: vendas_totais
+    - name: var_vendas_totais_tri_anterior
+    - name: var_vendas_totais_mesmo_tri_ano_anterior
+    - name: var_vendas_totais_acumulado_mesmo_periodo_ano_anterior
+    - name: mrv_lancamentos
+    - name: mrv_var_lancamentos_tri_anterior
+    - name: mrv_var_lancamentos_mesmo_tri_ano_anterior
+    - name: mrv_var_lancamento_acumulado_mesmo_periodo_ano_anterior
+    - name: mrv_vendas
+    - name: mrv_var_vendas_tri_anterior
+    - name: mrv_var_vendas_mesmo_tri_ano_anterior
+    - name: mrv_var_vendas_acumulado_mesmo_periodo_ano_anterior
+    - name: direcional_lancamentos
+    - name: direcional_var_lancamentos_tri_anterior
+    - name: direcional_var_lancamentos_mesmo_tri_ano_anterior
+    - name: direcional_var_lancamento_acumulado_mesmo_periodo_ano_anteri
+    - name: direcional_vendas
+    - name: direcional_var_vendas_tri_anterior
+    - name: direcional_var_vendas_mesmo_tri_ano_anterior
+    - name: direcional_var_vendas_acumulado_mesmo_periodo_ano_anterior
+    - name: cury_lancamentos
+    - name: cury_var_lancamentos_tri_anterior
+    - name: cury_var_lancamentos_mesmo_tri_ano_anterior
+    - name: cury_var_lancamento_acumulado_mesmo_periodo_ano_anterior
+    - name: cury_vendas
+    - name: cury_var_vendas_tri_anterior
+    - name: cury_var_vendas_mesmo_tri_ano_anterior
+    - name: cury_var_vendas_acumulado_mesmo_periodo_ano_anterior
+    - name: tenda_lancamentos
+    - name: tenda_var_lancamentos_tri_anterior
+    - name: tenda_var_lancamentos_mesmo_tri_ano_anterior
+    - name: tenda_var_lancamento_acumulado_mesmo_periodo_ano_anterior
+    - name: tenda_vendas
+    - name: tenda_var_vendas_tri_anterior
+    - name: tenda_var_vendas_mesmo_tri_ano_anterior
+    - name: tenda_var_vendas_acumulado_mesmo_periodo_ano_anterior
+    - name: pacaembu_lancamentos
+    - name: pacaembu_var_lancamentos_tri_anterior
+    - name: pacaembu_var_lancamentos_mesmo_tri_ano_anterior
+    - name: pacaembu_var_lancamento_acumulado_mesmo_periodo_ano_anterior
+    - name: pacaembu_vendas
+    - name: pacaembu_var_vendas_tri_anterior
+    - name: pacaembu_var_vendas_mesmo_tri_ano_anterior
+    - name: pacaembu_var_vendas_acumulado_mesmo_periodo_ano_anterior
+    - name: plano_plano_lancamentos
+    - name: plano_plano_var_lancamentos_tri_anterior
+    - name: plano_plano_var_lancamentos_mesmo_tri_ano_anterior
+    - name: plano_plano_var_lancamento_acumulado_mesmo_periodo_ano_anter
+    - name: plano_plano_vendas
+    - name: plano_plano_var_vendas_tri_anterior
+    - name: plano_plano_var_vendas_mesmo_tri_ano_anterior
+    - name: plano_plano_var_vendas_acumulado_mesmo_periodo_ano_anterior
+    - name: pessoas_ocupadas_construcao
+    - name: pessoas_ocupadas
+    - name: unnamed_115
+    - name: unnamed_116
+    - name: precos_incc_tri
+    - name: incc_var_tri_ant
+    - name: incc_var_acum_4t2020
+    - name: ticket_medio_lancamentos_mrv
+    - name: ticket_medio_lancamentos_mrv_var_tri_ant
+    - name: ticket_medio_lancamentos_mrv_var_acum_4t2020
+    - name: ticket_medio_lancamentos_direcional
+    - name: ticket_medio_lancamentos_direcional_var_tri_ant
+    - name: ticket_medio_lancamentos_direcional_var_acum_4t2020
+    - name: ticket_medio_lancamentos_tenda
+    - name: ticket_medio_lancamentos_tenda_var_tri_ant
+    - name: ticket_medio_lancamentos_tenda_var_acum_4t2020
+    - name: ticket_medio_lancamentos_cury
+    - name: ticket_medio_lancamentos_cury_var_tri_ant
+    - name: ticket_medio_lancamentos_cury_var_acum_4t2020
+    - name: financ_hab_fgts_pj
+    - name: financ_hab_fgts_pj_acumulado_12_meses
+    - name: financ_hab_sbpe_constr
+    - name: financ_hab_sbpe_constr_acumulado_12_meses
+  - name: empresas_balanco_lancamentos_vendas
+    description: Lançamentos e vendas trimestrais das construtoras de capital aberto MRV, Cury, Tenda,
+      Direcional, Pacaembu e Plano & Plano, em unidades e em valor geral de vendas.
+    meta:
+      caminho: snh/staging/conjuntura_manual/empresas_balanco_lancamentos_vendas/*.parquet
+      file_pattern: empresas_balanco_lancamentos_vendas\.csv
+      load_type: full
+      dag: dados_estaticos_dag
+    columns:
+    - name: periodo
+    - name: trimestre
+    - name: ano
+    - name: empresa
+    - name: lancamentos
+    - name: lancamentos_tri_anterior
+    - name: lancamentos_mesmo_tri_ano_anterior
+    - name: lancamento_acumulado_mesmo_periodo_ano_anterior
+    - name: vendas
+    - name: vendas_tri_anterior
+    - name: vendas_mesmo_tri_ano_anterior
+    - name: vendas_acumulado_mesmo_periodo_ano_anterior
+  - name: fgts_valor_medio_imoveis
+    description: Valor médio dos imóveis financiados com recursos do FGTS, em reais, com as variações
+      no mês e em doze meses, no total e na Faixa 1.
+    meta:
+      caminho: snh/staging/conjuntura_manual/fgts_valor_medio_imoveis/*.parquet
+      file_pattern: fgts_valor_medio_imoveis\.csv
+      load_type: full
+      dag: dados_estaticos_dag
+    columns:
+    - name: mes
+    - name: ano
+    - name: valor_medio_fgts
+    - name: var_fgts_mes
+    - name: var_fgts_12m
+    - name: var_fgts_acum_ano
+    - name: valor_medio_fgts_f1
+    - name: var_fgts_f1_mes
+    - name: var_fgts_f1_12m
+    - name: var_fgts_f1_acum_ano
+  - name: sbpe_financiamentos_aquisicao_bancos
+    description: Financiamentos do SBPE para construção e aquisição, desagregados por banco, em unidades
+      habitacionais e em valor, com a captação líquida da caderneta de poupança.
+    meta:
+      caminho: snh/staging/conjuntura_manual/sbpe_financiamentos_aquisicao_bancos/*.parquet
+      file_pattern: sbpe_financiamentos_aquisicao_bancos\.csv
+      load_type: full
+      dag: dados_estaticos_dag
+    columns:
+    - name: mes
+    - name: ano
+    - name: sbpe_fin_uh_const
+    - name: sbpe_fin_uh_aquisicao
+    - name: sbpe_fin_uh_total
+    - name: sbpe_fin_milhoes_const
+    - name: sbpe_fin_milhoes_aquisicao
+    - name: sbpe_fin_milhoes_total
+    - name: sbpe_fin_uh_aq_novos
+    - name: sbpe_fin_uh_aq_usados
+    - name: sbpe_fin_milhoes_aq_novos
+    - name: sbpe_fin_milhoes_aq_usados
+    - name: sbpe_fin_uh_acum_caixa
+    - name: sbpe_fin_uh_acum_bradesco
+    - name: sbpe_fin_uh_acum_itau
+    - name: sbpe_fin_uh_acum_santander
+    - name: sbpe_fin_uh_acum_bb
+    - name: sbpe_fin_uh_acum_total
+    - name: sbpe_fin_uh_acum_caixa_perc
+    - name: sbpe_fin_uh_acum_bradesco_perc
+    - name: sbpe_fin_uh_acum_itau_perc
+    - name: sbpe_fin_uh_acum_santander_perc
+    - name: sbpe_fin_uh_acum_bb_perc
+    - name: sbpe_fin_milhoes_acum_caixa
+    - name: sbpe_fin_milhoes_acum_bradesco
+    - name: sbpe_fin_milhoes_acum_itau
+    - name: sbpe_fin_milhoes_acum_santander
+    - name: sbpe_fin_milhoes_acum_bb
+    - name: sbpe_fin_milhoes_acum_total
+    - name: sbpe_fin_milhoes_acum_caixa_perc
+    - name: sbpe_fin_milhoes_acum_bradesco_perc
+    - name: sbpe_fin_milhoes_acum_itau_perc
+    - name: sbpe_fin_milhoes_acum_santander_perc
+    - name: sbpe_fin_milhoes_acum_bb_perc
+    - name: sbpe_captacao_poupanca_milhoes
+  - name: cbic_lancamentos_vendas
+    description: Lançamentos e vendas de imóveis residenciais por região, em unidades, conforme a Câmara
+      Brasileira da Indústria da Construção.
+    meta:
+      caminho: snh/staging/conjuntura_manual/cbic_lancamentos_vendas/*.parquet
+      file_pattern: cbic_lancamentos_vendas\.csv
+      load_type: full
+      dag: dados_estaticos_dag
+    columns:
+    - name: ano
+    - name: trimestre
+    - name: cbic_lancamentos_total
+    - name: cbic_lancamentos_mcmv
+    - name: cbic_lancamentos_demais
+    - name: cbic_lancamentos_regiao_norte
+    - name: cbic_lancamentos_regiao_nordeste
+    - name: cbic_lancamentos_regiao_centro_oeste
+    - name: cbic_lancamentos_regiao_sudeste
+    - name: cbic_lancamentos_regiao_sul
+    - name: cbic_lancamentos_mcmv_regiao_norte
+    - name: cbic_lancamentos_mcmv_regiao_nordeste
+    - name: cbic_lancamentos_mcmv_regiao_centro_oeste
+    - name: cbic_lancamentos_mcmv_regiao_sudeste
+    - name: cbic_lancamentos_mcmv_regiao_sul
+    - name: cbic_lancamentos_mcmv_perc_regiao_norte
+    - name: cbic_lancamentos_mcmv_perc_regiao_nordeste
+    - name: cbic_lancamentos_mcmv_perc_regiao_centro_oeste
+    - name: cbic_lancamentos_mcmv_perc_regiao_sudeste
+    - name: cbic_lancamentos_mcmv_perc_regiao_sul
+    - name: cbic_lancamentos_mcmv_perc_total_brasil
+    - name: cbic_vendas_total
+    - name: cbic_vendas_mcmv
+    - name: cbic_vendas_demais
+    - name: cbic_vendas_regiao_norte
+    - name: cbic_vendas_regiao_nordeste
+    - name: cbic_vendas_regiao_centro_oeste
+    - name: cbic_vendas_regiao_sudeste
+    - name: cbic_vendas_regiao_sul
+    - name: cbic_vendas_mcmv_regiao_norte
+    - name: cbic_vendas_mcmv_regiao_nordeste
+    - name: cbic_vendas_mcmv_regiao_centro_oeste
+    - name: cbic_vendas_mcmv_regiao_sudeste
+    - name: cbic_vendas_mcmv_regiao_sul
+    - name: cbic_vendas_mcmv_perc_regiao_norte
+    - name: cbic_vendas_mcmv_perc_regiao_nordeste
+    - name: cbic_vendas_mcmv_perc_regiao_centro_oeste
+    - name: cbic_vendas_mcmv_perc_regiao_sudeste
+    - name: cbic_vendas_mcmv_perc_regiao_sul
+    - name: cbic_vendas_mcmv_perc_total_brasil
+  - name: boletim_gabarito
+    description: 'Valores publicados em cada edição do boletim, uma linha por célula: página, modelo correspondente,
+      rótulo da linha, coluna, valor impresso e tolerância aceita na comparação.'
+    meta:
+      caminho: snh/staging/conjuntura_manual/boletim_gabarito/*.parquet
+      file_pattern: boletim_gabarito\.csv
+      load_type: full
+      dag: dados_estaticos_dag
+    columns:
+    - name: edicao
+    - name: pagina
+    - name: modelo
+    - name: linha
+    - name: coluna
+    - name: esperado
+    - name: tolerancia

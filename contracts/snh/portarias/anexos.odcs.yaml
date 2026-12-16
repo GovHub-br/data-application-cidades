@@ -1,0 +1,649 @@
+apiVersion: v3.1.0
+kind: DataContract
+id: portarias_anexos
+name: Portarias · anexos de seleção e autorização
+version: 0.1.0
+status: draft
+description:
+  purpose: Anexos das portarias de seleção, autorização e enquadramento do MCMV (Rural, Entidades e FAR),
+    transcritos dos PDFs publicados. Cada carga traz o anexo inteiro; a raw guarda o arquivo como foi
+    transcrito.
+team:
+- username: MCid · SNH
+  role: owner
+servers:
+- server: staging
+  type: s3
+  format: parquet
+  location: s3://data-lake-mcid/snh/staging/
+schema:
+- name: rural_portaria_selecao_354_2024
+  physicalName: rural_portaria_selecao_354_2024
+  description: 'Anexo da Portaria MCID nº 354/2024 (resultado da Seleção 2023 do MCMV Rural, aberta pela
+    743/2023), versão compilada de 18/11/2025, que já incorpora as Portarias 701/2024, 990/2024, 503/2025,
+    707/2025 e 1.281/2025. Uma linha por proposta, com a situação depois das alterações (original, alterada,
+    incluída, excluída). Fonte: PDF publicado em gov.br/cidades; extração automática do PDF. Data de referência:
+    18/11/2025. Cobertura: 2.110 linhas, 75.230 UH.'
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/rural_portaria_selecao_354_2024/*.parquet
+  - property: file_pattern
+    value: .+\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_manual_rural_portaria_selecao_354_2024
+  properties:
+  - name: portaria_arquivo
+    logicalType: string
+  - name: pagina
+    logicalType: string
+  - name: uf
+    logicalType: string
+  - name: municipio
+    logicalType: string
+  - name: municipio_anterior
+    logicalType: string
+  - name: id_proposta
+    logicalType: string
+  - name: entidade_organizadora
+    logicalType: string
+  - name: cnpj_eo
+    logicalType: string
+  - name: qtd_uh
+    logicalType: string
+  - name: situacao
+    logicalType: string
+  - name: nota_alteracao
+    logicalType: string
+  - name: texto_riscado
+    logicalType: string
+  - name: alertas
+    logicalType: string
+- name: rural_portaria_selecao_697_2026
+  physicalName: rural_portaria_selecao_697_2026
+  description: 'Anexo II da Portaria MCID nº 697/2026 (resultado da Seleção 2025 do MCMV Rural, aberta
+    pela 1.161/2025), versão compilada, que já inclui a 948/2026 (art. 6º-A). Mesmo layout da 354/2024.
+    Fonte: PDF publicado em gov.br/cidades; extração automática. Cobertura: 1.217 linhas, 50.000 UH (bate
+    com a meta do Anexo I).'
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/rural_portaria_selecao_697_2026/*.parquet
+  - property: file_pattern
+    value: .+\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_manual_rural_portaria_selecao_697_2026
+  properties:
+  - name: portaria_arquivo
+    logicalType: string
+  - name: pagina
+    logicalType: string
+  - name: uf
+    logicalType: string
+  - name: municipio
+    logicalType: string
+  - name: municipio_anterior
+    logicalType: string
+  - name: id_proposta
+    logicalType: string
+  - name: entidade_organizadora
+    logicalType: string
+  - name: cnpj_eo
+    logicalType: string
+  - name: qtd_uh
+    logicalType: string
+  - name: situacao
+    logicalType: string
+  - name: nota_alteracao
+    logicalType: string
+  - name: texto_riscado
+    logicalType: string
+  - name: alertas
+    logicalType: string
+- name: rural_portaria_autorizacao_1133_2024
+  physicalName: rural_portaria_autorizacao_1133_2024
+  description: 'Anexo da Portaria MCID nº 1.133/2024, de 09/10/2024 (versão compilada): propostas da Seleção
+    2023 autorizadas a contratar. Uma linha por proposta. Fonte: PDF SEI_MIDR5372571 (gov.br/cidades);
+    extração automática por tabela. Cobertura: 263 propostas, 11.203 UH.'
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/rural_portaria_autorizacao_1133_2024/*.parquet
+  - property: file_pattern
+    value: rural_portaria_autorizacao_1133_2024\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_manual_rural_portaria_autorizacao
+  properties:
+  - name: portaria_codigo
+    logicalType: string
+  - name: numero
+    logicalType: string
+  - name: ano
+    logicalType: string
+  - name: dt_portaria
+    logicalType: string
+  - name: papel
+    logicalType: string
+  - name: selecao
+    logicalType: string
+  - name: arquivo
+    logicalType: string
+  - name: pagina
+    logicalType: string
+  - name: uf
+    logicalType: string
+  - name: municipio
+    logicalType: string
+  - name: id_proposta
+    logicalType: string
+  - name: eo_nome
+    logicalType: string
+  - name: eo_cnpj
+    logicalType: string
+  - name: empreendimento
+    logicalType: string
+  - name: qt_uh
+    logicalType: string
+  - name: metodo
+    logicalType: string
+- name: rural_portaria_autorizacao_1346_2024
+  physicalName: rural_portaria_autorizacao_1346_2024
+  description: 'Anexo da Portaria MCID nº 1.346/2024, de 26/11/2024 (versão compilada, SEI_MIDR5467838):
+    propostas da Seleção 2023 autorizadas a contratar. Cobertura: 61 propostas, 2.448 UH.'
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/rural_portaria_autorizacao_1346_2024/*.parquet
+  - property: file_pattern
+    value: rural_portaria_autorizacao_1346_2024\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_manual_rural_portaria_autorizacao
+  properties:
+  - name: portaria_codigo
+    logicalType: string
+  - name: numero
+    logicalType: string
+  - name: ano
+    logicalType: string
+  - name: dt_portaria
+    logicalType: string
+  - name: papel
+    logicalType: string
+  - name: selecao
+    logicalType: string
+  - name: arquivo
+    logicalType: string
+  - name: pagina
+    logicalType: string
+  - name: uf
+    logicalType: string
+  - name: municipio
+    logicalType: string
+  - name: id_proposta
+    logicalType: string
+  - name: eo_nome
+    logicalType: string
+  - name: eo_cnpj
+    logicalType: string
+  - name: empreendimento
+    logicalType: string
+  - name: qt_uh
+    logicalType: string
+  - name: metodo
+    logicalType: string
+- name: rural_portaria_autorizacao_1386_2024
+  physicalName: rural_portaria_autorizacao_1386_2024
+  description: 'Anexo da Portaria MCID nº 1.386/2024, de 11/12/2024 (versão compilada, SEI_MIDR5500334):
+    propostas da Seleção 2023 autorizadas a contratar. Cobertura: 103 propostas, 4.252 UH.'
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/rural_portaria_autorizacao_1386_2024/*.parquet
+  - property: file_pattern
+    value: rural_portaria_autorizacao_1386_2024\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_manual_rural_portaria_autorizacao
+  properties:
+  - name: portaria_codigo
+    logicalType: string
+  - name: numero
+    logicalType: string
+  - name: ano
+    logicalType: string
+  - name: dt_portaria
+    logicalType: string
+  - name: papel
+    logicalType: string
+  - name: selecao
+    logicalType: string
+  - name: arquivo
+    logicalType: string
+  - name: pagina
+    logicalType: string
+  - name: uf
+    logicalType: string
+  - name: municipio
+    logicalType: string
+  - name: id_proposta
+    logicalType: string
+  - name: eo_nome
+    logicalType: string
+  - name: eo_cnpj
+    logicalType: string
+  - name: empreendimento
+    logicalType: string
+  - name: qt_uh
+    logicalType: string
+  - name: metodo
+    logicalType: string
+- name: rural_portaria_autorizacao_278_2025
+  physicalName: rural_portaria_autorizacao_278_2025
+  description: 'Anexo da Portaria MCID nº 278/2025, de 21/03/2025 (versão compilada, SEI_MIDR5705925):
+    propostas da Seleção 2023 autorizadas a contratar. Cobertura: 9 propostas, 289 UH.'
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/rural_portaria_autorizacao_278_2025/*.parquet
+  - property: file_pattern
+    value: rural_portaria_autorizacao_278_2025\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_manual_rural_portaria_autorizacao
+  properties:
+  - name: portaria_codigo
+    logicalType: string
+  - name: numero
+    logicalType: string
+  - name: ano
+    logicalType: string
+  - name: dt_portaria
+    logicalType: string
+  - name: papel
+    logicalType: string
+  - name: selecao
+    logicalType: string
+  - name: arquivo
+    logicalType: string
+  - name: pagina
+    logicalType: string
+  - name: uf
+    logicalType: string
+  - name: municipio
+    logicalType: string
+  - name: id_proposta
+    logicalType: string
+  - name: eo_nome
+    logicalType: string
+  - name: eo_cnpj
+    logicalType: string
+  - name: empreendimento
+    logicalType: string
+  - name: qt_uh
+    logicalType: string
+  - name: metodo
+    logicalType: string
+- name: rural_portaria_autorizacao_562_2025
+  physicalName: rural_portaria_autorizacao_562_2025
+  description: 'Anexo da Portaria MCID nº 562/2025, de 11/06/2025 (versão compilada, SEI_MIDR5886285):
+    propostas da Seleção 2023 autorizadas a contratar. Cobertura: 203 propostas, 7.639 UH, todas no anexo
+    da 354/2024.'
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/rural_portaria_autorizacao_562_2025/*.parquet
+  - property: file_pattern
+    value: rural_portaria_autorizacao_562_2025\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_manual_rural_portaria_autorizacao
+  properties:
+  - name: portaria_codigo
+    logicalType: string
+  - name: numero
+    logicalType: string
+  - name: ano
+    logicalType: string
+  - name: dt_portaria
+    logicalType: string
+  - name: papel
+    logicalType: string
+  - name: selecao
+    logicalType: string
+  - name: arquivo
+    logicalType: string
+  - name: pagina
+    logicalType: string
+  - name: uf
+    logicalType: string
+  - name: municipio
+    logicalType: string
+  - name: id_proposta
+    logicalType: string
+  - name: eo_nome
+    logicalType: string
+  - name: eo_cnpj
+    logicalType: string
+  - name: empreendimento
+    logicalType: string
+  - name: qt_uh
+    logicalType: string
+  - name: metodo
+    logicalType: string
+- name: rural_portaria_autorizacao_1362_2026
+  physicalName: rural_portaria_autorizacao_1362_2026
+  description: 'Anexo da Portaria MCID nº 1.362/2026, de 08/10/2026: propostas da Seleção 2025 (697/2026)
+    autorizadas a contratar. Cobertura: 13 propostas, 650 UH, todas no Anexo II da 697/2026 com as mesmas
+    UH.'
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/rural_portaria_autorizacao_1362_2026/*.parquet
+  - property: file_pattern
+    value: rural_portaria_autorizacao_1362_2026\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_manual_rural_portaria_autorizacao
+  properties:
+  - name: portaria_codigo
+    logicalType: string
+  - name: numero
+    logicalType: string
+  - name: ano
+    logicalType: string
+  - name: dt_portaria
+    logicalType: string
+  - name: papel
+    logicalType: string
+  - name: selecao
+    logicalType: string
+  - name: arquivo
+    logicalType: string
+  - name: pagina
+    logicalType: string
+  - name: uf
+    logicalType: string
+  - name: municipio
+    logicalType: string
+  - name: id_proposta
+    logicalType: string
+  - name: eo_nome
+    logicalType: string
+  - name: eo_cnpj
+    logicalType: string
+  - name: empreendimento
+    logicalType: string
+  - name: qt_uh
+    logicalType: string
+  - name: metodo
+    logicalType: string
+- name: rural_portaria_autorizacao_1449_2026
+  physicalName: rural_portaria_autorizacao_1449_2026
+  description: 'Anexo da Portaria MCID nº 1.449/2026, de 23/10/2026: propostas da Seleção 2025 (697/2026)
+    autorizadas a contratar. Cobertura: 15 propostas, 716 UH, todas no Anexo II da 697/2026 com as mesmas
+    UH.'
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/rural_portaria_autorizacao_1449_2026/*.parquet
+  - property: file_pattern
+    value: rural_portaria_autorizacao_1449_2026\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_manual_rural_portaria_autorizacao
+  properties:
+  - name: portaria_codigo
+    logicalType: string
+  - name: numero
+    logicalType: string
+  - name: ano
+    logicalType: string
+  - name: dt_portaria
+    logicalType: string
+  - name: papel
+    logicalType: string
+  - name: selecao
+    logicalType: string
+  - name: arquivo
+    logicalType: string
+  - name: pagina
+    logicalType: string
+  - name: uf
+    logicalType: string
+  - name: municipio
+    logicalType: string
+  - name: id_proposta
+    logicalType: string
+  - name: eo_nome
+    logicalType: string
+  - name: eo_cnpj
+    logicalType: string
+  - name: empreendimento
+    logicalType: string
+  - name: qt_uh
+    logicalType: string
+  - name: metodo
+    logicalType: string
+- name: rural_portaria_enquadramento_1207_2025
+  physicalName: rural_portaria_enquadramento_1207_2025
+  description: 'Anexos vigentes de propostas do MCMV Rural enquadradas no rito de calamidade da Portaria
+    1.417/2023 (RS), na redação dada pela Portaria MCID nº 1.207/2025 (DOU 20/10/2025): o anexo da 173/2024
+    (44 propostas, 411 UH), o da 840/2025 (15 propostas, 133 UH) e o anexo próprio da 1.207/2025 (7 propostas,
+    56 UH). Ao contrário do anexo original da 173/2024, traz a APF de cada proposta. Extraído do texto
+    do PDF; os três totais conferem.'
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/rural_portaria_enquadramento_1207_2025/*.parquet
+  - property: file_pattern
+    value: rural_portaria_enquadramento_1207_2025\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_manual_rural_portaria_enquadramento_1207_2025
+  properties:
+  - name: portaria_codigo
+    logicalType: string
+  - name: redacao_dada_por
+    logicalType: string
+  - name: dt_portaria
+    logicalType: string
+  - name: papel
+    logicalType: string
+  - name: selecao
+    logicalType: string
+  - name: arquivo
+    logicalType: string
+  - name: uf
+    logicalType: string
+  - name: municipio
+    logicalType: string
+  - name: apf
+    logicalType: string
+  - name: tipo_proponente
+    logicalType: string
+  - name: cnpj_eo
+    logicalType: string
+  - name: qt_uh
+    logicalType: string
+  - name: metodo
+    logicalType: string
+- name: rural_portaria_enquadramento_173_2024
+  physicalName: rural_portaria_enquadramento_173_2024
+  description: 'Anexo da Portaria MCID nº 173/2024, de 27/02/2024 (compilada, alterada pela 958/2024):
+    propostas do MCMV Rural enquadradas pelo agente financeiro no rito de calamidade da Portaria 1.417/2023
+    (Rio Grande do Sul), na redação ORIGINAL. A 1.207/2025 substituiu esse anexo (ver rural_portaria_enquadramento_1207_2025);
+    esta tabela fica como registro histórico e não alimenta a prata. O texto do PDF usa fonte codificada;
+    a tabela foi transcrita da imagem e conferida pelo total do anexo (55 propostas, 600 UH). O identificador
+    da proposta é numérico (7 dígitos), não UUID.'
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/rural_portaria_enquadramento_173_2024/*.parquet
+  - property: file_pattern
+    value: rural_portaria_enquadramento_173_2024\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_manual_rural_portaria_enquadramento_173_2024
+  properties:
+  - name: portaria_codigo
+    logicalType: string
+  - name: numero
+    logicalType: string
+  - name: ano
+    logicalType: string
+  - name: dt_portaria
+    logicalType: string
+  - name: papel
+    logicalType: string
+  - name: selecao
+    logicalType: string
+  - name: arquivo
+    logicalType: string
+  - name: pagina
+    logicalType: string
+  - name: uf
+    logicalType: string
+  - name: municipio
+    logicalType: string
+  - name: id_proposta
+    logicalType: string
+  - name: tipo_proponente
+    logicalType: string
+  - name: cnpj_proponente
+    logicalType: string
+  - name: qt_uh
+    logicalType: string
+  - name: metodo
+    logicalType: string
+- name: rural_portaria_autorizacao_conferencia
+  physicalName: rural_portaria_autorizacao_conferencia
+  description: 'Conferência da extração dos PDFs das portarias de autorização do Rural: uma linha por
+    portaria, com propostas e UH lidas e o total declarado no PDF (quando houver). Serve para checar se
+    a extração leu tudo.'
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/rural_portaria_autorizacao_conferencia/*.parquet
+  - property: file_pattern
+    value: rural_portaria_autorizacao_conferencia\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_manual_rural_portaria_autorizacao_conferencia
+  properties:
+  - name: portaria_codigo
+    logicalType: string
+  - name: numero
+    logicalType: string
+  - name: ano
+    logicalType: string
+  - name: dt_portaria
+    logicalType: string
+  - name: papel
+    logicalType: string
+  - name: selecao
+    logicalType: string
+  - name: arquivo
+    logicalType: string
+  - name: situacao
+    logicalType: string
+  - name: propostas
+    logicalType: string
+  - name: uh
+    logicalType: string
+  - name: total_uh_declarado
+    logicalType: string
+  - name: alertas
+    logicalType: string
+- name: fds_portaria_selecao_698_2026
+  physicalName: fds_portaria_selecao_698_2026
+  description: Anexo da Portaria MCID 698/2026 (propostas selecionadas do MCMV-Entidades/FDS, seleção
+    da 927/2025).
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/fds_portaria_selecao_698_2026/*.parquet
+  - property: file_pattern
+    value: .+\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_manual_fds_portaria_selecao_698_2026
+  properties:
+  - name: identificacao_da_proposta
+    logicalType: string
+  - name: uf
+    logicalType: string
+  - name: municipio
+    logicalType: string
+  - name: cnpj_entidade
+    logicalType: string
+  - name: nome_do_empreendimento
+    logicalType: string
+  - name: uh
+    logicalType: string
+- name: far_portaria_apf
+  physicalName: far_portaria_apf
+  description: Portaria de seleção de cada APF do MCMV-FAR (727/2023, 704/2024, 47/2025, 488/2025),
+    mantida pela equipe do FAR. Uma linha por APF.
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/far_portaria_apf/*.parquet
+  - property: file_pattern
+    value: far_portaria_apf\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_far_portaria_apf
+    - bronze_seed_manual_far_portaria_selecao_apf
+  properties:
+  - name: co_hash
+    logicalType: string
+  - name: apf
+    logicalType: string
+  - name: portaria
+    logicalType: string

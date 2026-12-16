@@ -16,9 +16,12 @@ contracts/
     │   ├── reforma_casa_brasil/  PMCMV_REFORMAS
     │   └── cadunico.odcs.yaml    cortes do CadÚnico (servem a várias linhas)
     ├── sharepoint/    planilhas do SharePoint do MCid (inclui o Canal FGTS)
-    ├── ibge/          agregados da API v3
+    ├── ibge/          agregados da API v3 e referências territoriais (UFs, municípios)
     ├── bacen/         SGS e Olinda
     ├── fgv/  abecip/  fipe/  novo_caged/  mrv/  infomoney/  tesouro/
+    ├── conjuntura_manual/   séries do boletim mantidas pela equipe (dado estático)
+    ├── entidades_fds/       fases dos empreendimentos do FDS (dado estático)
+    └── portarias/           anexos e catálogos de portarias (dado estático)
 ```
 
 - O arquivo é `contracts/snh/<fonte>/<grupo>.odcs.yaml`, e o `id` do contrato é `<fonte>_<grupo>` (a secretaria não entra no id). Numa subpasta por linha, o `id` leva a linha: `contracts/snh/sftp/subsidiada/fds.odcs.yaml` é `sftp_subsidiada_fds`.
@@ -43,3 +46,13 @@ As colunas esperadas estão em `properties`. Uma coluna renomeada na origem pode
 1. Escreva ou ajuste o contrato aqui.
 2. Rode `uv run python scripts/contratos/gerar_sources.py`, que gera `dbt/mcid/models/fontes/<id>.yml`. O `tests/test_contratos.py` falha se o gerado estiver desatualizado.
 3. Para o SFTP e o SharePoint, `scripts/contratos/gerar_contratos.py` cria o rascunho a partir dos cabeçalhos da staging.
+
+## Dados estáticos
+
+Dado sem DAG de fonte (a planilha do boletim, os anexos de portarias, as tabelas de referência) chega ao raw por upload, em `snh/raw/<grupo>/<tabela>/load_id=<UTC>/<arquivo>`, uma pasta por entrega e com o nome do arquivo como foi entregue. A `dados_estaticos_dag` o converte para a staging com o contrato. O grupo é a pasta da fonte (`conjuntura_manual`, `entidades_fds`, `ibge`, `portarias`).
+
+- A DAG só pega o arquivo cujo contrato tem `dag: dados_estaticos_dag`. Uma pasta pode ser também de outra DAG (`ibge/` é da `ibge_ingest_dag`), e o arquivo sem contrato fica no raw, guardado.
+- Dado novo: um contrato com `dag: dados_estaticos_dag`. A DAG acha os grupos pelos contratos.
+- Quando o nome do arquivo muda a cada versão (a portaria compilada traz a data no nome), o `file_pattern` aceita qualquer arquivo da pasta da tabela (`.+\.csv`).
+- Edição nova: subir o arquivo numa pasta `load_id=` nova e disparar a DAG (o parâmetro `grupos` limita a um grupo). A carga anterior fica no raw e na staging, e o dbt lê a mais nova.
+- Uma carga convertida (mesmo a marcada `divergent`) não volta a ser convertida sozinha: para refazer, passe a chave no parâmetro `chaves`.

@@ -33,6 +33,7 @@ class Dataset:
     reader: Optional[str] = None
     columns: tuple = ()
     aliases: dict = field(default_factory=dict)  # column -> other names it arrived with
+    dag: Optional[str] = None  # the DAG that converts it: dados_estaticos_dag picks its own
 
     @property
     def folder(self) -> str:
@@ -76,6 +77,7 @@ def load(folder: Path = CONTRACTS) -> list[Dataset]:
                     reader=props.get("reader"),
                     columns=columns,
                     aliases=aliases,
+                    dag=props.get("dag"),
                 )
             )
     if not datasets:  # sem isso, toda entrega vira "uncataloged" e a DAG fica verde
