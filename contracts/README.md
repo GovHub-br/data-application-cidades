@@ -39,7 +39,7 @@ contracts/
 | `dag` | DAG que ingere o dado |
 | `dbt_tables` | Tabelas do dbt que leem o dado |
 
-As colunas esperadas estão em `properties`. Uma coluna renomeada na origem pode ser aceita por `aliases`.
+As colunas esperadas estão em `properties`. Uma coluna renomeada na origem pode ser aceita por `aliases`. No dado estático, a coluna que não é texto declara o tipo: `logicalType` (`integer`, `number`, `date`) e `physicalType`, o tipo do Postgres (`integer`, `bigint`, `double precision`, `date`). A staging guarda tudo como texto; o gerador leva o `physicalType` ao `data_type` do source, e a prata aplica o tipo com `tipado()`.
 
 ## Fluxo
 
@@ -54,6 +54,6 @@ Dado sem DAG de fonte (a planilha do boletim, os anexos de portarias, as tabelas
 - A DAG só pega o arquivo cujo contrato tem `dag: dados_estaticos_dag`. Uma pasta pode ser também de outra DAG (`ibge/` é da `ibge_ingest_dag`), e o arquivo sem contrato fica no raw, guardado.
 - Dado novo: um contrato com `dag: dados_estaticos_dag` e o `path` terminando em `<tabela>/load_id=*/*.parquet`. A DAG acha os grupos pelos contratos.
 - Quando o nome do arquivo muda a cada versão (a portaria compilada traz a data no nome), o `file_pattern` aceita qualquer arquivo da pasta da tabela (`.+\.csv`).
-- Edição nova: subir o arquivo numa pasta `load_id=` nova. A DAG roda todo dia às 00:00 UTC, antes da DAG do dbt; para converter na hora, dispare a DAG (o parâmetro `grupos` limita a um grupo) ou rode o script abaixo. A carga anterior fica no raw e na staging: o source cobre todas as cargas (`load_id=*/`), o bronze lê todas e a prata fica com a mais nova (`ultima_carga()`).
+- Edição nova: subir o arquivo numa pasta `load_id=` nova. A DAG roda todo dia às 00:00 de Brasília (03:00 UTC), antes da DAG do dbt; para converter na hora, dispare a DAG (o parâmetro `grupos` limita a um grupo) ou rode o script abaixo. A carga anterior fica no raw e na staging: o source cobre todas as cargas (`load_id=*/`), e a bronze lê só a mais nova (`fonte_lake(..., ultima_carga=true)`), como espelho em texto. A prata lê a bronze com `tipado()`, que aplica os tipos do contrato e devolve célula vazia como nulo.
 - Uma carga convertida (mesmo a marcada `divergent`) não volta a ser convertida sozinha: para refazer, passe a chave no parâmetro `chaves`.
 - Sem o Airflow, `scripts/estaticos_para_staging.py` faz o mesmo, com as mesmas funções e o mesmo controle: o que um converte, o outro não converte de novo. Sem `--apply` é o ensaio (o `dry_run` da DAG), e `--grupos` e `--chaves` são os parâmetros dela. As credenciais do lake vêm de um arquivo passado ao uv: `uv run --env-file .env python scripts/estaticos_para_staging.py --apply`.

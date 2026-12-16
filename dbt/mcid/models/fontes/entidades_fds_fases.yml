@@ -23,8 +23,10 @@ sources:
       dag: dados_estaticos_dag
     columns:
     - name: apf
+      data_type: integer
     - name: fase_empreendimento
     - name: apf_ancora
+      data_type: integer
     - name: nome_empreendimento
     - name: arquivo_origem
   - name: seed_correcao_fase_projeto
@@ -37,8 +39,11 @@ sources:
       dag: dados_estaticos_dag
     columns:
     - name: apf
+      data_type: integer
     - name: situacao_anterior
     - name: fase_corrigida
     - name: dt_movimento
+      data_type: date
     - name: dt_correcao
+      data_type: date
     - name: arquivo_origem

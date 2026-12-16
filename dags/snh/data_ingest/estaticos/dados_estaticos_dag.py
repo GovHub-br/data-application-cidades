@@ -28,9 +28,9 @@ def _lake() -> Lake:
 
 @dag(
     dag_id=estaticos.DAG_ID,
-    # todo dia às 00:00 UTC, antes da mcid_cosmos_dag (01:00): a carga subida durante o dia
-    # entra no dbt seguinte sem ninguém disparar. Sem carga nova, uma listagem e uma leitura
-    # do controle, e o report termina skipped (como a lake_transform_dag)
+    # todo dia às 00:00 de Brasília (03:00 UTC), antes da mcid_cosmos_dag (01:00): a carga subida
+    # durante o dia entra no dbt seguinte sem ninguém disparar. Sem carga nova, uma listagem e
+    # uma leitura do controle, e o report termina skipped (como a lake_transform_dag)
     schedule="@daily",
     start_date=datetime(2026, 12, 1),
     catchup=False,
