@@ -278,6 +278,8 @@ def openmetadata_ingestion_dag() -> None:
             catalog_path=catalog_path,
             host_port=os.environ["OPENMETADATA_URL"],
             jwt_token=os.environ["OPENMETADATA_JWT_TOKEN"],
+            service=os.environ.get("OPENMETADATA_DATABASE_SERVICE"),
+            database=os.environ.get("OPENMETADATA_DATABASE_NAME"),
         )
         logging.info("Relações semânticas do MCID sincronizadas: %s", resumo)
 

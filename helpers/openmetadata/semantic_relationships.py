@@ -195,10 +195,34 @@ def validate_catalog_against_dbt(
     }
 
 
-def _table_fqn(catalog: dict[str, Any], table_key: str) -> str:
+BANCO_COM_PREFIXO = "mcid"
+PREFIXO_DO_BANCO = "snh_"
+CAMADAS_COM_PREFIXO = ("bronze", "prata", "ouro")
+
+
+def physical_schema(schema_name: str, database: str) -> str:
+    """`prata` → `snh_prata` no banco `mcid`; nos outros bancos, como veio."""
+    if database == BANCO_COM_PREFIXO and schema_name in CAMADAS_COM_PREFIXO:
+        return f"{PREFIXO_DO_BANCO}{schema_name}"
+    return schema_name
+
+
+def _table_fqn(
+    catalog: dict[str, Any],
+    table_key: str,
+    service: str | None = None,
+    database: str | None = None,
+) -> str:
+    """FQN da tabela na instância. Serviço e banco vêm do ambiente quando passados.
+
+    O `scope` do catálogo registra onde o perfil foi medido (o lab); a instância que
+    recebe a sincronização pode ser outra, com outro banco e schemas prefixados.
+    """
     schema_name, table_name = _split_model_reference(table_key)
     scope = catalog["scope"]
-    return ".".join((scope["service"], scope["database"], schema_name, table_name))
+    service = service or scope["service"]
+    database = database or scope["database"]
+    return ".".join((service, database, physical_schema(schema_name, database), table_name))
 
 
 def _search_groups_for_table(
@@ -478,8 +502,14 @@ def sync_semantic_relationships(
     host_port: str,
     jwt_token: str,
     dry_run: bool = False,
+    service: str | None = None,
+    database: str | None = None,
 ) -> dict[str, int | str]:
-    """Cria propriedades de Table e publica o catálogo de forma idempotente."""
+    """Cria propriedades de Table e publica o catálogo de forma idempotente.
+
+    `service` e `database` são os da instância (`OPENMETADATA_DATABASE_SERVICE` e
+    `OPENMETADATA_DATABASE_NAME`); sem eles vale o `scope` do catálogo.
+    """
     catalog = load_semantic_catalog(catalog_path)
     table_keys = _scope_table_keys(catalog)
     summary: dict[str, int | str] = {
@@ -562,7 +592,7 @@ def sync_semantic_relationships(
     tables: dict[str, Any] = {}
     missing_tables = []
     for table_key in table_keys:
-        fqn = _table_fqn(catalog, table_key)
+        fqn = _table_fqn(catalog, table_key, service, database)
         table = metadata.get_by_name(
             entity=Table,
             fqn=fqn,

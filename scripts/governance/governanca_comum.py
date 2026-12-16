@@ -96,6 +96,28 @@ def ambiente(exigir_acesso: bool) -> dict[str, str | None]:
     }
 
 
+BANCO_COM_PREFIXO = "mcid"
+PREFIXO_DO_BANCO = "snh_"
+CAMADAS_COM_PREFIXO = ("bronze", "prata", "ouro")
+
+
+def schema_logico(nome: str) -> str:
+    """`snh_bronze` → `bronze`. O que não tem o prefixo volta como veio."""
+    sem_prefixo = nome.removeprefix(PREFIXO_DO_BANCO)
+    return sem_prefixo if sem_prefixo in CAMADAS_COM_PREFIXO else nome
+
+
+def schema_fisico(nome: str, banco: str) -> str:
+    """Nome do schema no banco `banco`: `bronze` → `snh_bronze` no `mcid`.
+
+    Aceita o nome já prefixado, para não depender de onde ele veio.
+    """
+    logico = schema_logico(nome)
+    if banco == BANCO_COM_PREFIXO and logico in CAMADAS_COM_PREFIXO:
+        return f"{PREFIXO_DO_BANCO}{logico}"
+    return logico
+
+
 def carregar(nome: str) -> dict:
     """Lê um YAML de governança pelo nome do arquivo."""
     caminho = GOV / nome
