@@ -1,0 +1,297 @@
+apiVersion: v3.1.0
+kind: DataContract
+id: portarias_catalogos
+name: Portarias · catálogos e réguas de marcos
+version: 0.1.0
+status: draft
+description:
+  purpose: Catálogos das portarias do MCMV mantidos pela equipe (ciclos de seleção do Rural, FNHIS Sub-50,
+    Pró-Moradia e Trabalho Social) e as réguas de marcos do Trabalho Social transcritas das portarias.
+    Cada carga traz a tabela inteira; a raw guarda o arquivo como a equipe entrega.
+team:
+- username: MCid · SNH
+  role: owner
+servers:
+- server: staging
+  type: s3
+  format: parquet
+  location: s3://data-lake-mcid/snh/staging/
+schema:
+- name: portarias_selecao_rural
+  physicalName: portarias_selecao_rural
+  description: 'Portarias do ciclo de seleção do MCMV Rural: abertura do ciclo, resultado, enquadramento,
+    alteração, reaproveitamento e autorização de contratação. Uma linha por portaria, com número, data,
+    papel no ciclo e se o anexo já foi extraído.'
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/portarias_selecao_rural/load_id=*/*.parquet
+  - property: file_pattern
+    value: portarias_selecao_rural\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_portarias_selecao_rural
+  properties:
+  - name: portaria_codigo
+    logicalType: string
+  - name: ato_selecao
+    logicalType: string
+  - name: numero
+    logicalType: string
+  - name: ano
+    logicalType: string
+  - name: dt_portaria
+    logicalType: string
+  - name: papel
+    logicalType: string
+  - name: tem_lista_nominal
+    logicalType: string
+  - name: fonte_lista
+    logicalType: string
+  - name: observacao
+    logicalType: string
+  - name: ciclo_selecao
+    logicalType: string
+- name: selecao_portarias_rural
+  physicalName: selecao_portarias_rural
+  description: Propostas selecionadas nos anexos das portarias de seleção do Rural que ainda não têm tabela
+    própria. Uma linha por proposta; pode vir vazia.
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/selecao_portarias_rural/load_id=*/*.parquet
+  - property: file_pattern
+    value: selecao_portarias_rural\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_selecao_portarias_rural
+  properties:
+  - name: portaria_codigo
+    logicalType: string
+  - name: uf
+    logicalType: string
+  - name: municipio
+    logicalType: string
+  - name: cod_ibge
+    logicalType: string
+  - name: eo_cnpj
+    logicalType: string
+  - name: eo_nome
+    logicalType: string
+  - name: protocolo_proposta
+    logicalType: string
+  - name: codigo_empreendimento
+    logicalType: string
+  - name: quantidade_uh_selecionadas
+    logicalType: string
+  - name: situacao_selecao
+    logicalType: string
+  - name: observacao
+    logicalType: string
+- name: portarias_fnhis_sub50
+  physicalName: portarias_fnhis_sub50
+  description: 'Portarias e demais atos do MCMV FNHIS Sub-50: número, ano, data, papel no ciclo, ciclo
+    e se o ato publica lista de propostas. Uma linha por ato.'
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/portarias_fnhis_sub50/load_id=*/*.parquet
+  - property: file_pattern
+    value: portarias_fnhis_sub50\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_portarias_fnhis_sub50
+  properties:
+  - name: portaria_codigo
+    logicalType: string
+  - name: ato
+    logicalType: string
+  - name: especie_ato
+    logicalType: string
+  - name: numero
+    logicalType: string
+  - name: ano
+    logicalType: string
+  - name: dt_portaria
+    logicalType: string
+  - name: papel
+    logicalType: string
+  - name: ciclo_selecao
+    logicalType: string
+  - name: tem_lista_nominal
+    logicalType: string
+  - name: fonte_lista
+    logicalType: string
+  - name: observacao
+    logicalType: string
+- name: portarias_pro_moradia
+  physicalName: portarias_pro_moradia
+  description: 'Portarias e demais atos do Pró-Moradia: número, ano, data, papel no ciclo, ciclo e se
+    o ato publica lista de propostas. Uma linha por ato.'
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/portarias_pro_moradia/load_id=*/*.parquet
+  - property: file_pattern
+    value: portarias_pro_moradia\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_portarias_pro_moradia
+  properties:
+  - name: portaria_codigo
+    logicalType: string
+  - name: ato
+    logicalType: string
+  - name: especie_ato
+    logicalType: string
+  - name: numero
+    logicalType: string
+  - name: ano
+    logicalType: string
+  - name: dt_portaria
+    logicalType: string
+  - name: papel
+    logicalType: string
+  - name: ciclo_selecao
+    logicalType: string
+  - name: tem_lista_nominal
+    logicalType: string
+  - name: fonte_lista
+    logicalType: string
+  - name: observacao
+    logicalType: string
+- name: ts_portarias
+  physicalName: ts_portarias
+  description: 'Portarias do Trabalho Social: vigência, ato que revogou, linhas a que se aplicam, regra
+    de transição e se a régua de marcos já foi transcrita. Uma linha por portaria.'
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/ts_portarias/load_id=*/*.parquet
+  - property: file_pattern
+    value: ts_portarias\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_ts_portarias
+  properties:
+  - name: portaria_ts
+    logicalType: string
+  - name: numero
+    logicalType: string
+  - name: ano
+    logicalType: string
+  - name: dt_assinatura
+    logicalType: string
+  - name: dt_publicacao_dou
+    logicalType: string
+  - name: dt_inicio_vigencia
+    logicalType: string
+  - name: dt_fim_vigencia
+    logicalType: string
+  - name: revogada_por
+    logicalType: string
+  - name: linhas
+    logicalType: string
+  - name: regra_aplicacao
+    logicalType: string
+  - name: ic_marcos_transcritos
+    logicalType: string
+  - name: seed_marcos
+    logicalType: string
+  - name: observacao
+    logicalType: string
+  - name: referencia
+    logicalType: string
+- name: ts_marcos_portaria_464_2018
+  physicalName: ts_marcos_portaria_464_2018
+  description: Régua de marcos temporais do Trabalho Social da Portaria MCidades 464/2018 compilada (FAR,
+    FDS e Rural). Uma linha por marco e linha do programa.
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/ts_marcos_portaria_464_2018/load_id=*/*.parquet
+  - property: file_pattern
+    value: ts_marcos_portaria_464_2018\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_ts_marcos_portaria_464_2018
+  properties:
+  - name: id_marco
+    logicalType: string
+  - name: linha
+    logicalType: string
+  - name: ordem
+    logicalType: string
+  - name: fase
+    logicalType: string
+  - name: gatilho
+    logicalType: string
+  - name: pc_obra_gatilho
+    logicalType: string
+  - name: prazo_dias
+    logicalType: string
+  - name: exigencia
+    logicalType: string
+  - name: consequencia_descumprimento
+    logicalType: string
+  - name: referencia
+    logicalType: string
+  - name: rotulo_painel
+    logicalType: string
+- name: ts_marcos_portaria_75_2025
+  physicalName: ts_marcos_portaria_75_2025
+  description: Régua de marcos temporais do Trabalho Social da Portaria MCID 75/2025 (FAR, FDS, Rural,
+    Sub-50 e Pró-Moradia). Uma linha por marco e linha do programa.
+  customProperties:
+  - property: path
+    value: snh/staging/portarias/ts_marcos_portaria_75_2025/load_id=*/*.parquet
+  - property: file_pattern
+    value: ts_marcos_portaria_75_2025\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_ts_marcos_portaria_75_2025
+  properties:
+  - name: id_marco
+    logicalType: string
+  - name: linha
+    logicalType: string
+  - name: ordem
+    logicalType: string
+  - name: fase
+    logicalType: string
+  - name: gatilho
+    logicalType: string
+  - name: pc_obra_gatilho
+    logicalType: string
+  - name: prazo_dias
+    logicalType: string
+  - name: exigencia
+    logicalType: string
+  - name: consequencia_descumprimento
+    logicalType: string
+  - name: referencia
+    logicalType: string
+  - name: rotulo_painel
+    logicalType: string

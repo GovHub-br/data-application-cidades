@@ -1,0 +1,981 @@
+apiVersion: v3.1.0
+kind: DataContract
+id: conjuntura_manual_boletim
+name: Conjuntura · séries mantidas pela equipe
+version: 0.1.0
+status: draft
+description:
+  purpose: 'Séries do boletim de conjuntura habitacional que não vêm das bases administrativas: indicadores
+    de mercado, balanços de construtoras e agregados de financiamento consolidados pela equipe de economia.
+    Cada carga traz a tabela inteira; a raw guarda o arquivo como a equipe entrega.'
+team:
+- username: MCid · CEAG
+  role: owner
+servers:
+- server: staging
+  type: s3
+  format: parquet
+  location: s3://data-lake-mcid/snh/staging/
+schema:
+- name: dados_mensais
+  physicalName: dados_mensais
+  description: 'Série mensal de indicadores do boletim: saldo de emprego na construção, rendimento da
+    PNAD, índices de preços, estoques e concessões de crédito, SBPE por banco, financiamento a pessoa
+    física do MCMV por faixa e valor médio do imóvel financiado pelo FGTS.'
+  customProperties:
+  - property: path
+    value: snh/staging/conjuntura_manual/dados_mensais/load_id=*/*.parquet
+  - property: file_pattern
+    value: dados_mensais\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_manual_dados_mensais
+  properties:
+  - name: periodo
+    logicalType: string
+  - name: trimestre
+    logicalType: string
+  - name: ano
+    logicalType: string
+  - name: mes
+    logicalType: string
+  - name: emprego_const_saldo
+    logicalType: string
+  - name: emprego_const_saldo_var_mes
+    logicalType: string
+  - name: emprego_const_saldo_var_12_meses
+    logicalType: string
+  - name: emprego_const_estoque
+    logicalType: string
+  - name: emprego_const_estoque_var_mes
+    logicalType: string
+  - name: emprego_const_estoque_var_12_meses
+    logicalType: string
+  - name: caged_const_edificios_saldo
+    logicalType: string
+  - name: caged_const_edificios_saldo_var_mes
+    logicalType: string
+  - name: caged_const_edificios_saldo_var_12_meses
+    logicalType: string
+  - name: caged_const_edificios_estoque
+    logicalType: string
+  - name: caged_const_edificios_estoque_var_mes
+    logicalType: string
+  - name: caged_const_edificios_estoque_var_ano
+    logicalType: string
+  - name: caged_total_saldo
+    logicalType: string
+  - name: caged_total_saldo_var_mes
+    logicalType: string
+  - name: caged_total_saldo_var_12_meses
+    logicalType: string
+  - name: caged_total_estoque
+    logicalType: string
+  - name: caged_total_estoque_var_mes
+    logicalType: string
+  - name: caged_total_estoque_var_12_meses
+    logicalType: string
+  - name: emprego_pnad_const
+    logicalType: string
+  - name: emprego_pnad_const_var_mes
+    logicalType: string
+  - name: emprego_pnad_const_var_ano
+    logicalType: string
+  - name: emprego_pnad_total
+    logicalType: string
+  - name: emprego_pnad_total_var_mes
+    logicalType: string
+  - name: emprego_pnad_total_var_ano
+    logicalType: string
+  - name: pnad_rendimento_const
+    logicalType: string
+  - name: pnad_rendimento_const_var_mes
+    logicalType: string
+  - name: pnad_rendimento_const_var_ano
+    logicalType: string
+  - name: pnad_rendimento_total
+    logicalType: string
+  - name: pnad_rendimento_total_var_mes
+    logicalType: string
+  - name: pnad_rendimento_total_ano
+    logicalType: string
+  - name: indice_imob_var_mes
+    logicalType: string
+  - name: indice_imob_var_mes_vs_mes_ano_ant
+    logicalType: string
+  - name: indice_imob_var_acum_ano
+    logicalType: string
+  - name: indice_abramat_var_mes
+    logicalType: string
+  - name: indice_abramat_var_mes_vs_mes_ano_ant
+    logicalType: string
+  - name: indice_abramat_var_acum_ano
+    logicalType: string
+  - name: indice_fipezap_numero_indice_locacao
+    logicalType: string
+  - name: indice_fipezap_locacao_var_mes
+    logicalType: string
+  - name: indice_fipezap_locacao_var_mes_vs_mes_ano_ant
+    logicalType: string
+  - name: indice_fipezap_locacao_acum_ano
+    logicalType: string
+  - name: icst_serie_original_sem_ajuste_sazonal
+    logicalType: string
+  - name: indice_icst_var_mes_serie_original
+    logicalType: string
+  - name: indice_icst_var_mes_vs_mes_ano_ant_serie_original
+    logicalType: string
+  - name: indice_icst_var_acum_ano_serie_original
+    logicalType: string
+  - name: bacen_credito_imob_pib
+    logicalType: string
+  - name: bacen_credito_estoque_sfh
+    logicalType: string
+  - name: bacen_credito_estoque_livre
+    logicalType: string
+  - name: bacen_credito_estoque_fgts
+    logicalType: string
+  - name: bacen_credito_estoque_demais
+    logicalType: string
+  - name: bacen_credito_estoque_total
+    logicalType: string
+  - name: bacen_credito_contratado_sfh
+    logicalType: string
+  - name: bacen_credito_contratado_livre
+    logicalType: string
+  - name: bacen_credito_contratado_fgts
+    logicalType: string
+  - name: bacen_credito_contratado_demais
+    logicalType: string
+  - name: bacen_credito_contratado_total
+    logicalType: string
+  - name: financiamento_pf_uh_total_geral
+    logicalType: string
+  - name: financiamento_pf_valor_total_geral
+    logicalType: string
+  - name: financiamento_pf_uh_total_faixa_1
+    logicalType: string
+  - name: financiamento_pf_valor_total_faixa_1
+    logicalType: string
+  - name: financiamento_pf_uh_total_faixa_2
+    logicalType: string
+  - name: financiamento_pf_valor_total_faixa_2
+    logicalType: string
+  - name: financiamento_pf_uh_total_faixa_3
+    logicalType: string
+  - name: financiamento_pf_valor_total_faixa_3
+    logicalType: string
+  - name: financiamento_pf_uh_faixa_3_sem_fundo_social
+    logicalType: string
+  - name: financiamento_pf_valor_faixa_3_sem_fundo_social
+    logicalType: string
+  - name: financiamento_pf_uh_faixa_3_fundo_social
+    logicalType: string
+  - name: financiamento_pf_valor_faixa_3_fundo_social
+    logicalType: string
+  - name: financiamento_pf_uh_total_classe_media
+    logicalType: string
+  - name: financiamento_pf_valor_total_classe_media
+    logicalType: string
+  - name: financiamento_pf_uh_pro_cotista_geral
+    logicalType: string
+  - name: financiamento_pf_valor_pro_cotista_geral
+    logicalType: string
+  - name: financiamento_pf_uh_pro_cotista_faixa_1
+    logicalType: string
+  - name: financiamento_pf_valor_pro_cotista_faixa_1
+    logicalType: string
+  - name: financiamento_pf_uh_pro_cotista_faixa_2
+    logicalType: string
+  - name: financiamento_pf_valor_pro_cotista_faixa_2
+    logicalType: string
+  - name: financiamento_pf_uh_pro_cotista_faixa_3
+    logicalType: string
+  - name: financiamento_pf_valor_pro_cotista_faixa_3
+    logicalType: string
+  - name: financiamento_pf_uh_pro_cotista_classe_media
+    logicalType: string
+  - name: financiamento_pf_valor_pro_cotista_classe_media
+    logicalType: string
+  - name: financiamento_pf_uh_fora_mcmv_apoio_e_cci
+    logicalType: string
+  - name: financiamento_pf_valor_fora_mcmv_apoio_e_cci
+    logicalType: string
+  - name: abecip_sbpe_fin_uh_const
+    logicalType: string
+  - name: abecip_sbpe_fin_uh_aquisicao
+    logicalType: string
+  - name: abecip_sbpe_fin_uh_total
+    logicalType: string
+  - name: abecip_sbpe_fin_milhoes_const
+    logicalType: string
+  - name: abecip_sbpe_fin_milhoes_aquisicao
+    logicalType: string
+  - name: abecip_sbpe_fin_milhoes_total
+    logicalType: string
+  - name: abecip_sbpe_fin_uh_aq_novos
+    logicalType: string
+  - name: abecip_sbpe_fin_uh_aq_usados
+    logicalType: string
+  - name: abecip_sbpe_fin_milhoes_aq_novos
+    logicalType: string
+  - name: abecip_sbpe_fin_milhoes_aq_usados
+    logicalType: string
+  - name: abecip_sbpe_fin_uh_acum_caixa
+    logicalType: string
+  - name: abecip_sbpe_fin_uh_acum_bradesco
+    logicalType: string
+  - name: abecip_sbpe_fin_uh_acum_itau
+    logicalType: string
+  - name: abecip_sbpe_fin_uh_acum_santander
+    logicalType: string
+  - name: abecip_sbpe_fin_uh_acum_bb
+    logicalType: string
+  - name: abecip_sbpe_fin_uh_acum_total
+    logicalType: string
+  - name: abecip_sbpe_fin_uh_acum_caixa_perc
+    logicalType: string
+  - name: abecip_sbpe_fin_uh_acum_bradesco_perc
+    logicalType: string
+  - name: abecip_sbpe_fin_uh_acum_itau_perc
+    logicalType: string
+  - name: abecip_sbpe_fin_uh_acum_santander_perc
+    logicalType: string
+  - name: abecip_sbpe_fin_uh_acum_bb_perc
+    logicalType: string
+  - name: abecip_sbpe_fin_milhoes_acum_caixa
+    logicalType: string
+  - name: abecip_sbpe_fin_milhoes_acum_bradesco
+    logicalType: string
+  - name: abecip_sbpe_fin_milhoes_acum_itau
+    logicalType: string
+  - name: abecip_sbpe_fin_milhoes_acum_santander
+    logicalType: string
+  - name: abecip_sbpe_fin_milhoes_acum_bb
+    logicalType: string
+  - name: abecip_sbpe_fin_milhoes_acum_total
+    logicalType: string
+  - name: abecip_sbpe_fin_milhoes_acum_caixa_perc
+    logicalType: string
+  - name: abecip_sbpe_fin_milhoes_acum_bradesco_perc
+    logicalType: string
+  - name: abecip_sbpe_fin_milhoes_acum_itau_perc
+    logicalType: string
+  - name: abecip_sbpe_fin_milhoes_acum_santander_perc
+    logicalType: string
+  - name: abecip_sbpe_fin_milhoes_acum_bb_perc
+    logicalType: string
+  - name: abecip_sbpe_captacao_poupanca_milhoes
+    logicalType: string
+  - name: bacen_concessoes_pj_milhoes
+    logicalType: string
+  - name: bacen_concessoes_pf_milhoes
+    logicalType: string
+  - name: bacen_taxa_juros_pj
+    logicalType: string
+  - name: bacen_taxa_juros_pf
+    logicalType: string
+  - name: bacen_inadimplencia_pj
+    logicalType: string
+  - name: bacen_inadimplencia_pf
+    logicalType: string
+  - name: concessoes_pj_mercado
+    logicalType: string
+  - name: concessoes_pj_regulado
+    logicalType: string
+  - name: concessoes_pf_mercado
+    logicalType: string
+  - name: concessoes_pf_regulado
+    logicalType: string
+  - name: precos_sinapi
+    logicalType: string
+  - name: var_sinapi_mes
+    logicalType: string
+  - name: var_sinapi_12m
+    logicalType: string
+  - name: var_sinapi_acum_ano
+    logicalType: string
+  - name: precos_incc_m
+    logicalType: string
+  - name: var_incc_mes
+    logicalType: string
+  - name: var_incc_12m
+    logicalType: string
+  - name: var_incc_acum_ano
+    logicalType: string
+  - name: valor_medio_fgts
+    logicalType: string
+  - name: var_fgts_mes
+    logicalType: string
+  - name: var_fgts_12m
+    logicalType: string
+  - name: var_fgts_acum_ano
+    logicalType: string
+  - name: valor_medio_fgts_f1
+    logicalType: string
+  - name: var_fgts_f1_mes
+    logicalType: string
+  - name: var_fgts_f1_12m
+    logicalType: string
+  - name: var_fgts_f1_acum_ano
+    logicalType: string
+  - name: anbima_estoque_lci
+    logicalType: string
+  - name: anbima_estoque_lca
+    logicalType: string
+  - name: anbima_estoque_cri
+    logicalType: string
+  - name: anbima_estoque_cra
+    logicalType: string
+  - name: anbima_estoque_lig
+    logicalType: string
+  - name: vendas_material_de_construcao_var_mensal_b_f
+    logicalType: string
+  - name: vendas_material_de_construcao_var_mensal
+    logicalType: string
+  - name: vendas_material_de_construcao_var_acum_ano
+    logicalType: string
+  - name: vendas_material_de_construcao_12m
+    logicalType: string
+  - name: variacao_acumulada_no_ano_em_relacao_ao_mesmo_periodo_do_ano
+    logicalType: string
+  - name: variacao_acumulada_em_12_meses_em_relacao_ao_periodo_anterio
+    logicalType: string
+  - name: pim_pf_insumos_tipicos_construcao_nro_indice
+    logicalType: string
+  - name: pim_pf_var_mes
+    logicalType: string
+  - name: pim_pf_var_mes_vs_mesmo_mes_do_ano_anterior
+    logicalType: string
+  - name: pim_pf_var_acum_ano
+    logicalType: string
+  - name: variacao_acumulada_no_ano_em_relacao_ao_mesmo_periodo_do_ano_1
+    logicalType: string
+  - name: variacao_acumulada_em_12_meses_em_relacao_ao_periodo_anterio_1
+    logicalType: string
+  - name: sfh_bi
+    logicalType: string
+  - name: sfh_var_mes
+    logicalType: string
+  - name: sfh_var_12_meses
+    logicalType: string
+  - name: sfh_var_acum_ano
+    logicalType: string
+  - name: fgts_bi
+    logicalType: string
+  - name: fgts_var_mes
+    logicalType: string
+  - name: fgts_var_12_meses
+    logicalType: string
+  - name: fgts_var_acum_ano
+    logicalType: string
+  - name: inadimplencia_sfh
+    logicalType: string
+  - name: sfh_var_mes_1
+    logicalType: string
+  - name: sfh_var_12_meses_1
+    logicalType: string
+  - name: sfh_var_acum_ano_1
+    logicalType: string
+  - name: inadimplencia_fgts
+    logicalType: string
+  - name: sfh_var_mes_2
+    logicalType: string
+  - name: sfh_var_12_meses_2
+    logicalType: string
+  - name: sfh_var_acum_ano_2
+    logicalType: string
+  - name: funding_sbpe
+    logicalType: string
+  - name: funding_fgts
+    logicalType: string
+  - name: abecip_sbpe_fin_uh_acum_demais
+    logicalType: string
+  - name: abecip_sbpe_fin_milhoes_acum_demais
+    logicalType: string
+- name: dados_trimestrais
+  physicalName: dados_trimestrais
+  description: 'Série trimestral de indicadores do boletim: variação do PIB, lançamentos e vendas da CBIC,
+    balanço das construtoras, ocupados da PNAD, INCC, ticket médio e financiamentos habitacionais.'
+  customProperties:
+  - property: path
+    value: snh/staging/conjuntura_manual/dados_trimestrais/load_id=*/*.parquet
+  - property: file_pattern
+    value: dados_trimestrais\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_manual_dados_trimestrais
+  properties:
+  - name: periodo
+    logicalType: string
+  - name: trimestre_completo
+    logicalType: string
+  - name: trimestre
+    logicalType: string
+  - name: ano
+    logicalType: string
+  - name: pib_const_tri_tri_anterior
+    logicalType: string
+  - name: pib_const_tx_acumulada_ano
+    logicalType: string
+  - name: pib_const_tx_acumulada_4_trimestres
+    logicalType: string
+  - name: cbic_lancamentos_total
+    logicalType: string
+  - name: cbic_lancamentos_mcmv
+    logicalType: string
+  - name: lancamentos_demais
+    logicalType: string
+  - name: cbic_lancamentos_total_acumulado_12_meses
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_acumulado_12_meses
+    logicalType: string
+  - name: cbic_lancamentos_total_var_tri_ano_anterior
+    logicalType: string
+  - name: cbic_lancamentos_total_var_tri_anterior
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_var_tri_ano_anterior
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_var_tri_anterior
+    logicalType: string
+  - name: cbic_lancamentos_total_n
+    logicalType: string
+  - name: cbic_lancamentos_total_ne
+    logicalType: string
+  - name: cbic_lancamentos_total_co
+    logicalType: string
+  - name: cbic_lancamentos_total_se
+    logicalType: string
+  - name: cbic_lancamentos_total_s
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_n
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_ne
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_co
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_se
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_s
+    logicalType: string
+  - name: cbic_lancamentos_perc_mcmv_total_n
+    logicalType: string
+  - name: cbic_lancamentos_perc_mcmv_total_ne
+    logicalType: string
+  - name: cbic_lancamentos_perc_mcmv_total_co
+    logicalType: string
+  - name: cbic_lancamentos_perc_mcmv_total_se
+    logicalType: string
+  - name: cbic_lancamentos_perc_mcmv_total_s
+    logicalType: string
+  - name: cbic_lancamentos_perc_mcmv_total_br
+    logicalType: string
+  - name: cbic_vendas_total
+    logicalType: string
+  - name: cbic_vendas_mcmv
+    logicalType: string
+  - name: vendas_demais
+    logicalType: string
+  - name: cbic_vendas_total_acumulado_12_meses
+    logicalType: string
+  - name: cbic_vendas_mcmv_acumulado_12_meses
+    logicalType: string
+  - name: cbic_vendas_total_var_tri_ano_anterior
+    logicalType: string
+  - name: cbic_vendas_total_var_tri_anterior
+    logicalType: string
+  - name: cbic_vendas_mcmv_var_tri_ano_anterior
+    logicalType: string
+  - name: cbic_vendas_mcmv_var_tri_anterior
+    logicalType: string
+  - name: cbic_vendas_total_n
+    logicalType: string
+  - name: cbic_vendas_total_ne
+    logicalType: string
+  - name: cbic_vendas_total_co
+    logicalType: string
+  - name: cbic_vendas_total_se
+    logicalType: string
+  - name: cbic_vendas_total_s
+    logicalType: string
+  - name: cbic_vendas_mcmv_n
+    logicalType: string
+  - name: cbic_vendas_mcmv_ne
+    logicalType: string
+  - name: cbic_vendas_mcmv_co
+    logicalType: string
+  - name: cbic_vendas_mcmv_se
+    logicalType: string
+  - name: cbic_vendas_mcmv_s
+    logicalType: string
+  - name: cbic_vendas_perc_mcmv_total_n
+    logicalType: string
+  - name: cbic_vendas_perc_mcmv_total_ne
+    logicalType: string
+  - name: cbic_vendas_perc_mcmv_total_co
+    logicalType: string
+  - name: cbic_vendas_perc_mcmv_total_se
+    logicalType: string
+  - name: cbic_vendas_perc_mcmv_total_s
+    logicalType: string
+  - name: cbic_vendas_perc_mcmv_total_br
+    logicalType: string
+  - name: lancamentos_totais
+    logicalType: string
+  - name: var_lancamentos_totais_tri_anterior
+    logicalType: string
+  - name: var_lancamentos_totais_mesmo_tri_ano_anterior
+    logicalType: string
+  - name: var_lancamentos_totais_acumulado_mesmo_periodo_ano_anterior
+    logicalType: string
+  - name: vendas_totais
+    logicalType: string
+  - name: var_vendas_totais_tri_anterior
+    logicalType: string
+  - name: var_vendas_totais_mesmo_tri_ano_anterior
+    logicalType: string
+  - name: var_vendas_totais_acumulado_mesmo_periodo_ano_anterior
+    logicalType: string
+  - name: mrv_lancamentos
+    logicalType: string
+  - name: mrv_var_lancamentos_tri_anterior
+    logicalType: string
+  - name: mrv_var_lancamentos_mesmo_tri_ano_anterior
+    logicalType: string
+  - name: mrv_var_lancamento_acumulado_mesmo_periodo_ano_anterior
+    logicalType: string
+  - name: mrv_vendas
+    logicalType: string
+  - name: mrv_var_vendas_tri_anterior
+    logicalType: string
+  - name: mrv_var_vendas_mesmo_tri_ano_anterior
+    logicalType: string
+  - name: mrv_var_vendas_acumulado_mesmo_periodo_ano_anterior
+    logicalType: string
+  - name: direcional_lancamentos
+    logicalType: string
+  - name: direcional_var_lancamentos_tri_anterior
+    logicalType: string
+  - name: direcional_var_lancamentos_mesmo_tri_ano_anterior
+    logicalType: string
+  - name: direcional_var_lancamento_acumulado_mesmo_periodo_ano_anteri
+    logicalType: string
+  - name: direcional_vendas
+    logicalType: string
+  - name: direcional_var_vendas_tri_anterior
+    logicalType: string
+  - name: direcional_var_vendas_mesmo_tri_ano_anterior
+    logicalType: string
+  - name: direcional_var_vendas_acumulado_mesmo_periodo_ano_anterior
+    logicalType: string
+  - name: cury_lancamentos
+    logicalType: string
+  - name: cury_var_lancamentos_tri_anterior
+    logicalType: string
+  - name: cury_var_lancamentos_mesmo_tri_ano_anterior
+    logicalType: string
+  - name: cury_var_lancamento_acumulado_mesmo_periodo_ano_anterior
+    logicalType: string
+  - name: cury_vendas
+    logicalType: string
+  - name: cury_var_vendas_tri_anterior
+    logicalType: string
+  - name: cury_var_vendas_mesmo_tri_ano_anterior
+    logicalType: string
+  - name: cury_var_vendas_acumulado_mesmo_periodo_ano_anterior
+    logicalType: string
+  - name: tenda_lancamentos
+    logicalType: string
+  - name: tenda_var_lancamentos_tri_anterior
+    logicalType: string
+  - name: tenda_var_lancamentos_mesmo_tri_ano_anterior
+    logicalType: string
+  - name: tenda_var_lancamento_acumulado_mesmo_periodo_ano_anterior
+    logicalType: string
+  - name: tenda_vendas
+    logicalType: string
+  - name: tenda_var_vendas_tri_anterior
+    logicalType: string
+  - name: tenda_var_vendas_mesmo_tri_ano_anterior
+    logicalType: string
+  - name: tenda_var_vendas_acumulado_mesmo_periodo_ano_anterior
+    logicalType: string
+  - name: pacaembu_lancamentos
+    logicalType: string
+  - name: pacaembu_var_lancamentos_tri_anterior
+    logicalType: string
+  - name: pacaembu_var_lancamentos_mesmo_tri_ano_anterior
+    logicalType: string
+  - name: pacaembu_var_lancamento_acumulado_mesmo_periodo_ano_anterior
+    logicalType: string
+  - name: pacaembu_vendas
+    logicalType: string
+  - name: pacaembu_var_vendas_tri_anterior
+    logicalType: string
+  - name: pacaembu_var_vendas_mesmo_tri_ano_anterior
+    logicalType: string
+  - name: pacaembu_var_vendas_acumulado_mesmo_periodo_ano_anterior
+    logicalType: string
+  - name: plano_plano_lancamentos
+    logicalType: string
+  - name: plano_plano_var_lancamentos_tri_anterior
+    logicalType: string
+  - name: plano_plano_var_lancamentos_mesmo_tri_ano_anterior
+    logicalType: string
+  - name: plano_plano_var_lancamento_acumulado_mesmo_periodo_ano_anter
+    logicalType: string
+  - name: plano_plano_vendas
+    logicalType: string
+  - name: plano_plano_var_vendas_tri_anterior
+    logicalType: string
+  - name: plano_plano_var_vendas_mesmo_tri_ano_anterior
+    logicalType: string
+  - name: plano_plano_var_vendas_acumulado_mesmo_periodo_ano_anterior
+    logicalType: string
+  - name: pessoas_ocupadas_construcao
+    logicalType: string
+  - name: pessoas_ocupadas
+    logicalType: string
+  - name: unnamed_115
+    logicalType: string
+  - name: unnamed_116
+    logicalType: string
+  - name: precos_incc_tri
+    logicalType: string
+  - name: incc_var_tri_ant
+    logicalType: string
+  - name: incc_var_acum_4t2020
+    logicalType: string
+  - name: ticket_medio_lancamentos_mrv
+    logicalType: string
+  - name: ticket_medio_lancamentos_mrv_var_tri_ant
+    logicalType: string
+  - name: ticket_medio_lancamentos_mrv_var_acum_4t2020
+    logicalType: string
+  - name: ticket_medio_lancamentos_direcional
+    logicalType: string
+  - name: ticket_medio_lancamentos_direcional_var_tri_ant
+    logicalType: string
+  - name: ticket_medio_lancamentos_direcional_var_acum_4t2020
+    logicalType: string
+  - name: ticket_medio_lancamentos_tenda
+    logicalType: string
+  - name: ticket_medio_lancamentos_tenda_var_tri_ant
+    logicalType: string
+  - name: ticket_medio_lancamentos_tenda_var_acum_4t2020
+    logicalType: string
+  - name: ticket_medio_lancamentos_cury
+    logicalType: string
+  - name: ticket_medio_lancamentos_cury_var_tri_ant
+    logicalType: string
+  - name: ticket_medio_lancamentos_cury_var_acum_4t2020
+    logicalType: string
+  - name: financ_hab_fgts_pj
+    logicalType: string
+  - name: financ_hab_fgts_pj_acumulado_12_meses
+    logicalType: string
+  - name: financ_hab_sbpe_constr
+    logicalType: string
+  - name: financ_hab_sbpe_constr_acumulado_12_meses
+    logicalType: string
+- name: empresas_balanco_lancamentos_vendas
+  physicalName: empresas_balanco_lancamentos_vendas
+  description: Lançamentos e vendas trimestrais das construtoras de capital aberto MRV, Cury, Tenda, Direcional,
+    Pacaembu e Plano & Plano, em unidades e em valor geral de vendas.
+  customProperties:
+  - property: path
+    value: snh/staging/conjuntura_manual/empresas_balanco_lancamentos_vendas/load_id=*/*.parquet
+  - property: file_pattern
+    value: empresas_balanco_lancamentos_vendas\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_manual_empresas_balanco_lancamentos_vendas
+  properties:
+  - name: periodo
+    logicalType: string
+  - name: trimestre
+    logicalType: string
+  - name: ano
+    logicalType: string
+  - name: empresa
+    logicalType: string
+  - name: lancamentos
+    logicalType: string
+  - name: lancamentos_tri_anterior
+    logicalType: string
+  - name: lancamentos_mesmo_tri_ano_anterior
+    logicalType: string
+  - name: lancamento_acumulado_mesmo_periodo_ano_anterior
+    logicalType: string
+  - name: vendas
+    logicalType: string
+  - name: vendas_tri_anterior
+    logicalType: string
+  - name: vendas_mesmo_tri_ano_anterior
+    logicalType: string
+  - name: vendas_acumulado_mesmo_periodo_ano_anterior
+    logicalType: string
+- name: fgts_valor_medio_imoveis
+  physicalName: fgts_valor_medio_imoveis
+  description: Valor médio dos imóveis financiados com recursos do FGTS, em reais, com as variações no
+    mês e em doze meses, no total e na Faixa 1.
+  customProperties:
+  - property: path
+    value: snh/staging/conjuntura_manual/fgts_valor_medio_imoveis/load_id=*/*.parquet
+  - property: file_pattern
+    value: fgts_valor_medio_imoveis\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_manual_fgts_valor_medio_imoveis
+  properties:
+  - name: mes
+    logicalType: string
+  - name: ano
+    logicalType: string
+  - name: valor_medio_fgts
+    logicalType: string
+  - name: var_fgts_mes
+    logicalType: string
+  - name: var_fgts_12m
+    logicalType: string
+  - name: var_fgts_acum_ano
+    logicalType: string
+  - name: valor_medio_fgts_f1
+    logicalType: string
+  - name: var_fgts_f1_mes
+    logicalType: string
+  - name: var_fgts_f1_12m
+    logicalType: string
+  - name: var_fgts_f1_acum_ano
+    logicalType: string
+- name: sbpe_financiamentos_aquisicao_bancos
+  physicalName: sbpe_financiamentos_aquisicao_bancos
+  description: Financiamentos do SBPE para construção e aquisição, desagregados por banco, em unidades
+    habitacionais e em valor, com a captação líquida da caderneta de poupança.
+  customProperties:
+  - property: path
+    value: snh/staging/conjuntura_manual/sbpe_financiamentos_aquisicao_bancos/load_id=*/*.parquet
+  - property: file_pattern
+    value: sbpe_financiamentos_aquisicao_bancos\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_manual_sbpe_financiamentos_aquisicao_bancos
+  properties:
+  - name: mes
+    logicalType: string
+  - name: ano
+    logicalType: string
+  - name: sbpe_fin_uh_const
+    logicalType: string
+  - name: sbpe_fin_uh_aquisicao
+    logicalType: string
+  - name: sbpe_fin_uh_total
+    logicalType: string
+  - name: sbpe_fin_milhoes_const
+    logicalType: string
+  - name: sbpe_fin_milhoes_aquisicao
+    logicalType: string
+  - name: sbpe_fin_milhoes_total
+    logicalType: string
+  - name: sbpe_fin_uh_aq_novos
+    logicalType: string
+  - name: sbpe_fin_uh_aq_usados
+    logicalType: string
+  - name: sbpe_fin_milhoes_aq_novos
+    logicalType: string
+  - name: sbpe_fin_milhoes_aq_usados
+    logicalType: string
+  - name: sbpe_fin_uh_acum_caixa
+    logicalType: string
+  - name: sbpe_fin_uh_acum_bradesco
+    logicalType: string
+  - name: sbpe_fin_uh_acum_itau
+    logicalType: string
+  - name: sbpe_fin_uh_acum_santander
+    logicalType: string
+  - name: sbpe_fin_uh_acum_bb
+    logicalType: string
+  - name: sbpe_fin_uh_acum_total
+    logicalType: string
+  - name: sbpe_fin_uh_acum_caixa_perc
+    logicalType: string
+  - name: sbpe_fin_uh_acum_bradesco_perc
+    logicalType: string
+  - name: sbpe_fin_uh_acum_itau_perc
+    logicalType: string
+  - name: sbpe_fin_uh_acum_santander_perc
+    logicalType: string
+  - name: sbpe_fin_uh_acum_bb_perc
+    logicalType: string
+  - name: sbpe_fin_milhoes_acum_caixa
+    logicalType: string
+  - name: sbpe_fin_milhoes_acum_bradesco
+    logicalType: string
+  - name: sbpe_fin_milhoes_acum_itau
+    logicalType: string
+  - name: sbpe_fin_milhoes_acum_santander
+    logicalType: string
+  - name: sbpe_fin_milhoes_acum_bb
+    logicalType: string
+  - name: sbpe_fin_milhoes_acum_total
+    logicalType: string
+  - name: sbpe_fin_milhoes_acum_caixa_perc
+    logicalType: string
+  - name: sbpe_fin_milhoes_acum_bradesco_perc
+    logicalType: string
+  - name: sbpe_fin_milhoes_acum_itau_perc
+    logicalType: string
+  - name: sbpe_fin_milhoes_acum_santander_perc
+    logicalType: string
+  - name: sbpe_fin_milhoes_acum_bb_perc
+    logicalType: string
+  - name: sbpe_captacao_poupanca_milhoes
+    logicalType: string
+- name: cbic_lancamentos_vendas
+  physicalName: cbic_lancamentos_vendas
+  description: Lançamentos e vendas de imóveis residenciais por região, em unidades, conforme a Câmara
+    Brasileira da Indústria da Construção.
+  customProperties:
+  - property: path
+    value: snh/staging/conjuntura_manual/cbic_lancamentos_vendas/load_id=*/*.parquet
+  - property: file_pattern
+    value: cbic_lancamentos_vendas\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_cbic_lancamentos_vendas
+  properties:
+  - name: ano
+    logicalType: string
+  - name: trimestre
+    logicalType: string
+  - name: cbic_lancamentos_total
+    logicalType: string
+  - name: cbic_lancamentos_mcmv
+    logicalType: string
+  - name: cbic_lancamentos_demais
+    logicalType: string
+  - name: cbic_lancamentos_regiao_norte
+    logicalType: string
+  - name: cbic_lancamentos_regiao_nordeste
+    logicalType: string
+  - name: cbic_lancamentos_regiao_centro_oeste
+    logicalType: string
+  - name: cbic_lancamentos_regiao_sudeste
+    logicalType: string
+  - name: cbic_lancamentos_regiao_sul
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_regiao_norte
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_regiao_nordeste
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_regiao_centro_oeste
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_regiao_sudeste
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_regiao_sul
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_perc_regiao_norte
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_perc_regiao_nordeste
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_perc_regiao_centro_oeste
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_perc_regiao_sudeste
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_perc_regiao_sul
+    logicalType: string
+  - name: cbic_lancamentos_mcmv_perc_total_brasil
+    logicalType: string
+  - name: cbic_vendas_total
+    logicalType: string
+  - name: cbic_vendas_mcmv
+    logicalType: string
+  - name: cbic_vendas_demais
+    logicalType: string
+  - name: cbic_vendas_regiao_norte
+    logicalType: string
+  - name: cbic_vendas_regiao_nordeste
+    logicalType: string
+  - name: cbic_vendas_regiao_centro_oeste
+    logicalType: string
+  - name: cbic_vendas_regiao_sudeste
+    logicalType: string
+  - name: cbic_vendas_regiao_sul
+    logicalType: string
+  - name: cbic_vendas_mcmv_regiao_norte
+    logicalType: string
+  - name: cbic_vendas_mcmv_regiao_nordeste
+    logicalType: string
+  - name: cbic_vendas_mcmv_regiao_centro_oeste
+    logicalType: string
+  - name: cbic_vendas_mcmv_regiao_sudeste
+    logicalType: string
+  - name: cbic_vendas_mcmv_regiao_sul
+    logicalType: string
+  - name: cbic_vendas_mcmv_perc_regiao_norte
+    logicalType: string
+  - name: cbic_vendas_mcmv_perc_regiao_nordeste
+    logicalType: string
+  - name: cbic_vendas_mcmv_perc_regiao_centro_oeste
+    logicalType: string
+  - name: cbic_vendas_mcmv_perc_regiao_sudeste
+    logicalType: string
+  - name: cbic_vendas_mcmv_perc_regiao_sul
+    logicalType: string
+  - name: cbic_vendas_mcmv_perc_total_brasil
+    logicalType: string
+- name: boletim_gabarito
+  physicalName: boletim_gabarito
+  description: 'Valores publicados em cada edição do boletim, uma linha por célula: página, modelo correspondente,
+    rótulo da linha, coluna, valor impresso e tolerância aceita na comparação.'
+  customProperties:
+  - property: path
+    value: snh/staging/conjuntura_manual/boletim_gabarito/load_id=*/*.parquet
+  - property: file_pattern
+    value: boletim_gabarito\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_boletim_gabarito
+  properties:
+  - name: edicao
+    logicalType: string
+  - name: pagina
+    logicalType: string
+  - name: modelo
+    logicalType: string
+  - name: linha
+    logicalType: string
+  - name: coluna
+    logicalType: string
+  - name: esperado
+    logicalType: string
+  - name: tolerancia
+    logicalType: string

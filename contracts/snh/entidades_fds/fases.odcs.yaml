@@ -1,0 +1,74 @@
+apiVersion: v3.1.0
+kind: DataContract
+id: entidades_fds_fases
+name: Entidades (FDS) · fases dos empreendimentos
+version: 0.1.0
+status: draft
+description:
+  purpose: Fase de cada empreendimento do MCMV-Entidades (FDS) e as correções da fase de projeto, mantidas
+    pela equipe do FDS. Cada carga traz a tabela inteira; a raw guarda o arquivo como a equipe entrega.
+team:
+- username: MCid · SNH
+  role: owner
+servers:
+- server: staging
+  type: s3
+  format: parquet
+  location: s3://data-lake-mcid/snh/staging/
+schema:
+- name: seed_apf_fase_fds
+  physicalName: seed_apf_fase_fds
+  description: Fase de cada empreendimento do FDS, por APF, com a APF âncora, o nome do empreendimento
+    e o arquivo de acompanhamento de onde a fase saiu. Uma linha por APF.
+  customProperties:
+  - property: path
+    value: snh/staging/entidades_fds/seed_apf_fase_fds/load_id=*/*.parquet
+  - property: file_pattern
+    value: seed_apf_fase_fds\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_apf_fase_fds
+  properties:
+  - name: apf
+    logicalType: string
+  - name: fase_empreendimento
+    logicalType: string
+  - name: apf_ancora
+    logicalType: string
+  - name: nome_empreendimento
+    logicalType: string
+  - name: arquivo_origem
+    logicalType: string
+- name: seed_correcao_fase_projeto
+  physicalName: seed_correcao_fase_projeto
+  description: Correções da fase de projeto de empreendimentos do FDS, com a situação anterior, a fase
+    corrigida, as datas do movimento e da correção e o arquivo de origem. Uma linha por correção.
+  customProperties:
+  - property: path
+    value: snh/staging/entidades_fds/seed_correcao_fase_projeto/load_id=*/*.parquet
+  - property: file_pattern
+    value: seed_correcao_fase_projeto\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_correcao_fase_projeto
+  properties:
+  - name: apf
+    logicalType: string
+  - name: situacao_anterior
+    logicalType: string
+  - name: fase_corrigida
+    logicalType: string
+  - name: dt_movimento
+    logicalType: string
+  - name: dt_correcao
+    logicalType: string
+  - name: arquivo_origem
+    logicalType: string

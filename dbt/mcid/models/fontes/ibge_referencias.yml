@@ -1,0 +1,54 @@
+# GERADO por scripts/contratos/gerar_sources.py a partir de contracts/snh/ibge/referencias.odcs.yaml.
+# Não edite: mude o contrato e rode o gerador.
+version: 2
+sources:
+- name: ibge_referencias
+  description: 'Tabelas de referência territorial do IBGE: unidades da federação, municípios e o centroide
+    de cada município. Mudam só quando o IBGE altera a divisão territorial. Cada carga traz a tabela inteira;
+    a raw guarda o arquivo como foi entregue.'
+  schema: staging
+  meta:
+    bucket: data-lake-mcid
+    camada: staging
+    contract: contracts/snh/ibge/referencias.odcs.yaml
+    owner: IBGE
+  tables:
+  - name: api_ibge_uf
+    description: Uma linha por unidade da federação, com sigla, nome e a região a que pertence.
+    meta:
+      caminho: snh/staging/ibge/api_ibge_uf/load_id=*/*.parquet
+      file_pattern: api_ibge_uf\.csv
+      load_type: full
+      dag: dados_estaticos_dag
+    columns:
+    - name: id
+    - name: sigla
+    - name: nome
+    - name: regiao_id
+    - name: regiao_sigla
+    - name: regiao_nome
+  - name: ibge_municipio
+    description: Uma linha por município, com o código IBGE de 7 dígitos, o nome oficial e a UF.
+    meta:
+      caminho: snh/staging/ibge/ibge_municipio/load_id=*/*.parquet
+      file_pattern: ibge_municipio\.csv
+      load_type: full
+      dag: dados_estaticos_dag
+    columns:
+    - name: cod_ibge
+    - name: municipio
+    - name: uf
+  - name: ibge_municipio_centroide
+    description: Uma linha por município, com o código IBGE, o nome, a UF e a latitude e a longitude do
+      centro geográfico do município.
+    meta:
+      caminho: snh/staging/ibge/ibge_municipio_centroide/load_id=*/*.parquet
+      file_pattern: ibge_municipio_centroide\.csv
+      load_type: full
+      dag: dados_estaticos_dag
+    columns:
+    - name: cod_ibge
+    - name: municipio
+    - name: uf
+    - name: latitude
+    - name: longitude

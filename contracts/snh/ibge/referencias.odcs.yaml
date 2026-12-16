@@ -1,0 +1,96 @@
+apiVersion: v3.1.0
+kind: DataContract
+id: ibge_referencias
+name: IBGE · referências territoriais
+version: 0.1.0
+status: draft
+description:
+  purpose: 'Tabelas de referência territorial do IBGE: unidades da federação, municípios e o centroide
+    de cada município. Mudam só quando o IBGE altera a divisão territorial. Cada carga traz a tabela inteira;
+    a raw guarda o arquivo como foi entregue.'
+team:
+- username: IBGE
+  role: owner
+servers:
+- server: staging
+  type: s3
+  format: parquet
+  location: s3://data-lake-mcid/snh/staging/
+schema:
+- name: api_ibge_uf
+  physicalName: api_ibge_uf
+  description: Uma linha por unidade da federação, com sigla, nome e a região a que pertence.
+  customProperties:
+  - property: path
+    value: snh/staging/ibge/api_ibge_uf/load_id=*/*.parquet
+  - property: file_pattern
+    value: api_ibge_uf\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_api_ibge_uf
+  properties:
+  - name: id
+    logicalType: string
+  - name: sigla
+    logicalType: string
+  - name: nome
+    logicalType: string
+  - name: regiao_id
+    logicalType: string
+  - name: regiao_sigla
+    logicalType: string
+  - name: regiao_nome
+    logicalType: string
+- name: ibge_municipio
+  physicalName: ibge_municipio
+  description: Uma linha por município, com o código IBGE de 7 dígitos, o nome oficial e a UF.
+  customProperties:
+  - property: path
+    value: snh/staging/ibge/ibge_municipio/load_id=*/*.parquet
+  - property: file_pattern
+    value: ibge_municipio\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_ibge_municipio
+  properties:
+  - name: cod_ibge
+    logicalType: string
+  - name: municipio
+    logicalType: string
+  - name: uf
+    logicalType: string
+- name: ibge_municipio_centroide
+  physicalName: ibge_municipio_centroide
+  description: Uma linha por município, com o código IBGE, o nome, a UF e a latitude e a longitude do
+    centro geográfico do município.
+  customProperties:
+  - property: path
+    value: snh/staging/ibge/ibge_municipio_centroide/load_id=*/*.parquet
+  - property: file_pattern
+    value: ibge_municipio_centroide\.csv
+  - property: load_type
+    value: full
+  - property: dag
+    value: dados_estaticos_dag
+  - property: dbt_tables
+    value:
+    - bronze_seed_ibge_municipio_centroide
+  properties:
+  - name: cod_ibge
+    logicalType: string
+  - name: municipio
+    logicalType: string
+  - name: uf
+    logicalType: string
+  - name: latitude
+    logicalType: string
+  - name: longitude
+    logicalType: string

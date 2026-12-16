@@ -1,0 +1,158 @@
+# GERADO por scripts/contratos/gerar_sources.py a partir de contracts/snh/portarias/catalogos.odcs.yaml.
+# Não edite: mude o contrato e rode o gerador.
+version: 2
+sources:
+- name: portarias_catalogos
+  description: Catálogos das portarias do MCMV mantidos pela equipe (ciclos de seleção do Rural, FNHIS
+    Sub-50, Pró-Moradia e Trabalho Social) e as réguas de marcos do Trabalho Social transcritas das portarias.
+    Cada carga traz a tabela inteira; a raw guarda o arquivo como a equipe entrega.
+  schema: staging
+  meta:
+    bucket: data-lake-mcid
+    camada: staging
+    contract: contracts/snh/portarias/catalogos.odcs.yaml
+    owner: MCid · SNH
+  tables:
+  - name: portarias_selecao_rural
+    description: 'Portarias do ciclo de seleção do MCMV Rural: abertura do ciclo, resultado, enquadramento,
+      alteração, reaproveitamento e autorização de contratação. Uma linha por portaria, com número, data,
+      papel no ciclo e se o anexo já foi extraído.'
+    meta:
+      caminho: snh/staging/portarias/portarias_selecao_rural/load_id=*/*.parquet
+      file_pattern: portarias_selecao_rural\.csv
+      load_type: full
+      dag: dados_estaticos_dag
+    columns:
+    - name: portaria_codigo
+    - name: ato_selecao
+    - name: numero
+    - name: ano
+    - name: dt_portaria
+    - name: papel
+    - name: tem_lista_nominal
+    - name: fonte_lista
+    - name: observacao
+    - name: ciclo_selecao
+  - name: selecao_portarias_rural
+    description: Propostas selecionadas nos anexos das portarias de seleção do Rural que ainda não têm
+      tabela própria. Uma linha por proposta; pode vir vazia.
+    meta:
+      caminho: snh/staging/portarias/selecao_portarias_rural/load_id=*/*.parquet
+      file_pattern: selecao_portarias_rural\.csv
+      load_type: full
+      dag: dados_estaticos_dag
+    columns:
+    - name: portaria_codigo
+    - name: uf
+    - name: municipio
+    - name: cod_ibge
+    - name: eo_cnpj
+    - name: eo_nome
+    - name: protocolo_proposta
+    - name: codigo_empreendimento
+    - name: quantidade_uh_selecionadas
+    - name: situacao_selecao
+    - name: observacao
+  - name: portarias_fnhis_sub50
+    description: 'Portarias e demais atos do MCMV FNHIS Sub-50: número, ano, data, papel no ciclo, ciclo
+      e se o ato publica lista de propostas. Uma linha por ato.'
+    meta:
+      caminho: snh/staging/portarias/portarias_fnhis_sub50/load_id=*/*.parquet
+      file_pattern: portarias_fnhis_sub50\.csv
+      load_type: full
+      dag: dados_estaticos_dag
+    columns:
+    - name: portaria_codigo
+    - name: ato
+    - name: especie_ato
+    - name: numero
+    - name: ano
+    - name: dt_portaria
+    - name: papel
+    - name: ciclo_selecao
+    - name: tem_lista_nominal
+    - name: fonte_lista
+    - name: observacao
+  - name: portarias_pro_moradia
+    description: 'Portarias e demais atos do Pró-Moradia: número, ano, data, papel no ciclo, ciclo e se
+      o ato publica lista de propostas. Uma linha por ato.'
+    meta:
+      caminho: snh/staging/portarias/portarias_pro_moradia/load_id=*/*.parquet
+      file_pattern: portarias_pro_moradia\.csv
+      load_type: full
+      dag: dados_estaticos_dag
+    columns:
+    - name: portaria_codigo
+    - name: ato
+    - name: especie_ato
+    - name: numero
+    - name: ano
+    - name: dt_portaria
+    - name: papel
+    - name: ciclo_selecao
+    - name: tem_lista_nominal
+    - name: fonte_lista
+    - name: observacao
+  - name: ts_portarias
+    description: 'Portarias do Trabalho Social: vigência, ato que revogou, linhas a que se aplicam, regra
+      de transição e se a régua de marcos já foi transcrita. Uma linha por portaria.'
+    meta:
+      caminho: snh/staging/portarias/ts_portarias/load_id=*/*.parquet
+      file_pattern: ts_portarias\.csv
+      load_type: full
+      dag: dados_estaticos_dag
+    columns:
+    - name: portaria_ts
+    - name: numero
+    - name: ano
+    - name: dt_assinatura
+    - name: dt_publicacao_dou
+    - name: dt_inicio_vigencia
+    - name: dt_fim_vigencia
+    - name: revogada_por
+    - name: linhas
+    - name: regra_aplicacao
+    - name: ic_marcos_transcritos
+    - name: seed_marcos
+    - name: observacao
+    - name: referencia
+  - name: ts_marcos_portaria_464_2018
+    description: Régua de marcos temporais do Trabalho Social da Portaria MCidades 464/2018 compilada
+      (FAR, FDS e Rural). Uma linha por marco e linha do programa.
+    meta:
+      caminho: snh/staging/portarias/ts_marcos_portaria_464_2018/load_id=*/*.parquet
+      file_pattern: ts_marcos_portaria_464_2018\.csv
+      load_type: full
+      dag: dados_estaticos_dag
+    columns:
+    - name: id_marco
+    - name: linha
+    - name: ordem
+    - name: fase
+    - name: gatilho
+    - name: pc_obra_gatilho
+    - name: prazo_dias
+    - name: exigencia
+    - name: consequencia_descumprimento
+    - name: referencia
+    - name: rotulo_painel
+  - name: ts_marcos_portaria_75_2025
+    description: Régua de marcos temporais do Trabalho Social da Portaria MCID 75/2025 (FAR, FDS, Rural,
+      Sub-50 e Pró-Moradia). Uma linha por marco e linha do programa.
+    meta:
+      caminho: snh/staging/portarias/ts_marcos_portaria_75_2025/load_id=*/*.parquet
+      file_pattern: ts_marcos_portaria_75_2025\.csv
+      load_type: full
+      dag: dados_estaticos_dag
+    columns:
+    - name: id_marco
+    - name: linha
+    - name: ordem
+    - name: fase
+    - name: gatilho
+    - name: pc_obra_gatilho
+    - name: prazo_dias
+    - name: exigencia
+    - name: consequencia_descumprimento
+    - name: referencia
+    - name: rotulo_painel
