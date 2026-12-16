@@ -160,8 +160,7 @@ governance-audit-om:
 # A conferência contra os boletins publicados virou teste do dbt: roda no
 # mesmo `dbt build` que já roda, em vez de script com conexão própria.
 conjuntura-validar-boletins:
-	cd dbt/mcid && uv run dbt seed --select boletim_gabarito \
-		&& uv run dbt run --select bronze_seed_boletim_gabarito \
+	cd dbt/mcid && uv run dbt run --select bronze_seed_boletim_gabarito \
 		&& uv run dbt test --select conjuntura_gabarito_do_boletim
 
 # Congela as edições do boletim (as fontes revisam o passado).

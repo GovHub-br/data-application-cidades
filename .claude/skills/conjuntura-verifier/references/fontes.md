@@ -5,7 +5,7 @@ Estado em 26/11/2026. Quando uma fonte mudar, atualize esta tabela junto com o c
 | Indicador (pág.) | Tipo | Fonte | Entrada | Tabela ouro | Calendário |
 |---|---|---|---|---|---|
 | PIB construção (p1) | JSON, API SIDRA | `servicodados.ibge.gov.br/api/v3/agregados/5932` | `ibge_ingest_dag` | `ouro_conjuntura_pib_construcao_civil_pct` | trimestral; o 3T sai no início de dezembro |
-| CBIC lançamentos/vendas (p1) | PDF da coletiva | cbic.org.br/hubdedados | manual: `scripts/database` → `bronze_cbic_lancamentos_vendas` | `ouro_conjuntura_boletim_p1_*` | ~8 semanas após o trimestre |
+| CBIC lançamentos/vendas (p1) | PDF da coletiva | cbic.org.br/hubdedados | manual, dado estático no lake (`conjuntura_manual/cbic_lancamentos_vendas`) → `bronze_cbic_lancamentos_vendas` | `ouro_conjuntura_boletim_p1_*` | ~8 semanas após o trimestre |
 | Construtoras (p2) | PDF/XLSX de RI | RI da MRV, Cury, Tenda, Direcional, Pacaembu e Plano & Plano | MRV: `lancamentos/vendas_ingest_dag`, mas o ouro lê o manual. Demais: manual | `ouro_conjuntura_balancos_empresas` | prévias ~2 semanas após o trimestre |
 | Crédito PF/PJ (p2) | JSON, API SGS | `api.bcb.gov.br/dados/serie/bcdata.sgs.<cód>/dados` (BACEN_SERIES) | `bacen_sgs_ingest_dag` | `ouro_conjuntura_financiamentos_imobiliarios_pf_pj` | mensal, ~2 meses de defasagem |
 | Crédito/PIB (p4) | JSON, OData Olinda | `olinda.bcb.gov.br/.../MercadoImobiliario/...` | `bacen_credito_pib_ingest_dag` | `ouro_conjuntura_credito_pib` | mensal, ~3 meses |
@@ -24,6 +24,6 @@ Estado em 26/11/2026. Quando uma fonte mudar, atualize esta tabela junto com o c
 | ICST (p7) | CSV, FGV Dados com login | autenticacao-ibre.fgv.br | `icst_ingest_dag` | `ouro_conjuntura_icst` | mensal, fim do mês |
 | FipeZap locação (p7) | XLSX | downloads.fipe.org.br/indices/fipezap/fipezap-serieshistoricas.xlsx | `fipezap_trimestral_ingest_dag` | `ouro_conjuntura_fipezap` | mensal |
 | IMOB (p7) | JSON, Alpha Vantage | alphavantage.co TIME_SERIES_DAILY IMOB.SA | `infomoney_imob` | `ouro_conjuntura_indice_imob` | diário |
-| Canal FGTS, funding, valor médio, ABRAMAT | planilha ou PDF | manual | `scripts/database` → `bronze_manual_*` | `ouro_conjuntura_canal_fgts`, `_funding`, `_fgts_valor_medio` | — |
+| Canal FGTS, funding, valor médio, ABRAMAT | planilha ou PDF | manual | dado estático no lake (`conjuntura_manual/`) → `bronze_manual_*` | `ouro_conjuntura_canal_fgts`, `_funding`, `_fgts_valor_medio` | — |
 
-Inserção manual: só rode os scripts de `scripts/database` quando o Lucas pedir, e em lote.
+Dados manuais: só suba edição nova quando o Lucas pedir, e em lote. A edição entra no raw, numa pasta `load_id=` nova (`contracts/README.md`, "Dados estáticos"); os SQLs de `scripts/database` pararam na 0012.

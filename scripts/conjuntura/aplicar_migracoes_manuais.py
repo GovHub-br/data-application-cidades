@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Aplica as cargas manuais versionadas do boletim de conjuntura.
+"""Aplica as cargas manuais versionadas do boletim de conjuntura (aposentado).
 
-As migrações são idempotentes e precisam rodar antes do dbt para que as Golds
-reflitam os valores manuais revisados. Credenciais são lidas do ``.env`` por
+Aposentado em 12/2026: os dados manuais do boletim viraram dado estático no lake, e as
+tabelas `bronze_manual_*` e `bronze_cbic_lancamentos_vendas` passaram a ser models do dbt,
+que as recria a cada execução. Aplicar os SQLs agora escreveria em tabela do dbt, então só o
+`--dry-run` continua. Edição nova sobe no raw (contracts/README.md, "Dados estáticos").
+
+As migrações eram idempotentes e rodavam antes do dbt. Credenciais são lidas do ``.env`` por
 python-dotenv; o script não usa ``source .env`` nem registra segredos.
 """
 
@@ -69,6 +73,10 @@ def main() -> None:
         print("Aplicaria, nesta ordem:")
         print("\n".join(f"- {path.name}" for path in paths))
         return
+    raise SystemExit(
+        "Aposentado: os dados manuais do boletim estão no lake e as tabelas bronze_manual_* são "
+        'do dbt. Suba a edição nova no raw (contracts/README.md, "Dados estáticos").'
+    )
 
     connection = psycopg2.connect(
         host=os.environ["DB_DW_HOST_MCID"],

@@ -7,10 +7,10 @@
 -- impressa. O filtro do Superset seleciona a edição; o dashboard não
 -- calcula nada.
 --
--- Lê a tabela controlada do CBIC, não a planilha manual. As duas guardavam
--- a mesma abertura por região, e a manual parou de ser preenchida — o
--- 2T2026 saía vazio no boletim enquanto o dado estava inteiro aqui. Uma
--- fonte só por indicador: a que a migração `0003` mantém.
+-- Lê a série própria da CBIC (prata_conjuntura_cbic_lancamentos_vendas), não a
+-- aba trimestral da planilha manual. As duas guardavam a mesma abertura por
+-- região, e a da planilha parou de ser preenchida — o 2T2026 saía vazio no
+-- boletim enquanto o dado estava inteiro aqui. Uma fonte só por indicador.
 --
 -- Chave da tabela é (ano, trimestre); a edição é montada a partir dela, para
 -- não depender de texto livre em coluna de período.
@@ -31,7 +31,7 @@ with
 
     cbic as (
         select ano * 4 + trimestre as k, *
-        from {{ source('conjuntura_manual', 'bronze_cbic_lancamentos_vendas') }}
+        from {{ ref('prata_conjuntura_cbic_lancamentos_vendas') }}
     )
 
 select

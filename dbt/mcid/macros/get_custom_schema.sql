@@ -19,7 +19,6 @@
 --
 -- No banco do ministério (`mcid`) as camadas ficam em `snh_bronze`, `snh_prata` e `snh_ouro`.
 -- Decide pelo nome do banco, que vem da Connection: lá não dá para usar variável de ambiente.
--- A fonte `conjuntura_manual` (models/sources.yml) repete a regra, porque YAML não chama macro.
 {% macro generate_schema_name(custom_schema_name, node) -%}
     {%- set targets_com_schema_custom = ['prod', 'staging_duckdb'] -%}
     {%- if target.name in targets_com_schema_custom and custom_schema_name is not none -%}

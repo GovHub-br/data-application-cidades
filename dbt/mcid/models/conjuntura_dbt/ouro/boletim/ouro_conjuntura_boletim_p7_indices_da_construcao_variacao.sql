@@ -50,7 +50,7 @@ from
                     indice_abramat_var_mes a,
                     indice_abramat_var_mes_vs_mes_ano_ant b,
                     indice_abramat_var_acum_ano c
-                from {{ source('conjuntura_manual', 'bronze_manual_dados_mensais') }}
+                from {{ ref('prata_conjuntura_manual_mensais') }}
             ),
             icst as (
                 select
