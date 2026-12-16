@@ -515,9 +515,10 @@ models:
         tests:
           - not_null
   - name: bronze_seed_manual_fds_portaria_selecao_698_2026
-    description: Cópia fiel de seeds.fds_portaria_selecao_698_2026 (carregada à mão no Postgres). Anexo da Portaria MCID 698/2026
-      (propostas selecionadas do MCMV-Entidades/FDS, seleção da 927/2025). Colunas com o nome do PDF, em maiúsculas
-      e com espaço.
+    description: >
+      Anexo da Portaria MCID 698/2026 (propostas selecionadas do MCMV-Entidades/FDS, seleção da
+      927/2025), com os nomes de coluna normalizados. Espelho da edição vigente, com todas as
+      colunas em texto.
     meta:
       tags:
       - bronze
@@ -526,34 +527,34 @@ models:
         - MCID.ProgramasHabitacionais.MCMV.MCMVEntidades
         - MCID.Identificadores.IDProposta
     columns:
-    - name: IDENTIFICACAO DA PROPOSTA
+    - name: identificacao_da_proposta
       description: Número de identificação da proposta.
       meta:
         openmetadata:
           glossary:
           - MCID.Identificadores.IDProposta
-    - name: UF
+    - name: uf
       description: Sigla da UF.
       meta:
         openmetadata:
           glossary:
           - MCID.Identificadores.UF
-    - name: MUNICÍPIO
+    - name: municipio
       description: Município da proposta.
-    - name: CNPJ ENTIDADE
+    - name: cnpj_entidade
       description: CNPJ da entidade organizadora.
       meta:
         openmetadata:
           glossary:
           - MCID.Identificadores.CNPJ
           - MCID.Atores.EntidadeOrganizadora
-    - name: NOME DO EMPREENDIMENTO
+    - name: nome_do_empreendimento
       description: Nome do empreendimento.
       meta:
         openmetadata:
           glossary:
           - MCID.ExecucaoDeEmpreendimentos.EmpreendimentoHabitacional
-    - name: UH
+    - name: uh
       description: UH selecionadas.
       meta:
         openmetadata:
@@ -624,9 +625,8 @@ models:
 
   - name: bronze_seed_apf_fase_fds
     description: >
-      Fase de cada empreendimento do FDS, por APF, com a APF âncora e o nome do
-      empreendimento, como está no seed seed_apf_fase_fds. Sem transformação; existe para a
-      prata ler bronze, não o seed.
+      Fase de cada empreendimento do FDS, por APF, com a APF âncora e o nome do empreendimento.
+      Espelho da edição vigente, com todas as colunas em texto.
     meta:
       tags:
       - bronze
@@ -639,12 +639,15 @@ models:
               - apf_ancora
               - nome_empreendimento
               - arquivo_origem
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
 
   - name: bronze_seed_correcao_fase_projeto
     description: >
       Correções da fase de projeto de empreendimentos do FDS, com a situação anterior, a fase
-      corrigida e as datas, como está no seed seed_correcao_fase_projeto. Sem transformação;
-      existe para a prata ler bronze, não o seed.
+      corrigida e as datas. Espelho da edição vigente, com todas as colunas em texto.
     meta:
       tags:
       - bronze
@@ -658,3 +661,7 @@ models:
               - dt_movimento
               - dt_correcao
               - arquivo_origem
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id

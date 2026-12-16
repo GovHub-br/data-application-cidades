@@ -1,8 +1,7 @@
 {{ config(materialized="table") }}
 
--- Bronze: Anexo da Portaria MCID 354/2024 (resultado da Seleção 2023 do Rural), compilada de
+-- Bronze: anexo da Portaria MCID 354/2024 (resultado da Seleção 2023 do Rural), compilada de
 -- 18/11/2025.
--- Cópia fiel da tabela carregada no schema seeds do Postgres
--- (fonte seeds_manuais.rural_portaria_selecao_354_2024). Sem transformação.
+-- Espelho da carga vigente na staging (dado estático), tudo em texto; a prata lê com `tipado()`.
 select *
-from {{ source("seeds_manuais", "rural_portaria_selecao_354_2024") }}
+from {{ fonte_lake("rural_portaria_selecao_354_2024", "portarias_anexos", ultima_carga=true) }}

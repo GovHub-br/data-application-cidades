@@ -142,7 +142,7 @@ models:
       - name: portaria_contratacao
         description: >
           Número do ato de contratação declarado no consolidado. Não é a portaria
-          normativa, que vem da planilha do FAR (seed far_portaria_apf).
+          normativa, que vem da planilha do FAR.
       - name: originacao
         description: Empreendimento novo ou requalificado.
       - name: tipo_demanda

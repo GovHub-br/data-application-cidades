@@ -659,8 +659,8 @@ models:
           - estagio
   - name: bronze_seed_api_ibge_uf
     description: >
-      Referência do IBGE com as UFs (id, sigla, nome, região), como está em seeds.api_ibge_uf
-      (seed `api_ibge_uf`). Sem transformação.
+      Referência do IBGE com as UFs (id, sigla, nome, região). Espelho da edição vigente, com todas
+      as colunas em texto.
     meta:
       tags:
       - bronze
@@ -674,29 +674,85 @@ models:
           - regiao_id
           - regiao_sigla
           - regiao_nome
+          - _source_file
+          - _ingested_at
+          - _source_hash
+          - _load_id
 
 # --- portarias de seleção do Rural (catálogo + anexos), 2026-10-12 ---
+    columns:
+    - name: id
+      description: Código do IBGE da unidade da federação.
+      data_tests:
+      - unique
+      - completude_minima:
+          arguments:
+            min_pct: 1.0
+          config:
+            severity: error
+    - name: sigla
+      description: Sigla de duas letras da unidade da federação.
+      data_tests:
+      - unique
+      - completude_minima:
+          arguments:
+            min_pct: 1.0
+          config:
+            severity: error
+    - name: nome
+      description: Nome por extenso da unidade da federação.
+      data_tests:
+      - completude_minima:
+          arguments:
+            min_pct: 1.0
+          config:
+            severity: error
+
   - name: bronze_seed_portarias_selecao_rural
     description: >
-      Catálogo das portarias de seleção do Rural (162/2018, 1.161/2025, 38/2026, 697/2026, 948/2026),
-      como está no seed perguntas_mcid/portarias_selecao_rural. Uma linha por portaria. Sem
-      transformação; existe para a prata ler bronze, não o seed.
+      Catálogo das portarias de seleção do Rural (162/2018, 1.161/2025, 38/2026, 697/2026,
+      948/2026). Uma linha por portaria. Espelho da edição vigente, com todas as colunas em texto.
     meta:
       tags:
       - bronze
+    columns:
+      - name: portaria_codigo
+        description: Código da portaria (número e ano, sem ponto). Liga o catálogo aos anexos.
+        data_tests:
+        - unique
+        - completude_minima:
+            arguments:
+              min_pct: 1.0
+            config:
+              severity: error
+      - name: papel
+        description: Papel da portaria no ciclo de seleção.
+        data_tests:
+        - accepted_values:
+            arguments:
+              values:
+              - Abertura do ciclo
+              - Resultado da seleção
+              - Enquadramento (Calamidade)
+              - Reaproveitamento
+              - Alteração
+              - Autorização de contratação
+              - A confirmar
+
   - name: bronze_seed_selecao_portarias_rural
     description: >
-      Linhas dos anexos das portarias de seleção do Rural (exceto a 162/2018, que vem do SFTP), como
-      estão no seed perguntas_mcid/selecao_portarias_rural. Uma linha por proposta selecionada. Começa
-      vazia até a SNH mandar as listas. Sem transformação.
+      Linhas dos anexos das portarias de seleção do Rural (exceto a 162/2018, que vem do SFTP). Uma
+      linha por proposta selecionada. Começa vazia até a SNH mandar as listas. Espelho da edição
+      vigente, com todas as colunas em texto.
     meta:
       tags:
       - bronze
   - name: bronze_seed_manual_rural_portaria_selecao_354_2024
     description: >
-      Cópia fiel de seeds.rural_portaria_selecao_354_2024. Anexo da Portaria MCID 354/2024 (resultado da
-      Seleção 2023 do MCMV Rural), versão compilada de 18/11/2025, extraído do PDF. Uma linha por proposta, com
-      a situação depois das alterações (original, alterada, incluída, excluída). Data de referência: 18/11/2025.
+      Anexo da Portaria MCID 354/2024 (resultado da Seleção 2023 do MCMV Rural), versão compilada de
+      18/11/2025, extraído do PDF. Uma linha por proposta, com a situação depois das alterações
+      (original, alterada, incluída, excluída). Data de referência: 18/11/2025. Espelho da edição
+      vigente, com todas as colunas em texto.
     tests:
     - sem_drift_de_colunas:
         arguments:
@@ -714,6 +770,10 @@ models:
           - nota_alteracao
           - texto_riscado
           - alertas
+          - _source_file
+          - _ingested_at
+          - _source_hash
+          - _load_id
     meta:
       tags:
       - bronze
@@ -771,8 +831,9 @@ models:
       description: Alertas da extração do PDF.
   - name: bronze_seed_manual_rural_portaria_selecao_697_2026
     description: >
-      Cópia fiel de seeds.rural_portaria_selecao_697_2026. Anexo II da Portaria MCID 697/2026 (resultado da
-      Seleção 2025 do MCMV Rural), versão compilada (inclui a 948/2026), extraído do PDF. Mesmo layout da 354/2024.
+      Anexo II da Portaria MCID 697/2026 (resultado da Seleção 2025 do MCMV Rural), versão compilada
+      (inclui a 948/2026), extraído do PDF. Mesmo layout da 354/2024. Espelho da edição vigente, com
+      todas as colunas em texto.
     tests:
     - sem_drift_de_colunas:
         arguments:
@@ -790,6 +851,10 @@ models:
           - nota_alteracao
           - texto_riscado
           - alertas
+          - _source_file
+          - _ingested_at
+          - _source_hash
+          - _load_id
     meta:
       tags:
       - bronze
@@ -800,10 +865,11 @@ models:
     columns: *id001
   - name: bronze_seed_manual_rural_portaria_autorizacao
     description: >
-      Anexos das portarias de autorização de contratação do MCMV Rural, empilhados sem transformação a partir das
-      tabelas seeds.rural_portaria_autorizacao_*. Uma linha por proposta autorizada. Cobertura: Seleção 2023 — 5 das
-      46 (1.133/2024, 1.346/2024, 1.386/2024, 278/2025, 562/2025; 639 propostas, 25.831 UH), as demais com link
-      quebrado no site do MCID; Seleção 2025 — 1.362/2026 e 1.449/2026 (28 propostas, 1.366 UH).
+      Anexos das portarias de autorização de contratação do MCMV Rural, empilhados com o nome da
+      tabela de origem de cada linha. Uma linha por proposta autorizada. Cobertura: Seleção 2023 — 5
+      das 46 (1.133/2024, 1.346/2024, 1.386/2024, 278/2025, 562/2025; 639 propostas, 25.831 UH), as
+      demais com link quebrado no site do MCID; Seleção 2025 — 1.362/2026 e 1.449/2026 (28
+      propostas, 1.366 UH). Espelho da edição vigente, com todas as colunas em texto.
     tests:
     - sem_drift_de_colunas:
         arguments:
@@ -825,6 +891,10 @@ models:
           - empreendimento
           - qt_uh
           - metodo
+          - _source_file
+          - _ingested_at
+          - _source_hash
+          - _load_id
     meta:
       tags:
       - bronze
@@ -889,8 +959,9 @@ models:
       description: Método de extração do PDF.
   - name: bronze_seed_manual_rural_portaria_autorizacao_conferencia
     description: >
-      Cópia fiel de seeds.rural_portaria_autorizacao_conferencia: uma linha por portaria de autorização, com
-      propostas e UH lidas na extração do PDF. Usada no teste de completude da bronze das autorizações.
+      Uma linha por portaria de autorização do MCMV Rural, com propostas e UH lidas na extração do
+      PDF. Usada no teste de completude da bronze das autorizações. Espelho da edição vigente, com
+      todas as colunas em texto.
     tests:
     - sem_drift_de_colunas:
         arguments:
@@ -907,6 +978,10 @@ models:
           - uh
           - total_uh_declarado
           - alertas
+          - _source_file
+          - _ingested_at
+          - _source_hash
+          - _load_id
     meta:
       tags:
       - bronze
@@ -937,11 +1012,11 @@ models:
       description: Alertas da extração.
   - name: bronze_seed_manual_rural_portaria_enquadramento_173_2024
     description: >
-      Cópia fiel de seeds.rural_portaria_enquadramento_173_2024. Anexo da Portaria MCID 173/2024
-      (compilada, com a 958/2024), na redação ORIGINAL: propostas do MCMV Rural enquadradas no rito de calamidade
-      da Portaria 1.417/2023 (RS). Transcrito da imagem do PDF e conferido pelo total (55 propostas, 600 UH). A
-      1.207/2025 substituiu esse anexo; a prata usa bronze_seed_manual_rural_portaria_enquadramento_1207_2025. Fica como
-      registro histórico.
+      Anexo da Portaria MCID 173/2024 (compilada, com a 958/2024), na redação ORIGINAL: propostas do
+      MCMV Rural enquadradas no rito de calamidade da Portaria 1.417/2023 (RS). Transcrito da imagem
+      do PDF e conferido pelo total (55 propostas, 600 UH). A 1.207/2025 substituiu esse anexo; a
+      prata usa bronze_seed_manual_rural_portaria_enquadramento_1207_2025. Fica como registro
+      histórico. Espelho da edição vigente, com todas as colunas em texto.
     tests:
     - sem_drift_de_colunas:
         arguments:
@@ -961,6 +1036,10 @@ models:
           - cnpj_proponente
           - qt_uh
           - metodo
+          - _source_file
+          - _ingested_at
+          - _source_hash
+          - _load_id
     meta:
       tags:
       - bronze
@@ -1001,9 +1080,9 @@ models:
       description: Como a linha foi obtida do PDF.
   - name: bronze_seed_manual_rural_portaria_enquadramento_1207_2025
     description: >
-      Cópia fiel de seeds.rural_portaria_enquadramento_1207_2025: anexos vigentes da Calamidade RS na redação dada
-      pela Portaria 1.207/2025 — 173/2024 (44 propostas, 411 UH), 840/2025 (15, 133 UH) e anexo próprio da
-      1.207/2025 (7, 56 UH). Uma linha por proposta, com a APF.
+      Anexos vigentes da Calamidade RS na redação dada pela Portaria 1.207/2025 — 173/2024 (44
+      propostas, 411 UH), 840/2025 (15, 133 UH) e anexo próprio da 1.207/2025 (7, 56 UH). Uma linha
+      por proposta, com a APF. Espelho da edição vigente, com todas as colunas em texto.
     tests:
     - sem_drift_de_colunas:
         arguments:
@@ -1021,6 +1100,10 @@ models:
           - cnpj_eo
           - qt_uh
           - metodo
+          - _source_file
+          - _ingested_at
+          - _source_hash
+          - _load_id
     meta:
       tags:
       - bronze

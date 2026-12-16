@@ -1077,7 +1077,7 @@ models:
     description: Ciclo de seleção a que a portaria pertence (Seleção PNHR 2017-2018, Seleção 2023, Seleção 2025).
 - name: prata_rural_selecao_portarias
   description: Propostas selecionadas por todas as portarias de seleção do Rural num formato só. A 162/2018 vem
-    do anexo do SFTP; as demais, do seed selecao_portarias_rural. Uma linha por linha do anexo.
+    do anexo do SFTP; as demais, dos anexos de portaria transcritos pela equipe. Uma linha por linha do anexo.
   meta:
     tags:
     - silver
@@ -1276,7 +1276,7 @@ models:
   - name: metodo_extracao
     description: Método de extração do PDF.
   - name: tabela_origem
-    description: Tabela do schema seeds de onde veio a linha.
+    description: Anexo de portaria de onde veio a linha.
   - name: arquivo_de_origem
     description: PDF de onde o anexo foi extraído.
 - name: prata_rural_proposta_funil
