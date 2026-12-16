@@ -31,7 +31,6 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(RAIZ), str(RAIZ / "scripts")]
 from plugins.datalake import contract, estaticos  # noqa: E402
-from plugins.datalake.tasks import previous_rows  # noqa: E402
 
 log = logging.getLogger("estaticos_para_staging")
 
@@ -60,18 +59,15 @@ def executar(
 
     `lake` é o que a conversão lê e grava (o ClienteS3), `hook` o da listagem e do controle.
     """
-    listed = estaticos.listar(hook, bucket, grupos, chaves, datasets)
-    anterior = previous_rows(hook, bucket)
+    listed, itens = estaticos.listar(hook, bucket, grupos, chaves, datasets)
     convertidas = []
-    for n, key in enumerate(listed["keys"], 1):
-        log.info("carga %d de %d: %s", n, len(listed["keys"]), key)
+    for n, item in enumerate(itens, 1):
+        log.info("carga %d de %d: %s", n, len(itens), item["key"])
         try:
-            recs = estaticos.converter(
-                lake, hook, bucket, key, execution_id, aplicar, datasets, anterior
-            )
+            recs = estaticos.converter(lake, hook, bucket, item, execution_id, aplicar, datasets)
         except Exception as exc:  # noqa: BLE001 - uma carga ruim não para as outras
-            log.exception("carga %s falhou", key)
-            recs = [{"raw_key": key, "status": "error", "structural": None,
+            log.exception("carga %s falhou", item["key"])
+            recs = [{"raw_key": item["key"], "status": "error", "structural": None,
                      "error_message": f"{type(exc).__name__}: {exc}"[:500]}]  # fmt: skip
         convertidas.append(recs)
     resumo = estaticos.relatorio(listed, convertidas)

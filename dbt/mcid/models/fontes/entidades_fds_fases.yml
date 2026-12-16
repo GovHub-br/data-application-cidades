@@ -17,7 +17,7 @@ sources:
     description: Fase de cada empreendimento do FDS, por APF, com a APF âncora, o nome do empreendimento
       e o arquivo de acompanhamento de onde a fase saiu. Uma linha por APF.
     meta:
-      caminho: snh/staging/entidades_fds/seed_apf_fase_fds/*.parquet
+      caminho: snh/staging/entidades_fds/seed_apf_fase_fds/load_id=*/*.parquet
       file_pattern: seed_apf_fase_fds\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -31,7 +31,7 @@ sources:
     description: Correções da fase de projeto de empreendimentos do FDS, com a situação anterior, a fase
       corrigida, as datas do movimento e da correção e o arquivo de origem. Uma linha por correção.
     meta:
-      caminho: snh/staging/entidades_fds/seed_correcao_fase_projeto/*.parquet
+      caminho: snh/staging/entidades_fds/seed_correcao_fase_projeto/load_id=*/*.parquet
       file_pattern: seed_correcao_fase_projeto\.csv
       load_type: full
       dag: dados_estaticos_dag

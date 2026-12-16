@@ -8,7 +8,7 @@ from botocore.config import Config
 
 from plugins.datalake import contract, estaticos
 from plugins.datalake.config import fail_fast_on_missing_config
-from plugins.datalake.tasks import Lake, previous_rows
+from plugins.datalake.tasks import Lake
 
 LAKE_CONN = "aws_default"
 # O mesmo cliente da sftp_ingest_dag: o RustFS responde 429 sem código de throttling, e só o
@@ -28,7 +28,10 @@ def _lake() -> Lake:
 
 @dag(
     dag_id=estaticos.DAG_ID,
-    schedule=None,
+    # todo dia às 00:00 UTC, antes da mcid_cosmos_dag (01:00): a carga subida durante o dia
+    # entra no dbt seguinte sem ninguém disparar. Sem carga nova, uma listagem e uma leitura
+    # do controle, e o report termina skipped (como a lake_transform_dag)
+    schedule="@daily",
     start_date=datetime(2026, 12, 1),
     catchup=False,
     max_active_runs=1,
@@ -44,7 +47,8 @@ def dados_estaticos_dag() -> None:
     com o contrato ODCS, como as outras: o que diverge do contrato vai para a staging marcado
     `divergent`, com aviso no report. Só pega o arquivo cujo contrato tem
     `dag: dados_estaticos_dag`; os grupos são as pastas desses contratos
-    (`plugins/datalake/estaticos.py`). O que não tem contrato fica no raw. Só disparo manual.
+    (`plugins/datalake/estaticos.py`). O que não tem contrato fica no raw. Roda todo dia;
+    o disparo manual serve para limitar a grupos ou chaves e para o ensaio.
     O `scripts/estaticos_para_staging.py` faz o mesmo sem o Airflow, com o mesmo controle.
 
     Params: `grupos` (ex. ["conjuntura_manual"]) limita a esses grupos, vazio = todos;
@@ -56,34 +60,34 @@ def dados_estaticos_dag() -> None:
     @task
     @fail_fast_on_missing_config
     def listar() -> list:
-        """Chaves a converter como retorno (o que o `transform` expande); o resultado inteiro
-        vai para o XCom `result`, que o `report` lê."""
+        """Itens a converter como retorno (o que o `transform` expande), cada um com as linhas
+        da carga anterior: o controle é lido só aqui. A listagem vai para o XCom `result`, que
+        o `report` lê."""
         ctx = get_current_context()
         params = ctx["params"]
         lake = _lake()
         try:
-            result = estaticos.listar(
+            result, itens = estaticos.listar(
                 lake.hook, lake.bucket, params["grupos"], params["chaves"], contract.load()
             )
         except ValueError as error:  # parâmetro errado: tentar de novo não resolve
             raise AirflowFailException(str(error)) from error
         ctx["ti"].xcom_push(key="result", value=result)
-        return result["keys"]
+        return itens
 
     @task(pool="lake_conversao")
     @fail_fast_on_missing_config
-    def transform(key: str) -> list:
+    def transform(item: dict) -> list:
         ctx = get_current_context()
         lake = _lake()
         return estaticos.converter(
             lake,
             lake.hook,
             lake.bucket,
-            key,
+            item,
             ctx["run_id"],
             not ctx["params"]["dry_run"],
             contract.load(),
-            previous_rows(lake.hook, lake.bucket),
         )
 
     @task(trigger_rule="all_done")
@@ -104,7 +108,7 @@ def dados_estaticos_dag() -> None:
                 "conversão dos dados estáticos com erro; veja o resumo no log"
             )
 
-    report(transform.expand(key=listar()))
+    report(transform.expand(item=listar()))
 
 
 dag_instance = dados_estaticos_dag()

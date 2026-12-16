@@ -18,7 +18,7 @@ sources:
       alteração, reaproveitamento e autorização de contratação. Uma linha por portaria, com número, data,
       papel no ciclo e se o anexo já foi extraído.'
     meta:
-      caminho: snh/staging/portarias/portarias_selecao_rural/*.parquet
+      caminho: snh/staging/portarias/portarias_selecao_rural/load_id=*/*.parquet
       file_pattern: portarias_selecao_rural\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -37,7 +37,7 @@ sources:
     description: Propostas selecionadas nos anexos das portarias de seleção do Rural que ainda não têm
       tabela própria. Uma linha por proposta; pode vir vazia.
     meta:
-      caminho: snh/staging/portarias/selecao_portarias_rural/*.parquet
+      caminho: snh/staging/portarias/selecao_portarias_rural/load_id=*/*.parquet
       file_pattern: selecao_portarias_rural\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -57,7 +57,7 @@ sources:
     description: 'Portarias e demais atos do MCMV FNHIS Sub-50: número, ano, data, papel no ciclo, ciclo
       e se o ato publica lista de propostas. Uma linha por ato.'
     meta:
-      caminho: snh/staging/portarias/portarias_fnhis_sub50/*.parquet
+      caminho: snh/staging/portarias/portarias_fnhis_sub50/load_id=*/*.parquet
       file_pattern: portarias_fnhis_sub50\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -77,7 +77,7 @@ sources:
     description: 'Portarias e demais atos do Pró-Moradia: número, ano, data, papel no ciclo, ciclo e se
       o ato publica lista de propostas. Uma linha por ato.'
     meta:
-      caminho: snh/staging/portarias/portarias_pro_moradia/*.parquet
+      caminho: snh/staging/portarias/portarias_pro_moradia/load_id=*/*.parquet
       file_pattern: portarias_pro_moradia\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -97,7 +97,7 @@ sources:
     description: 'Portarias do Trabalho Social: vigência, ato que revogou, linhas a que se aplicam, regra
       de transição e se a régua de marcos já foi transcrita. Uma linha por portaria.'
     meta:
-      caminho: snh/staging/portarias/ts_portarias/*.parquet
+      caminho: snh/staging/portarias/ts_portarias/load_id=*/*.parquet
       file_pattern: ts_portarias\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -120,7 +120,7 @@ sources:
     description: Régua de marcos temporais do Trabalho Social da Portaria MCidades 464/2018 compilada
       (FAR, FDS e Rural). Uma linha por marco e linha do programa.
     meta:
-      caminho: snh/staging/portarias/ts_marcos_portaria_464_2018/*.parquet
+      caminho: snh/staging/portarias/ts_marcos_portaria_464_2018/load_id=*/*.parquet
       file_pattern: ts_marcos_portaria_464_2018\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -140,7 +140,7 @@ sources:
     description: Régua de marcos temporais do Trabalho Social da Portaria MCID 75/2025 (FAR, FDS, Rural,
       Sub-50 e Pró-Moradia). Uma linha por marco e linha do programa.
     meta:
-      caminho: snh/staging/portarias/ts_marcos_portaria_75_2025/*.parquet
+      caminho: snh/staging/portarias/ts_marcos_portaria_75_2025/load_id=*/*.parquet
       file_pattern: ts_marcos_portaria_75_2025\.csv
       load_type: full
       dag: dados_estaticos_dag

@@ -15,11 +15,18 @@ contrato (uma cópia guardada, por exemplo) fica no raw.
 from __future__ import annotations
 
 import logging
-from typing import Callable, Iterable, Optional
+from typing import Iterable, Optional
 
 from plugins.datalake import contract
 from plugins.datalake.keys import RAW_PREFIX, load_id_of
-from plugins.datalake.tasks import CONTROL_PREFIX, read_rows, record, summary, transform
+from plugins.datalake.tasks import (
+    CONTROL_PREFIX,
+    previous_rows,
+    read_rows,
+    record,
+    summary,
+    transform,
+)
 
 log = logging.getLogger(__name__)
 
@@ -92,17 +99,27 @@ def pendentes(
     return sorted(minhas - feitas), [], len(candidatas - minhas)
 
 
-def listar(hook, bucket: str, pedidos: Iterable[str], forcadas: Iterable[str], datasets) -> dict:
-    """O que converter, {"keys": [...], "errors": [...]}, para o `converter` e o `relatorio`.
+def listar(
+    hook, bucket: str, pedidos: Iterable[str], forcadas: Iterable[str], datasets
+) -> tuple[dict, list[dict]]:
+    """(listagem, itens): a listagem, {"keys": [...], "errors": [...]}, vai para o `relatorio`, e
+    cada item, {"key", "previous_rows"}, para o `converter`.
 
     `pedidos` e `forcadas` são os parâmetros `grupos` e `chaves`; grupo sem contrato desta
     DAG levanta ValueError. O controle é o mesmo das outras DAGs, lido sempre do lake de
-    verdade: o ensaio não grava nele, então não marca nada como feito.
+    verdade: o ensaio não grava nele, então não marca nada como feito. É lido uma vez só, aqui,
+    como no `legacy.plan`: dele saem também as linhas da carga anterior de cada dado (a regra
+    `max_row_variation`). Relido em cada `transform`, eram 34 leituras do controle inteiro por
+    execução (~20 mil GETs em dev), e o gateway do lake do mcid responde 429 a essas rajadas.
     """
     escolhidos = escolher(pedidos, datasets)
     chaves = [c for g in escolhidos for c in hook.list_keys(bucket, f"{RAW_PREFIX}{g}/") or []]
-    feitas = finalizadas(read_rows(hook, bucket, CONTROL_PREFIX))
-    keys, errors, de_fora = pendentes(chaves, escolhidos, feitas, datasets, forcadas)
+    controle = read_rows(hook, bucket, CONTROL_PREFIX)
+    keys, errors, de_fora = pendentes(chaves, escolhidos, finalizadas(controle), datasets, forcadas)
+    anterior = previous_rows(None, "", controle)
+    itens = [
+        {"key": k, "previous_rows": anterior(contract.match(k, datasets), datasets)} for k in keys
+    ]
     log.info(
         "grupos %s: %d chave(s) no raw, %d sem contrato desta DAG, %d a converter",
         escolhidos,
@@ -110,26 +127,21 @@ def listar(hook, bucket: str, pedidos: Iterable[str], forcadas: Iterable[str], d
         de_fora,
         len(keys),
     )
-    return {"keys": keys, "errors": errors}
+    return {"keys": keys, "errors": errors}, itens
 
 
 def converter(
-    lake,
-    hook,
-    bucket: str,
-    key: str,
-    execution_id: str,
-    aplicar: bool,
-    datasets: list,
-    anterior: Callable,
+    lake, hook, bucket: str, item: dict, execution_id: str, aplicar: bool, datasets: list
 ) -> list[dict]:
-    """Uma carga do raw na staging; com `aplicar`, o resultado vai para o controle.
+    """Um item do `listar` na staging; com `aplicar`, o resultado vai para o controle.
 
     `lake` é o que a conversão lê e grava (o `Lake` da DAG, o ClienteS3 do script), `hook` o
-    do controle, `anterior` o `previous_rows`. Sem `aplicar`, a staging vai para
-    snh/staging_dryrun/. Devolve de cada parquet só o que o `relatorio` usa.
+    do controle. Sem `aplicar`, a staging vai para snh/staging_dryrun/. Devolve de cada
+    parquet só o que o `relatorio` usa.
     """
-    recs = transform(lake, key, execution_id, aplicar, datasets, anterior)
+    recs = transform(
+        lake, item["key"], execution_id, aplicar, datasets, lambda *_: item["previous_rows"]
+    )
     if aplicar:
         record(hook, bucket, recs)
     return [

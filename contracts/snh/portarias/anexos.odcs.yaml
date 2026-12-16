@@ -26,7 +26,7 @@ schema:
     18/11/2025. Cobertura: 2.110 linhas, 75.230 UH.'
   customProperties:
   - property: path
-    value: snh/staging/portarias/rural_portaria_selecao_354_2024/*.parquet
+    value: snh/staging/portarias/rural_portaria_selecao_354_2024/load_id=*/*.parquet
   - property: file_pattern
     value: .+\.csv
   - property: load_type
@@ -71,7 +71,7 @@ schema:
     com a meta do Anexo I).'
   customProperties:
   - property: path
-    value: snh/staging/portarias/rural_portaria_selecao_697_2026/*.parquet
+    value: snh/staging/portarias/rural_portaria_selecao_697_2026/load_id=*/*.parquet
   - property: file_pattern
     value: .+\.csv
   - property: load_type
@@ -115,7 +115,7 @@ schema:
     extração automática por tabela. Cobertura: 263 propostas, 11.203 UH.'
   customProperties:
   - property: path
-    value: snh/staging/portarias/rural_portaria_autorizacao_1133_2024/*.parquet
+    value: snh/staging/portarias/rural_portaria_autorizacao_1133_2024/load_id=*/*.parquet
   - property: file_pattern
     value: rural_portaria_autorizacao_1133_2024\.csv
   - property: load_type
@@ -164,7 +164,7 @@ schema:
     propostas da Seleção 2023 autorizadas a contratar. Cobertura: 61 propostas, 2.448 UH.'
   customProperties:
   - property: path
-    value: snh/staging/portarias/rural_portaria_autorizacao_1346_2024/*.parquet
+    value: snh/staging/portarias/rural_portaria_autorizacao_1346_2024/load_id=*/*.parquet
   - property: file_pattern
     value: rural_portaria_autorizacao_1346_2024\.csv
   - property: load_type
@@ -213,7 +213,7 @@ schema:
     propostas da Seleção 2023 autorizadas a contratar. Cobertura: 103 propostas, 4.252 UH.'
   customProperties:
   - property: path
-    value: snh/staging/portarias/rural_portaria_autorizacao_1386_2024/*.parquet
+    value: snh/staging/portarias/rural_portaria_autorizacao_1386_2024/load_id=*/*.parquet
   - property: file_pattern
     value: rural_portaria_autorizacao_1386_2024\.csv
   - property: load_type
@@ -262,7 +262,7 @@ schema:
     propostas da Seleção 2023 autorizadas a contratar. Cobertura: 9 propostas, 289 UH.'
   customProperties:
   - property: path
-    value: snh/staging/portarias/rural_portaria_autorizacao_278_2025/*.parquet
+    value: snh/staging/portarias/rural_portaria_autorizacao_278_2025/load_id=*/*.parquet
   - property: file_pattern
     value: rural_portaria_autorizacao_278_2025\.csv
   - property: load_type
@@ -312,7 +312,7 @@ schema:
     da 354/2024.'
   customProperties:
   - property: path
-    value: snh/staging/portarias/rural_portaria_autorizacao_562_2025/*.parquet
+    value: snh/staging/portarias/rural_portaria_autorizacao_562_2025/load_id=*/*.parquet
   - property: file_pattern
     value: rural_portaria_autorizacao_562_2025\.csv
   - property: load_type
@@ -362,7 +362,7 @@ schema:
     UH.'
   customProperties:
   - property: path
-    value: snh/staging/portarias/rural_portaria_autorizacao_1362_2026/*.parquet
+    value: snh/staging/portarias/rural_portaria_autorizacao_1362_2026/load_id=*/*.parquet
   - property: file_pattern
     value: rural_portaria_autorizacao_1362_2026\.csv
   - property: load_type
@@ -412,7 +412,7 @@ schema:
     UH.'
   customProperties:
   - property: path
-    value: snh/staging/portarias/rural_portaria_autorizacao_1449_2026/*.parquet
+    value: snh/staging/portarias/rural_portaria_autorizacao_1449_2026/load_id=*/*.parquet
   - property: file_pattern
     value: rural_portaria_autorizacao_1449_2026\.csv
   - property: load_type
@@ -464,7 +464,7 @@ schema:
     do PDF; os três totais conferem.'
   customProperties:
   - property: path
-    value: snh/staging/portarias/rural_portaria_enquadramento_1207_2025/*.parquet
+    value: snh/staging/portarias/rural_portaria_enquadramento_1207_2025/load_id=*/*.parquet
   - property: file_pattern
     value: rural_portaria_enquadramento_1207_2025\.csv
   - property: load_type
@@ -511,7 +511,7 @@ schema:
     da proposta é numérico (7 dígitos), não UUID.'
   customProperties:
   - property: path
-    value: snh/staging/portarias/rural_portaria_enquadramento_173_2024/*.parquet
+    value: snh/staging/portarias/rural_portaria_enquadramento_173_2024/load_id=*/*.parquet
   - property: file_pattern
     value: rural_portaria_enquadramento_173_2024\.csv
   - property: load_type
@@ -559,7 +559,7 @@ schema:
     a extração leu tudo.'
   customProperties:
   - property: path
-    value: snh/staging/portarias/rural_portaria_autorizacao_conferencia/*.parquet
+    value: snh/staging/portarias/rural_portaria_autorizacao_conferencia/load_id=*/*.parquet
   - property: file_pattern
     value: rural_portaria_autorizacao_conferencia\.csv
   - property: load_type
@@ -600,7 +600,7 @@ schema:
     da 927/2025).
   customProperties:
   - property: path
-    value: snh/staging/portarias/fds_portaria_selecao_698_2026/*.parquet
+    value: snh/staging/portarias/fds_portaria_selecao_698_2026/load_id=*/*.parquet
   - property: file_pattern
     value: .+\.csv
   - property: load_type
@@ -629,7 +629,7 @@ schema:
     mantida pela equipe do FAR. Uma linha por APF.
   customProperties:
   - property: path
-    value: snh/staging/portarias/far_portaria_apf/*.parquet
+    value: snh/staging/portarias/far_portaria_apf/load_id=*/*.parquet
   - property: file_pattern
     value: far_portaria_apf\.csv
   - property: load_type

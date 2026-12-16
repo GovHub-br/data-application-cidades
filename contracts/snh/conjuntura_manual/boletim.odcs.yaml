@@ -24,7 +24,7 @@ schema:
     física do MCMV por faixa e valor médio do imóvel financiado pelo FGTS.'
   customProperties:
   - property: path
-    value: snh/staging/conjuntura_manual/dados_mensais/*.parquet
+    value: snh/staging/conjuntura_manual/dados_mensais/load_id=*/*.parquet
   - property: file_pattern
     value: dados_mensais\.csv
   - property: load_type
@@ -403,7 +403,7 @@ schema:
     balanço das construtoras, ocupados da PNAD, INCC, ticket médio e financiamentos habitacionais.'
   customProperties:
   - property: path
-    value: snh/staging/conjuntura_manual/dados_trimestrais/*.parquet
+    value: snh/staging/conjuntura_manual/dados_trimestrais/load_id=*/*.parquet
   - property: file_pattern
     value: dados_trimestrais\.csv
   - property: load_type
@@ -692,7 +692,7 @@ schema:
     Pacaembu e Plano & Plano, em unidades e em valor geral de vendas.
   customProperties:
   - property: path
-    value: snh/staging/conjuntura_manual/empresas_balanco_lancamentos_vendas/*.parquet
+    value: snh/staging/conjuntura_manual/empresas_balanco_lancamentos_vendas/load_id=*/*.parquet
   - property: file_pattern
     value: empresas_balanco_lancamentos_vendas\.csv
   - property: load_type
@@ -733,7 +733,7 @@ schema:
     mês e em doze meses, no total e na Faixa 1.
   customProperties:
   - property: path
-    value: snh/staging/conjuntura_manual/fgts_valor_medio_imoveis/*.parquet
+    value: snh/staging/conjuntura_manual/fgts_valor_medio_imoveis/load_id=*/*.parquet
   - property: file_pattern
     value: fgts_valor_medio_imoveis\.csv
   - property: load_type
@@ -770,7 +770,7 @@ schema:
     habitacionais e em valor, com a captação líquida da caderneta de poupança.
   customProperties:
   - property: path
-    value: snh/staging/conjuntura_manual/sbpe_financiamentos_aquisicao_bancos/*.parquet
+    value: snh/staging/conjuntura_manual/sbpe_financiamentos_aquisicao_bancos/load_id=*/*.parquet
   - property: file_pattern
     value: sbpe_financiamentos_aquisicao_bancos\.csv
   - property: load_type
@@ -857,7 +857,7 @@ schema:
     Brasileira da Indústria da Construção.
   customProperties:
   - property: path
-    value: snh/staging/conjuntura_manual/cbic_lancamentos_vendas/*.parquet
+    value: snh/staging/conjuntura_manual/cbic_lancamentos_vendas/load_id=*/*.parquet
   - property: file_pattern
     value: cbic_lancamentos_vendas\.csv
   - property: load_type
@@ -954,7 +954,7 @@ schema:
     rótulo da linha, coluna, valor impresso e tolerância aceita na comparação.'
   customProperties:
   - property: path
-    value: snh/staging/conjuntura_manual/boletim_gabarito/*.parquet
+    value: snh/staging/conjuntura_manual/boletim_gabarito/load_id=*/*.parquet
   - property: file_pattern
     value: boletim_gabarito\.csv
   - property: load_type

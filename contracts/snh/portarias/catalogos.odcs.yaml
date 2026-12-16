@@ -24,7 +24,7 @@ schema:
     papel no ciclo e se o anexo já foi extraído.'
   customProperties:
   - property: path
-    value: snh/staging/portarias/portarias_selecao_rural/*.parquet
+    value: snh/staging/portarias/portarias_selecao_rural/load_id=*/*.parquet
   - property: file_pattern
     value: portarias_selecao_rural\.csv
   - property: load_type
@@ -61,7 +61,7 @@ schema:
     própria. Uma linha por proposta; pode vir vazia.
   customProperties:
   - property: path
-    value: snh/staging/portarias/selecao_portarias_rural/*.parquet
+    value: snh/staging/portarias/selecao_portarias_rural/load_id=*/*.parquet
   - property: file_pattern
     value: selecao_portarias_rural\.csv
   - property: load_type
@@ -100,7 +100,7 @@ schema:
     e se o ato publica lista de propostas. Uma linha por ato.'
   customProperties:
   - property: path
-    value: snh/staging/portarias/portarias_fnhis_sub50/*.parquet
+    value: snh/staging/portarias/portarias_fnhis_sub50/load_id=*/*.parquet
   - property: file_pattern
     value: portarias_fnhis_sub50\.csv
   - property: load_type
@@ -139,7 +139,7 @@ schema:
     o ato publica lista de propostas. Uma linha por ato.'
   customProperties:
   - property: path
-    value: snh/staging/portarias/portarias_pro_moradia/*.parquet
+    value: snh/staging/portarias/portarias_pro_moradia/load_id=*/*.parquet
   - property: file_pattern
     value: portarias_pro_moradia\.csv
   - property: load_type
@@ -178,7 +178,7 @@ schema:
     de transição e se a régua de marcos já foi transcrita. Uma linha por portaria.'
   customProperties:
   - property: path
-    value: snh/staging/portarias/ts_portarias/*.parquet
+    value: snh/staging/portarias/ts_portarias/load_id=*/*.parquet
   - property: file_pattern
     value: ts_portarias\.csv
   - property: load_type
@@ -223,7 +223,7 @@ schema:
     FDS e Rural). Uma linha por marco e linha do programa.
   customProperties:
   - property: path
-    value: snh/staging/portarias/ts_marcos_portaria_464_2018/*.parquet
+    value: snh/staging/portarias/ts_marcos_portaria_464_2018/load_id=*/*.parquet
   - property: file_pattern
     value: ts_marcos_portaria_464_2018\.csv
   - property: load_type
@@ -262,7 +262,7 @@ schema:
     Sub-50 e Pró-Moradia). Uma linha por marco e linha do programa.
   customProperties:
   - property: path
-    value: snh/staging/portarias/ts_marcos_portaria_75_2025/*.parquet
+    value: snh/staging/portarias/ts_marcos_portaria_75_2025/load_id=*/*.parquet
   - property: file_pattern
     value: ts_marcos_portaria_75_2025\.csv
   - property: load_type

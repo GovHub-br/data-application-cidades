@@ -37,10 +37,11 @@ class Dataset:
 
     @property
     def folder(self) -> str:
-        """Folder of the dataset below snh/raw/ and snh/staging/ (a glob)."""
-        return (
-            str(Path(self.path).parent).removeprefix(STAGING_PREFIX.rstrip("/")).strip("/") or "*"
-        )
+        """Folder of the dataset below snh/raw/ and snh/staging/ (a glob), without the load
+        folder: a path that covers every load (`<table>/load_id=*/*.parquet`, what dbt reads)
+        matches the raw key as `_split` leaves it."""
+        parent = re.sub(r"/load_id=[^/]*", "", str(Path(self.path).parent))
+        return parent.removeprefix(STAGING_PREFIX.rstrip("/")).strip("/") or "*"
 
     @property
     def access_table(self) -> Optional[str]:

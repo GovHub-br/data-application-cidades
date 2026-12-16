@@ -22,7 +22,7 @@ schema:
     e o arquivo de acompanhamento de onde a fase saiu. Uma linha por APF.
   customProperties:
   - property: path
-    value: snh/staging/entidades_fds/seed_apf_fase_fds/*.parquet
+    value: snh/staging/entidades_fds/seed_apf_fase_fds/load_id=*/*.parquet
   - property: file_pattern
     value: seed_apf_fase_fds\.csv
   - property: load_type
@@ -49,7 +49,7 @@ schema:
     corrigida, as datas do movimento e da correção e o arquivo de origem. Uma linha por correção.
   customProperties:
   - property: path
-    value: snh/staging/entidades_fds/seed_correcao_fase_projeto/*.parquet
+    value: snh/staging/entidades_fds/seed_correcao_fase_projeto/load_id=*/*.parquet
   - property: file_pattern
     value: seed_correcao_fase_projeto\.csv
   - property: load_type

@@ -20,7 +20,7 @@ sources:
       alterada, incluída, excluída). Fonte: PDF publicado em gov.br/cidades; extração automática do PDF.
       Data de referência: 18/11/2025. Cobertura: 2.110 linhas, 75.230 UH.'
     meta:
-      caminho: snh/staging/portarias/rural_portaria_selecao_354_2024/*.parquet
+      caminho: snh/staging/portarias/rural_portaria_selecao_354_2024/load_id=*/*.parquet
       file_pattern: .+\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -44,7 +44,7 @@ sources:
       Fonte: PDF publicado em gov.br/cidades; extração automática. Cobertura: 1.217 linhas, 50.000 UH
       (bate com a meta do Anexo I).'
     meta:
-      caminho: snh/staging/portarias/rural_portaria_selecao_697_2026/*.parquet
+      caminho: snh/staging/portarias/rural_portaria_selecao_697_2026/load_id=*/*.parquet
       file_pattern: .+\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -67,7 +67,7 @@ sources:
       Seleção 2023 autorizadas a contratar. Uma linha por proposta. Fonte: PDF SEI_MIDR5372571 (gov.br/cidades);
       extração automática por tabela. Cobertura: 263 propostas, 11.203 UH.'
     meta:
-      caminho: snh/staging/portarias/rural_portaria_autorizacao_1133_2024/*.parquet
+      caminho: snh/staging/portarias/rural_portaria_autorizacao_1133_2024/load_id=*/*.parquet
       file_pattern: rural_portaria_autorizacao_1133_2024\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -92,7 +92,7 @@ sources:
     description: 'Anexo da Portaria MCID nº 1.346/2024, de 26/11/2024 (versão compilada, SEI_MIDR5467838):
       propostas da Seleção 2023 autorizadas a contratar. Cobertura: 61 propostas, 2.448 UH.'
     meta:
-      caminho: snh/staging/portarias/rural_portaria_autorizacao_1346_2024/*.parquet
+      caminho: snh/staging/portarias/rural_portaria_autorizacao_1346_2024/load_id=*/*.parquet
       file_pattern: rural_portaria_autorizacao_1346_2024\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -117,7 +117,7 @@ sources:
     description: 'Anexo da Portaria MCID nº 1.386/2024, de 11/12/2024 (versão compilada, SEI_MIDR5500334):
       propostas da Seleção 2023 autorizadas a contratar. Cobertura: 103 propostas, 4.252 UH.'
     meta:
-      caminho: snh/staging/portarias/rural_portaria_autorizacao_1386_2024/*.parquet
+      caminho: snh/staging/portarias/rural_portaria_autorizacao_1386_2024/load_id=*/*.parquet
       file_pattern: rural_portaria_autorizacao_1386_2024\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -142,7 +142,7 @@ sources:
     description: 'Anexo da Portaria MCID nº 278/2025, de 21/03/2025 (versão compilada, SEI_MIDR5705925):
       propostas da Seleção 2023 autorizadas a contratar. Cobertura: 9 propostas, 289 UH.'
     meta:
-      caminho: snh/staging/portarias/rural_portaria_autorizacao_278_2025/*.parquet
+      caminho: snh/staging/portarias/rural_portaria_autorizacao_278_2025/load_id=*/*.parquet
       file_pattern: rural_portaria_autorizacao_278_2025\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -168,7 +168,7 @@ sources:
       propostas da Seleção 2023 autorizadas a contratar. Cobertura: 203 propostas, 7.639 UH, todas no
       anexo da 354/2024.'
     meta:
-      caminho: snh/staging/portarias/rural_portaria_autorizacao_562_2025/*.parquet
+      caminho: snh/staging/portarias/rural_portaria_autorizacao_562_2025/load_id=*/*.parquet
       file_pattern: rural_portaria_autorizacao_562_2025\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -194,7 +194,7 @@ sources:
       autorizadas a contratar. Cobertura: 13 propostas, 650 UH, todas no Anexo II da 697/2026 com as mesmas
       UH.'
     meta:
-      caminho: snh/staging/portarias/rural_portaria_autorizacao_1362_2026/*.parquet
+      caminho: snh/staging/portarias/rural_portaria_autorizacao_1362_2026/load_id=*/*.parquet
       file_pattern: rural_portaria_autorizacao_1362_2026\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -220,7 +220,7 @@ sources:
       autorizadas a contratar. Cobertura: 15 propostas, 716 UH, todas no Anexo II da 697/2026 com as mesmas
       UH.'
     meta:
-      caminho: snh/staging/portarias/rural_portaria_autorizacao_1449_2026/*.parquet
+      caminho: snh/staging/portarias/rural_portaria_autorizacao_1449_2026/load_id=*/*.parquet
       file_pattern: rural_portaria_autorizacao_1449_2026\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -248,7 +248,7 @@ sources:
       propostas, 56 UH). Ao contrário do anexo original da 173/2024, traz a APF de cada proposta. Extraído
       do texto do PDF; os três totais conferem.'
     meta:
-      caminho: snh/staging/portarias/rural_portaria_enquadramento_1207_2025/*.parquet
+      caminho: snh/staging/portarias/rural_portaria_enquadramento_1207_2025/load_id=*/*.parquet
       file_pattern: rural_portaria_enquadramento_1207_2025\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -274,7 +274,7 @@ sources:
       a tabela foi transcrita da imagem e conferida pelo total do anexo (55 propostas, 600 UH). O identificador
       da proposta é numérico (7 dígitos), não UUID.'
     meta:
-      caminho: snh/staging/portarias/rural_portaria_enquadramento_173_2024/*.parquet
+      caminho: snh/staging/portarias/rural_portaria_enquadramento_173_2024/load_id=*/*.parquet
       file_pattern: rural_portaria_enquadramento_173_2024\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -299,7 +299,7 @@ sources:
       portaria, com propostas e UH lidas e o total declarado no PDF (quando houver). Serve para checar
       se a extração leu tudo.'
     meta:
-      caminho: snh/staging/portarias/rural_portaria_autorizacao_conferencia/*.parquet
+      caminho: snh/staging/portarias/rural_portaria_autorizacao_conferencia/load_id=*/*.parquet
       file_pattern: rural_portaria_autorizacao_conferencia\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -320,7 +320,7 @@ sources:
     description: Anexo da Portaria MCID 698/2026 (propostas selecionadas do MCMV-Entidades/FDS, seleção
       da 927/2025).
     meta:
-      caminho: snh/staging/portarias/fds_portaria_selecao_698_2026/*.parquet
+      caminho: snh/staging/portarias/fds_portaria_selecao_698_2026/load_id=*/*.parquet
       file_pattern: .+\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -335,7 +335,7 @@ sources:
     description: Portaria de seleção de cada APF do MCMV-FAR (727/2023, 704/2024, 47/2025, 488/2025),
       mantida pela equipe do FAR. Uma linha por APF.
     meta:
-      caminho: snh/staging/portarias/far_portaria_apf/*.parquet
+      caminho: snh/staging/portarias/far_portaria_apf/load_id=*/*.parquet
       file_pattern: far_portaria_apf\.csv
       load_type: full
       dag: dados_estaticos_dag

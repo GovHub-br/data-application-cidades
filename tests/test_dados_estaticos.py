@@ -101,6 +101,22 @@ def test_contratos_dos_dados_estaticos_casam_com_o_raw():
         assert contract.match(chave(grupo, tabela), datasets) == d
 
 
+def test_o_source_dos_dados_estaticos_cobre_todas_as_cargas():
+    """Sem `load_id=*/`, o `fonte_lake` não acharia arquivo (o `*` não atravessa pastas) e o
+    model cairia em FONTE AUSENTE; a prata escolhe a carga com `ultima_carga()`."""
+    meus = [d for d in contract.load() if d.dag == estaticos.DAG_ID]
+    assert len(meus) == 33
+    for d in meus:
+        assert d.path == f"snh/staging/{d.folder}/load_id=*/*.parquet", d.path
+
+
+def test_a_pasta_da_carga_nao_conta_para_casar_com_o_contrato():
+    com = ds("snh/staging/portarias/nova/load_id=*/*.parquet", pattern=r"nova\.csv")
+    sem = ds("snh/staging/portarias/nova/*.parquet", pattern=r"nova\.csv")
+    assert com.folder == sem.folder == "portarias/nova"
+    assert contract.match(chave("portarias", "nova"), [com]) is com
+
+
 @pytest.mark.parametrize(
     "tabela, arquivo",
     [
@@ -185,15 +201,33 @@ def test_uma_carga_com_erro_nao_para_as_outras_e_falha_o_resumo(script, monkeypa
     s3.objects |= {boa: (b"", {}), ruim: (b"", {})}
     datasets = [NOVA, ds("snh/staging/portarias/ruim/*.parquet", pattern=r"ruim\.csv")]
 
-    def converter(lake, hook, bucket, key, *args):
-        if key == ruim:
+    def converter(lake, hook, bucket, item, *args):
+        if item["key"] == ruim:
             raise ConnectionError("caiu a VPN")
-        return [{"raw_key": key, "status": "converted", "structural": "approved"}]
+        return [{"raw_key": item["key"], "status": "converted", "structural": "approved"}]
 
     monkeypatch.setattr(script.estaticos, "converter", converter)
     body, failed = script.executar(None, s3, "b", [], [], True, datasets, "r1")
     assert failed and "approved: 1" in body
     assert f"{ruim} ConnectionError: caiu a VPN" in body
+
+
+def test_listar_le_o_controle_uma_vez_e_leva_as_linhas_anteriores_no_item(monkeypatch):
+    """Relido em cada `transform`, o controle virava uma rajada de GETs (429 no mcid)."""
+    from plugins.datalake import tasks
+
+    s3 = FakeS3()
+    velha, nova = chave("portarias", "nova", "20261101T000000Z"), chave("portarias", "nova")
+    s3.objects |= {velha: (b"", {}), nova: (b"", {})}
+    base = {f: None for f in tasks.STAGING_FIELDS} | {"execution_id": "r0", "column_map": {}}
+    tasks.record(s3, "b", [base | {"raw_key": velha, "status": "converted", "n_linhas": 7}])
+    leituras = []
+    ler = estaticos.read_rows
+    monkeypatch.setattr(estaticos, "read_rows", lambda *a: leituras.append(a) or ler(*a))
+
+    listed, itens = estaticos.listar(s3, "b", [], [], [NOVA])
+    assert listed == {"keys": [nova], "errors": []} and len(leituras) == 1
+    assert itens == [{"key": nova, "previous_rows": 7}]
 
 
 def test_hook_do_script_pagina_a_listagem_e_grava_bytes(script):

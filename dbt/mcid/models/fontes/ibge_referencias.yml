@@ -16,7 +16,7 @@ sources:
   - name: api_ibge_uf
     description: Uma linha por unidade da federação, com sigla, nome e a região a que pertence.
     meta:
-      caminho: snh/staging/ibge/api_ibge_uf/*.parquet
+      caminho: snh/staging/ibge/api_ibge_uf/load_id=*/*.parquet
       file_pattern: api_ibge_uf\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -30,7 +30,7 @@ sources:
   - name: ibge_municipio
     description: Uma linha por município, com o código IBGE de 7 dígitos, o nome oficial e a UF.
     meta:
-      caminho: snh/staging/ibge/ibge_municipio/*.parquet
+      caminho: snh/staging/ibge/ibge_municipio/load_id=*/*.parquet
       file_pattern: ibge_municipio\.csv
       load_type: full
       dag: dados_estaticos_dag
@@ -42,7 +42,7 @@ sources:
     description: Uma linha por município, com o código IBGE, o nome, a UF e a latitude e a longitude do
       centro geográfico do município.
     meta:
-      caminho: snh/staging/ibge/ibge_municipio_centroide/*.parquet
+      caminho: snh/staging/ibge/ibge_municipio_centroide/load_id=*/*.parquet
       file_pattern: ibge_municipio_centroide\.csv
       load_type: full
       dag: dados_estaticos_dag

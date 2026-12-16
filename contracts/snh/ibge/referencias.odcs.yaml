@@ -22,7 +22,7 @@ schema:
   description: Uma linha por unidade da federação, com sigla, nome e a região a que pertence.
   customProperties:
   - property: path
-    value: snh/staging/ibge/api_ibge_uf/*.parquet
+    value: snh/staging/ibge/api_ibge_uf/load_id=*/*.parquet
   - property: file_pattern
     value: api_ibge_uf\.csv
   - property: load_type
@@ -50,7 +50,7 @@ schema:
   description: Uma linha por município, com o código IBGE de 7 dígitos, o nome oficial e a UF.
   customProperties:
   - property: path
-    value: snh/staging/ibge/ibge_municipio/*.parquet
+    value: snh/staging/ibge/ibge_municipio/load_id=*/*.parquet
   - property: file_pattern
     value: ibge_municipio\.csv
   - property: load_type
@@ -73,7 +73,7 @@ schema:
     centro geográfico do município.
   customProperties:
   - property: path
-    value: snh/staging/ibge/ibge_municipio_centroide/*.parquet
+    value: snh/staging/ibge/ibge_municipio_centroide/load_id=*/*.parquet
   - property: file_pattern
     value: ibge_municipio_centroide\.csv
   - property: load_type
