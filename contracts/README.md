@@ -56,3 +56,4 @@ Dado sem DAG de fonte (a planilha do boletim, os anexos de portarias, as tabelas
 - Quando o nome do arquivo muda a cada versão (a portaria compilada traz a data no nome), o `file_pattern` aceita qualquer arquivo da pasta da tabela (`.+\.csv`).
 - Edição nova: subir o arquivo numa pasta `load_id=` nova e disparar a DAG (o parâmetro `grupos` limita a um grupo). A carga anterior fica no raw e na staging, e o dbt lê a mais nova.
 - Uma carga convertida (mesmo a marcada `divergent`) não volta a ser convertida sozinha: para refazer, passe a chave no parâmetro `chaves`.
+- Sem o Airflow, `scripts/estaticos_para_staging.py` faz o mesmo, com as mesmas funções e o mesmo controle: o que um converte, o outro não converte de novo. Sem `--apply` é o ensaio (o `dry_run` da DAG), e `--grupos` e `--chaves` são os parâmetros dela. As credenciais do lake vêm de um arquivo passado ao uv: `uv run --env-file .env python scripts/estaticos_para_staging.py --apply`.

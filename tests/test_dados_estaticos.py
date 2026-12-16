@@ -1,18 +1,22 @@
 """Dados estáticos postos à mão no raw e a `dados_estaticos_dag` que os converte."""
 
 import re
+from pathlib import Path
 
 import pytest
 
 from plugins.datalake import contract, estaticos
+from tests.conftest import fresh_import
+from tests.test_api_ingestion_fgv import FakeS3
 
 LOAD = "20261211T120000Z"
 
 
-def ds(path, dag=estaticos.DAG_ID, pattern=r".+\.csv"):
+def ds(path, dag=estaticos.DAG_ID, pattern=r".+\.csv", columns=()):
     return contract.Dataset(
-        source="s", name="x", path=path, file_pattern=re.compile(pattern), dag=dag
-    )
+        source="s", name="x", path=path, file_pattern=re.compile(pattern), dag=dag,
+        columns=columns,
+    )  # fmt: skip
 
 
 DATASETS = [
@@ -119,3 +123,100 @@ def test_a_pasta_ibge_continua_da_api_e_a_copia_fica_sem_contrato():
     assert da_api is not None and da_api.dag != estaticos.DAG_ID
     copia = f"snh/raw/ibge/sinapi_copia_postgres/load_id={LOAD}/sinapi_copia_postgres.csv"
     assert contract.match(copia, datasets) is None
+
+
+# a conversão (estaticos.listar/converter/relatorio), pela DAG e pelo script
+
+
+class LakeFake:
+    """O que a conversão chama do ClienteS3, sobre os objetos do FakeS3 do controle."""
+
+    def __init__(self, s3, tmp_path):
+        self.s3, self.tmp = s3, tmp_path
+
+    def sample_bytes(self, key, n=65536, inicio=0):
+        return self.s3.objects[key][0][inicio : inicio + n]
+
+    def baixar_para_tempfile(self, key, suffix="", tmpdir=None, etag=None):
+        path = self.tmp / f"baixado{suffix}"
+        path.write_bytes(self.s3.objects[key][0])
+        return str(path)
+
+    def upload_arquivo(self, path, key):
+        self.s3.objects[key] = (Path(path).read_bytes(), {})
+        return key
+
+
+@pytest.fixture
+def script(monkeypatch, tmp_path):
+    fresh_import(monkeypatch, "conversao.processamento", "conversao", LAKE_TMPDIR=str(tmp_path))
+    return fresh_import(monkeypatch, "scripts.estaticos_para_staging", "plugins", "scripts")
+
+
+NOVA = ds("snh/staging/portarias/nova/*.parquet", pattern=r"nova\.csv", columns=("a", "b"))
+
+
+def test_ensaio_depois_carga_e_a_seguinte_nao_converte_de_novo(script, tmp_path):
+    s3 = FakeS3()
+    key = chave("portarias", "nova")
+    s3.objects[key] = (b"A;B\n1;2\n", {})
+    lake = LakeFake(s3, tmp_path)
+
+    def rodar(aplicar):
+        return script.executar(lake, s3, "b", [], [], aplicar, [NOVA], "r1")
+
+    body, failed = rodar(False)
+    assert not failed and "Cargas do raw a converter: 1" in body and "approved: 1" in body
+    assert [k for k in s3.objects if k.startswith("snh/staging")] == [
+        f"snh/staging_dryrun/portarias/nova/load_id={LOAD}/nova.parquet"
+    ]
+    assert not s3.list_keys("b", "snh/_controle/")  # o ensaio não marca nada como feito
+
+    body, failed = rodar(True)
+    assert not failed and "approved: 1" in body
+    assert f"snh/staging/portarias/nova/load_id={LOAD}/nova.parquet" in s3.objects
+    assert s3.list_keys("b", "snh/_controle/staging_log/")
+    assert rodar(True) is None  # nada novo: a DAG pula, o script avisa e sai com 0
+
+
+def test_uma_carga_com_erro_nao_para_as_outras_e_falha_o_resumo(script, monkeypatch):
+    s3 = FakeS3()
+    boa, ruim = chave("portarias", "nova"), chave("portarias", "ruim")
+    s3.objects |= {boa: (b"", {}), ruim: (b"", {})}
+    datasets = [NOVA, ds("snh/staging/portarias/ruim/*.parquet", pattern=r"ruim\.csv")]
+
+    def converter(lake, hook, bucket, key, *args):
+        if key == ruim:
+            raise ConnectionError("caiu a VPN")
+        return [{"raw_key": key, "status": "converted", "structural": "approved"}]
+
+    monkeypatch.setattr(script.estaticos, "converter", converter)
+    body, failed = script.executar(None, s3, "b", [], [], True, datasets, "r1")
+    assert failed and "approved: 1" in body
+    assert f"{ruim} ConnectionError: caiu a VPN" in body
+
+
+def test_hook_do_script_pagina_a_listagem_e_grava_bytes(script):
+    class Cliente:
+        put = {}
+
+        def get_paginator(self, nome):
+            assert nome == "list_objects_v2"
+            paginas = [{"Contents": [{"Key": "a"}]}, {}, {"Contents": [{"Key": "b"}]}]
+            return type("P", (), {"paginate": lambda self, Bucket, Prefix: paginas})()
+
+        def put_object(self, Bucket, Key, Body):
+            self.put[Key] = Body
+
+    hook = script.Hook(Cliente())
+    assert hook.list_keys("b", "p/") == ["a", "b"]
+    hook.load_bytes(b"x", "k", "b", replace=True)
+    assert Cliente.put == {"k": b"x"}
+
+
+def test_relatorio_sem_nada_novo_e_none_e_task_perdida_falha():
+    assert estaticos.relatorio({"keys": [], "errors": []}, []) is None
+    _, failed, _ = estaticos.relatorio({"keys": ["k1", "k2"], "errors": []}, [[]])
+    assert failed  # k2 ficou sem resultado (a task do Airflow falhou)
+    body, failed, _ = estaticos.relatorio({"keys": [], "errors": ["grupo x: erro"]}, [])
+    assert failed and "grupo x: erro" in body

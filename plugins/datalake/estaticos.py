@@ -3,7 +3,8 @@
 Dado estático não tem DAG de fonte (a planilha do boletim, os anexos de portarias): quem
 entrega sobe o arquivo em `snh/raw/<grupo>/<tabela>/load_id=<UTC>/`, uma pasta por entrega,
 e nada mais o levaria à staging. A DAG lista o raw dos grupos, pula o que já terminou e chama
-o mesmo `transform` das outras DAGs, com o contrato.
+o mesmo `transform` das outras DAGs, com o contrato. O `scripts/estaticos_para_staging.py`
+faz o mesmo fora do Airflow, com estas funções e o mesmo controle.
 
 O grupo é a primeira pasta do dado no raw, e os grupos são os dos contratos cujo `dag` é esta
 DAG: um grupo novo nasce de um contrato novo, sem mexer aqui. Dentro do grupo, a DAG só pega o
@@ -13,10 +14,14 @@ contrato (uma cópia guardada, por exemplo) fica no raw.
 
 from __future__ import annotations
 
-from typing import Iterable
+import logging
+from typing import Callable, Iterable, Optional
 
 from plugins.datalake import contract
 from plugins.datalake.keys import RAW_PREFIX, load_id_of
+from plugins.datalake.tasks import CONTROL_PREFIX, read_rows, record, summary, transform
+
+log = logging.getLogger(__name__)
 
 DAG_ID = "dados_estaticos_dag"
 
@@ -85,3 +90,65 @@ def pendentes(
     candidatas = {c for c in chaves if no_grupo(c)}
     minhas = {c for c in candidatas if da_dag(c)}
     return sorted(minhas - feitas), [], len(candidatas - minhas)
+
+
+def listar(hook, bucket: str, pedidos: Iterable[str], forcadas: Iterable[str], datasets) -> dict:
+    """O que converter, {"keys": [...], "errors": [...]}, para o `converter` e o `relatorio`.
+
+    `pedidos` e `forcadas` são os parâmetros `grupos` e `chaves`; grupo sem contrato desta
+    DAG levanta ValueError. O controle é o mesmo das outras DAGs, lido sempre do lake de
+    verdade: o ensaio não grava nele, então não marca nada como feito.
+    """
+    escolhidos = escolher(pedidos, datasets)
+    chaves = [c for g in escolhidos for c in hook.list_keys(bucket, f"{RAW_PREFIX}{g}/") or []]
+    feitas = finalizadas(read_rows(hook, bucket, CONTROL_PREFIX))
+    keys, errors, de_fora = pendentes(chaves, escolhidos, feitas, datasets, forcadas)
+    log.info(
+        "grupos %s: %d chave(s) no raw, %d sem contrato desta DAG, %d a converter",
+        escolhidos,
+        len(chaves),
+        de_fora,
+        len(keys),
+    )
+    return {"keys": keys, "errors": errors}
+
+
+def converter(
+    lake,
+    hook,
+    bucket: str,
+    key: str,
+    execution_id: str,
+    aplicar: bool,
+    datasets: list,
+    anterior: Callable,
+) -> list[dict]:
+    """Uma carga do raw na staging; com `aplicar`, o resultado vai para o controle.
+
+    `lake` é o que a conversão lê e grava (o `Lake` da DAG, o ClienteS3 do script), `hook` o
+    do controle, `anterior` o `previous_rows`. Sem `aplicar`, a staging vai para
+    snh/staging_dryrun/. Devolve de cada parquet só o que o `relatorio` usa.
+    """
+    recs = transform(lake, key, execution_id, aplicar, datasets, anterior)
+    if aplicar:
+        record(hook, bucket, recs)
+    return [
+        {k: r.get(k) for k in ("raw_key", "status", "structural", "error_message")} for r in recs
+    ]
+
+
+def relatorio(listed: dict, convertidas: list) -> Optional[tuple[str, bool, bool]]:
+    """(texto, se falhou, se merece um olhar) do resumo; None quando não havia nada novo.
+
+    `convertidas` tem uma lista por carga convertida: a carga que falhou sem resultado conta
+    como perdida e falha o resumo.
+    """
+    convertidas = list(convertidas or [])
+    records = [rec for recs in convertidas for rec in recs]
+    if not records and not any(listed.values()):
+        return None
+    body, failed, notable = summary(listed, records, len(listed["keys"]) - len(convertidas))
+    # o `summary` fala de arquivos pousados (as outras DAGs baixam e pousam); aqui o arquivo já
+    # estava no raw, e o número é o de cargas que a DAG pegou para converter
+    body = body.replace("Arquivos pousados em raw", "Cargas do raw a converter", 1)
+    return body, failed, notable
