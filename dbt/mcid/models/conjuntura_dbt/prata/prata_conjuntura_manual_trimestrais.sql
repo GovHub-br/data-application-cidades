@@ -1,8 +1,9 @@
 {{ config(materialized='table') }}
 
 -- Prata do conjuntura: TODOS os dados manuais TRIMESTRAIS do boletim,
--- da planilha oficial (boletim.xlsx, aba "Dados Trimestrais"), carregada em
--- bronze.bronze_manual_dados_trimestrais. Cobre PIB %, CBIC, balanço das empresas,
+-- da planilha oficial (boletim.xlsx, aba "Dados Trimestrais"), que chega ao lake
+-- como dado estático (bronze_manual_dados_trimestrais), lida com os tipos do contrato
+-- por `tipado()`. Cobre PIB %, CBIC, balanço das empresas,
 -- ocupados PNAD, INCC trimestral, ticket médio e financiamentos habitacionais.
 -- A camada ouro seleciona as séries por seção do boletim.
 -- `unnamed_115` e `unnamed_116` são colunas residuais da importação da
@@ -15,9 +16,8 @@
 -- 2026-08-30: as 19 linhas casam com '^[1-4]T[0-9]{4}$'.
 select
     {{ dimensao_temporal_do_periodo('periodo') }},
-    {{ colunas_exceto(source('conjuntura_manual', 'bronze_manual_dados_trimestrais').schema,
-                      'bronze_manual_dados_trimestrais',
-                      ['unnamed_115', 'unnamed_116',
-                       'ano', 'trimestre', 'periodo']) }}
-from {{ source('conjuntura_manual', 'bronze_manual_dados_trimestrais') }}
+    {{ colunas_tipadas(ref('bronze_manual_dados_trimestrais'),
+                       excluir=['unnamed_115', 'unnamed_116',
+                                'ano', 'trimestre', 'periodo']) }}
+from {{ tipado(ref('bronze_manual_dados_trimestrais')) }} as b
 where periodo is not null

@@ -34,11 +34,13 @@ schema:
     - bronze_seed_apf_fase_fds
   properties:
   - name: apf
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: fase_empreendimento
     logicalType: string
   - name: apf_ancora
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: nome_empreendimento
     logicalType: string
   - name: arquivo_origem
@@ -61,14 +63,17 @@ schema:
     - bronze_seed_correcao_fase_projeto
   properties:
   - name: apf
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: situacao_anterior
     logicalType: string
   - name: fase_corrigida
     logicalType: string
   - name: dt_movimento
-    logicalType: string
+    logicalType: date
+    physicalType: date
   - name: dt_correcao
-    logicalType: string
+    logicalType: date
+    physicalType: date
   - name: arquivo_origem
     logicalType: string

@@ -1180,7 +1180,7 @@ models:
 
   # ========================================================================
   # FONTE MANUAL COMPLETA — planilha oficial do boletim (boletim.xlsx)
-  # Carregada em bronze.bronze_manual_dados_trimestrais / _dados_mensais.
+  # Lida das bronzes bronze_manual_dados_trimestrais / _dados_mensais (lake).
   # São tabelas largas (todas as variáveis do dicionário); a ouro seleciona
   # as séries por seção. Substituem os manuais soltos anteriores.
   # ========================================================================
@@ -1325,6 +1325,25 @@ models:
       - name: dt_ingest
         description: >
           Momento em que o registro entrou no acervo.
+  - name: prata_conjuntura_cbic_lancamentos_vendas
+    description: >
+      Uma linha por trimestre com os lançamentos e as vendas de imóveis
+      residenciais em unidades, no total, no MCMV e nos demais, por região e
+      com a participação do MCMV em cada região, conforme a Câmara Brasileira
+      da Indústria da Construção.
+    tests:
+      - unique_combinacao:
+          arguments:
+            colunas: ["ano", "trimestre"]
+    columns:
+      - name: ano
+        description: >
+          Ano do trimestre de referência.
+        tests: [not_null]
+      - name: trimestre
+        description: >
+          Número do trimestre de referência, de 1 a 4.
+        tests: [not_null]
   - name: prata_conjuntura_fgts_valor_medio_imoveis
     description: >
       Uma linha por mês com o valor médio dos imóveis financiados pelo FGTS,

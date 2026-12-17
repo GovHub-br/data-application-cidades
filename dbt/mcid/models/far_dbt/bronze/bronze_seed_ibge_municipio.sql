@@ -1,7 +1,6 @@
 {{ config(materialized="table") }}
 
--- Bronze: municípios do IBGE (código, nome e UF), como estão no seed `ibge_municipio`.
--- Sem transformação: a prata lê este bronze, não o seed. Quando o dado for para o lake,
--- muda só a origem deste bronze.
+-- Bronze: municípios do IBGE (código, nome e UF).
+-- Espelho da carga vigente na staging (dado estático), tudo em texto; a prata lê com `tipado()`.
 select *
-from {{ ref("ibge_municipio") }}
+from {{ fonte_lake("ibge_municipio", "ibge_referencias", ultima_carga=true) }}

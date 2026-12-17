@@ -40,7 +40,8 @@ schema:
   - name: portaria_arquivo
     logicalType: string
   - name: pagina
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: uf
     logicalType: string
   - name: municipio
@@ -54,7 +55,8 @@ schema:
   - name: cnpj_eo
     logicalType: string
   - name: qtd_uh
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: situacao
     logicalType: string
   - name: nota_alteracao
@@ -85,7 +87,8 @@ schema:
   - name: portaria_arquivo
     logicalType: string
   - name: pagina
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: uf
     logicalType: string
   - name: municipio
@@ -99,7 +102,8 @@ schema:
   - name: cnpj_eo
     logicalType: string
   - name: qtd_uh
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: situacao
     logicalType: string
   - name: nota_alteracao
@@ -131,9 +135,11 @@ schema:
   - name: numero
     logicalType: string
   - name: ano
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: dt_portaria
-    logicalType: string
+    logicalType: date
+    physicalType: date
   - name: papel
     logicalType: string
   - name: selecao
@@ -141,7 +147,8 @@ schema:
   - name: arquivo
     logicalType: string
   - name: pagina
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: uf
     logicalType: string
   - name: municipio
@@ -155,7 +162,8 @@ schema:
   - name: empreendimento
     logicalType: string
   - name: qt_uh
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: metodo
     logicalType: string
 - name: rural_portaria_autorizacao_1346_2024
@@ -180,9 +188,11 @@ schema:
   - name: numero
     logicalType: string
   - name: ano
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: dt_portaria
-    logicalType: string
+    logicalType: date
+    physicalType: date
   - name: papel
     logicalType: string
   - name: selecao
@@ -190,7 +200,8 @@ schema:
   - name: arquivo
     logicalType: string
   - name: pagina
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: uf
     logicalType: string
   - name: municipio
@@ -204,7 +215,8 @@ schema:
   - name: empreendimento
     logicalType: string
   - name: qt_uh
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: metodo
     logicalType: string
 - name: rural_portaria_autorizacao_1386_2024
@@ -229,9 +241,11 @@ schema:
   - name: numero
     logicalType: string
   - name: ano
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: dt_portaria
-    logicalType: string
+    logicalType: date
+    physicalType: date
   - name: papel
     logicalType: string
   - name: selecao
@@ -239,7 +253,8 @@ schema:
   - name: arquivo
     logicalType: string
   - name: pagina
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: uf
     logicalType: string
   - name: municipio
@@ -253,7 +268,8 @@ schema:
   - name: empreendimento
     logicalType: string
   - name: qt_uh
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: metodo
     logicalType: string
 - name: rural_portaria_autorizacao_278_2025
@@ -278,9 +294,11 @@ schema:
   - name: numero
     logicalType: string
   - name: ano
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: dt_portaria
-    logicalType: string
+    logicalType: date
+    physicalType: date
   - name: papel
     logicalType: string
   - name: selecao
@@ -288,7 +306,8 @@ schema:
   - name: arquivo
     logicalType: string
   - name: pagina
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: uf
     logicalType: string
   - name: municipio
@@ -302,7 +321,8 @@ schema:
   - name: empreendimento
     logicalType: string
   - name: qt_uh
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: metodo
     logicalType: string
 - name: rural_portaria_autorizacao_562_2025
@@ -328,9 +348,11 @@ schema:
   - name: numero
     logicalType: string
   - name: ano
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: dt_portaria
-    logicalType: string
+    logicalType: date
+    physicalType: date
   - name: papel
     logicalType: string
   - name: selecao
@@ -338,7 +360,8 @@ schema:
   - name: arquivo
     logicalType: string
   - name: pagina
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: uf
     logicalType: string
   - name: municipio
@@ -352,7 +375,8 @@ schema:
   - name: empreendimento
     logicalType: string
   - name: qt_uh
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: metodo
     logicalType: string
 - name: rural_portaria_autorizacao_1362_2026
@@ -378,9 +402,11 @@ schema:
   - name: numero
     logicalType: string
   - name: ano
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: dt_portaria
-    logicalType: string
+    logicalType: date
+    physicalType: date
   - name: papel
     logicalType: string
   - name: selecao
@@ -388,7 +414,8 @@ schema:
   - name: arquivo
     logicalType: string
   - name: pagina
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: uf
     logicalType: string
   - name: municipio
@@ -402,7 +429,8 @@ schema:
   - name: empreendimento
     logicalType: string
   - name: qt_uh
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: metodo
     logicalType: string
 - name: rural_portaria_autorizacao_1449_2026
@@ -428,9 +456,11 @@ schema:
   - name: numero
     logicalType: string
   - name: ano
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: dt_portaria
-    logicalType: string
+    logicalType: date
+    physicalType: date
   - name: papel
     logicalType: string
   - name: selecao
@@ -438,7 +468,8 @@ schema:
   - name: arquivo
     logicalType: string
   - name: pagina
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: uf
     logicalType: string
   - name: municipio
@@ -452,7 +483,8 @@ schema:
   - name: empreendimento
     logicalType: string
   - name: qt_uh
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: metodo
     logicalType: string
 - name: rural_portaria_enquadramento_1207_2025
@@ -480,7 +512,8 @@ schema:
   - name: redacao_dada_por
     logicalType: string
   - name: dt_portaria
-    logicalType: string
+    logicalType: date
+    physicalType: date
   - name: papel
     logicalType: string
   - name: selecao
@@ -498,7 +531,8 @@ schema:
   - name: cnpj_eo
     logicalType: string
   - name: qt_uh
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: metodo
     logicalType: string
 - name: rural_portaria_enquadramento_173_2024
@@ -527,9 +561,11 @@ schema:
   - name: numero
     logicalType: string
   - name: ano
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: dt_portaria
-    logicalType: string
+    logicalType: date
+    physicalType: date
   - name: papel
     logicalType: string
   - name: selecao
@@ -537,7 +573,8 @@ schema:
   - name: arquivo
     logicalType: string
   - name: pagina
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: uf
     logicalType: string
   - name: municipio
@@ -549,7 +586,8 @@ schema:
   - name: cnpj_proponente
     logicalType: string
   - name: qt_uh
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: metodo
     logicalType: string
 - name: rural_portaria_autorizacao_conferencia
@@ -575,9 +613,11 @@ schema:
   - name: numero
     logicalType: string
   - name: ano
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: dt_portaria
-    logicalType: string
+    logicalType: date
+    physicalType: date
   - name: papel
     logicalType: string
   - name: selecao
@@ -587,11 +627,14 @@ schema:
   - name: situacao
     logicalType: string
   - name: propostas
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: uh
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: total_uh_declarado
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: alertas
     logicalType: string
 - name: fds_portaria_selecao_698_2026
@@ -622,7 +665,8 @@ schema:
   - name: nome_do_empreendimento
     logicalType: string
   - name: uh
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
 - name: far_portaria_apf
   physicalName: far_portaria_apf
   description: Portaria de seleção de cada APF do MCMV-FAR (727/2023, 704/2024, 47/2025, 488/2025),

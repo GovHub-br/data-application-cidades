@@ -25,185 +25,361 @@ sources:
     columns:
     - name: periodo
     - name: trimestre
+      data_type: double precision
     - name: ano
+      data_type: double precision
     - name: mes
+      data_type: double precision
     - name: emprego_const_saldo
+      data_type: double precision
     - name: emprego_const_saldo_var_mes
+      data_type: double precision
     - name: emprego_const_saldo_var_12_meses
+      data_type: double precision
     - name: emprego_const_estoque
+      data_type: double precision
     - name: emprego_const_estoque_var_mes
+      data_type: double precision
     - name: emprego_const_estoque_var_12_meses
+      data_type: double precision
     - name: caged_const_edificios_saldo
+      data_type: double precision
     - name: caged_const_edificios_saldo_var_mes
+      data_type: double precision
     - name: caged_const_edificios_saldo_var_12_meses
+      data_type: double precision
     - name: caged_const_edificios_estoque
+      data_type: double precision
     - name: caged_const_edificios_estoque_var_mes
+      data_type: double precision
     - name: caged_const_edificios_estoque_var_ano
+      data_type: double precision
     - name: caged_total_saldo
+      data_type: double precision
     - name: caged_total_saldo_var_mes
+      data_type: double precision
     - name: caged_total_saldo_var_12_meses
+      data_type: double precision
     - name: caged_total_estoque
+      data_type: double precision
     - name: caged_total_estoque_var_mes
+      data_type: double precision
     - name: caged_total_estoque_var_12_meses
+      data_type: double precision
     - name: emprego_pnad_const
     - name: emprego_pnad_const_var_mes
+      data_type: double precision
     - name: emprego_pnad_const_var_ano
+      data_type: double precision
     - name: emprego_pnad_total
     - name: emprego_pnad_total_var_mes
+      data_type: double precision
     - name: emprego_pnad_total_var_ano
+      data_type: double precision
     - name: pnad_rendimento_const
     - name: pnad_rendimento_const_var_mes
+      data_type: double precision
     - name: pnad_rendimento_const_var_ano
+      data_type: double precision
     - name: pnad_rendimento_total
     - name: pnad_rendimento_total_var_mes
+      data_type: double precision
     - name: pnad_rendimento_total_ano
+      data_type: double precision
     - name: indice_imob_var_mes
+      data_type: double precision
     - name: indice_imob_var_mes_vs_mes_ano_ant
+      data_type: double precision
     - name: indice_imob_var_acum_ano
+      data_type: double precision
     - name: indice_abramat_var_mes
+      data_type: double precision
     - name: indice_abramat_var_mes_vs_mes_ano_ant
+      data_type: double precision
     - name: indice_abramat_var_acum_ano
+      data_type: double precision
     - name: indice_fipezap_numero_indice_locacao
+      data_type: double precision
     - name: indice_fipezap_locacao_var_mes
+      data_type: double precision
     - name: indice_fipezap_locacao_var_mes_vs_mes_ano_ant
+      data_type: double precision
     - name: indice_fipezap_locacao_acum_ano
+      data_type: double precision
     - name: icst_serie_original_sem_ajuste_sazonal
+      data_type: double precision
     - name: indice_icst_var_mes_serie_original
+      data_type: double precision
     - name: indice_icst_var_mes_vs_mes_ano_ant_serie_original
+      data_type: double precision
     - name: indice_icst_var_acum_ano_serie_original
+      data_type: double precision
     - name: bacen_credito_imob_pib
+      data_type: double precision
     - name: bacen_credito_estoque_sfh
+      data_type: double precision
     - name: bacen_credito_estoque_livre
+      data_type: double precision
     - name: bacen_credito_estoque_fgts
+      data_type: double precision
     - name: bacen_credito_estoque_demais
+      data_type: double precision
     - name: bacen_credito_estoque_total
+      data_type: double precision
     - name: bacen_credito_contratado_sfh
+      data_type: double precision
     - name: bacen_credito_contratado_livre
+      data_type: double precision
     - name: bacen_credito_contratado_fgts
+      data_type: double precision
     - name: bacen_credito_contratado_demais
+      data_type: double precision
     - name: bacen_credito_contratado_total
+      data_type: double precision
     - name: financiamento_pf_uh_total_geral
+      data_type: double precision
     - name: financiamento_pf_valor_total_geral
+      data_type: double precision
     - name: financiamento_pf_uh_total_faixa_1
+      data_type: double precision
     - name: financiamento_pf_valor_total_faixa_1
+      data_type: double precision
     - name: financiamento_pf_uh_total_faixa_2
+      data_type: double precision
     - name: financiamento_pf_valor_total_faixa_2
+      data_type: double precision
     - name: financiamento_pf_uh_total_faixa_3
+      data_type: double precision
     - name: financiamento_pf_valor_total_faixa_3
+      data_type: double precision
     - name: financiamento_pf_uh_faixa_3_sem_fundo_social
+      data_type: double precision
     - name: financiamento_pf_valor_faixa_3_sem_fundo_social
+      data_type: double precision
     - name: financiamento_pf_uh_faixa_3_fundo_social
+      data_type: double precision
     - name: financiamento_pf_valor_faixa_3_fundo_social
+      data_type: double precision
     - name: financiamento_pf_uh_total_classe_media
+      data_type: double precision
     - name: financiamento_pf_valor_total_classe_media
+      data_type: double precision
     - name: financiamento_pf_uh_pro_cotista_geral
+      data_type: double precision
     - name: financiamento_pf_valor_pro_cotista_geral
+      data_type: double precision
     - name: financiamento_pf_uh_pro_cotista_faixa_1
+      data_type: double precision
     - name: financiamento_pf_valor_pro_cotista_faixa_1
+      data_type: double precision
     - name: financiamento_pf_uh_pro_cotista_faixa_2
+      data_type: double precision
     - name: financiamento_pf_valor_pro_cotista_faixa_2
+      data_type: double precision
     - name: financiamento_pf_uh_pro_cotista_faixa_3
+      data_type: double precision
     - name: financiamento_pf_valor_pro_cotista_faixa_3
+      data_type: double precision
     - name: financiamento_pf_uh_pro_cotista_classe_media
+      data_type: double precision
     - name: financiamento_pf_valor_pro_cotista_classe_media
+      data_type: double precision
     - name: financiamento_pf_uh_fora_mcmv_apoio_e_cci
+      data_type: double precision
     - name: financiamento_pf_valor_fora_mcmv_apoio_e_cci
+      data_type: double precision
     - name: abecip_sbpe_fin_uh_const
+      data_type: double precision
     - name: abecip_sbpe_fin_uh_aquisicao
+      data_type: double precision
     - name: abecip_sbpe_fin_uh_total
+      data_type: double precision
     - name: abecip_sbpe_fin_milhoes_const
+      data_type: double precision
     - name: abecip_sbpe_fin_milhoes_aquisicao
+      data_type: double precision
     - name: abecip_sbpe_fin_milhoes_total
+      data_type: double precision
     - name: abecip_sbpe_fin_uh_aq_novos
+      data_type: double precision
     - name: abecip_sbpe_fin_uh_aq_usados
+      data_type: double precision
     - name: abecip_sbpe_fin_milhoes_aq_novos
+      data_type: double precision
     - name: abecip_sbpe_fin_milhoes_aq_usados
+      data_type: double precision
     - name: abecip_sbpe_fin_uh_acum_caixa
+      data_type: double precision
     - name: abecip_sbpe_fin_uh_acum_bradesco
+      data_type: double precision
     - name: abecip_sbpe_fin_uh_acum_itau
+      data_type: double precision
     - name: abecip_sbpe_fin_uh_acum_santander
+      data_type: double precision
     - name: abecip_sbpe_fin_uh_acum_bb
+      data_type: double precision
     - name: abecip_sbpe_fin_uh_acum_total
+      data_type: double precision
     - name: abecip_sbpe_fin_uh_acum_caixa_perc
+      data_type: double precision
     - name: abecip_sbpe_fin_uh_acum_bradesco_perc
+      data_type: double precision
     - name: abecip_sbpe_fin_uh_acum_itau_perc
+      data_type: double precision
     - name: abecip_sbpe_fin_uh_acum_santander_perc
+      data_type: double precision
     - name: abecip_sbpe_fin_uh_acum_bb_perc
+      data_type: double precision
     - name: abecip_sbpe_fin_milhoes_acum_caixa
+      data_type: double precision
     - name: abecip_sbpe_fin_milhoes_acum_bradesco
+      data_type: double precision
     - name: abecip_sbpe_fin_milhoes_acum_itau
+      data_type: double precision
     - name: abecip_sbpe_fin_milhoes_acum_santander
+      data_type: double precision
     - name: abecip_sbpe_fin_milhoes_acum_bb
+      data_type: double precision
     - name: abecip_sbpe_fin_milhoes_acum_total
+      data_type: double precision
     - name: abecip_sbpe_fin_milhoes_acum_caixa_perc
+      data_type: double precision
     - name: abecip_sbpe_fin_milhoes_acum_bradesco_perc
+      data_type: double precision
     - name: abecip_sbpe_fin_milhoes_acum_itau_perc
+      data_type: double precision
     - name: abecip_sbpe_fin_milhoes_acum_santander_perc
+      data_type: double precision
     - name: abecip_sbpe_fin_milhoes_acum_bb_perc
+      data_type: double precision
     - name: abecip_sbpe_captacao_poupanca_milhoes
+      data_type: double precision
     - name: bacen_concessoes_pj_milhoes
+      data_type: double precision
     - name: bacen_concessoes_pf_milhoes
+      data_type: double precision
     - name: bacen_taxa_juros_pj
+      data_type: double precision
     - name: bacen_taxa_juros_pf
+      data_type: double precision
     - name: bacen_inadimplencia_pj
+      data_type: double precision
     - name: bacen_inadimplencia_pf
+      data_type: double precision
     - name: concessoes_pj_mercado
+      data_type: double precision
     - name: concessoes_pj_regulado
+      data_type: bigint
     - name: concessoes_pf_mercado
+      data_type: double precision
     - name: concessoes_pf_regulado
+      data_type: double precision
     - name: precos_sinapi
+      data_type: double precision
     - name: var_sinapi_mes
+      data_type: double precision
     - name: var_sinapi_12m
+      data_type: double precision
     - name: var_sinapi_acum_ano
+      data_type: double precision
     - name: precos_incc_m
+      data_type: double precision
     - name: var_incc_mes
+      data_type: double precision
     - name: var_incc_12m
+      data_type: double precision
     - name: var_incc_acum_ano
+      data_type: double precision
     - name: valor_medio_fgts
+      data_type: double precision
     - name: var_fgts_mes
+      data_type: double precision
     - name: var_fgts_12m
+      data_type: double precision
     - name: var_fgts_acum_ano
+      data_type: double precision
     - name: valor_medio_fgts_f1
+      data_type: double precision
     - name: var_fgts_f1_mes
+      data_type: double precision
     - name: var_fgts_f1_12m
+      data_type: double precision
     - name: var_fgts_f1_acum_ano
+      data_type: double precision
     - name: anbima_estoque_lci
+      data_type: double precision
     - name: anbima_estoque_lca
+      data_type: double precision
     - name: anbima_estoque_cri
+      data_type: double precision
     - name: anbima_estoque_cra
+      data_type: double precision
     - name: anbima_estoque_lig
+      data_type: double precision
     - name: vendas_material_de_construcao_var_mensal_b_f
+      data_type: double precision
     - name: vendas_material_de_construcao_var_mensal
+      data_type: double precision
     - name: vendas_material_de_construcao_var_acum_ano
+      data_type: double precision
     - name: vendas_material_de_construcao_12m
+      data_type: double precision
     - name: variacao_acumulada_no_ano_em_relacao_ao_mesmo_periodo_do_ano
+      data_type: double precision
     - name: variacao_acumulada_em_12_meses_em_relacao_ao_periodo_anterio
+      data_type: double precision
     - name: pim_pf_insumos_tipicos_construcao_nro_indice
+      data_type: double precision
     - name: pim_pf_var_mes
+      data_type: double precision
     - name: pim_pf_var_mes_vs_mesmo_mes_do_ano_anterior
+      data_type: double precision
     - name: pim_pf_var_acum_ano
+      data_type: double precision
     - name: variacao_acumulada_no_ano_em_relacao_ao_mesmo_periodo_do_ano_1
+      data_type: double precision
     - name: variacao_acumulada_em_12_meses_em_relacao_ao_periodo_anterio_1
+      data_type: double precision
     - name: sfh_bi
+      data_type: double precision
     - name: sfh_var_mes
+      data_type: double precision
     - name: sfh_var_12_meses
+      data_type: double precision
     - name: sfh_var_acum_ano
+      data_type: double precision
     - name: fgts_bi
+      data_type: double precision
     - name: fgts_var_mes
+      data_type: double precision
     - name: fgts_var_12_meses
+      data_type: double precision
     - name: fgts_var_acum_ano
+      data_type: double precision
     - name: inadimplencia_sfh
+      data_type: double precision
     - name: sfh_var_mes_1
+      data_type: double precision
     - name: sfh_var_12_meses_1
+      data_type: double precision
     - name: sfh_var_acum_ano_1
+      data_type: double precision
     - name: inadimplencia_fgts
+      data_type: double precision
     - name: sfh_var_mes_2
+      data_type: double precision
     - name: sfh_var_12_meses_2
+      data_type: double precision
     - name: sfh_var_acum_ano_2
+      data_type: double precision
     - name: funding_sbpe
+      data_type: double precision
     - name: funding_fgts
+      data_type: double precision
     - name: abecip_sbpe_fin_uh_acum_demais
+      data_type: double precision
     - name: abecip_sbpe_fin_milhoes_acum_demais
+      data_type: double precision
   - name: dados_trimestrais
     description: 'Série trimestral de indicadores do boletim: variação do PIB, lançamentos e vendas da
       CBIC, balanço das construtoras, ocupados da PNAD, INCC, ticket médio e financiamentos habitacionais.'
@@ -217,12 +393,19 @@ sources:
     - name: trimestre_completo
     - name: trimestre
     - name: ano
+      data_type: double precision
     - name: pib_const_tri_tri_anterior
+      data_type: double precision
     - name: pib_const_tx_acumulada_ano
+      data_type: double precision
     - name: pib_const_tx_acumulada_4_trimestres
+      data_type: double precision
     - name: cbic_lancamentos_total
+      data_type: double precision
     - name: cbic_lancamentos_mcmv
+      data_type: double precision
     - name: lancamentos_demais
+      data_type: double precision
     - name: cbic_lancamentos_total_acumulado_12_meses
     - name: cbic_lancamentos_mcmv_acumulado_12_meses
     - name: cbic_lancamentos_total_var_tri_ano_anterior
@@ -230,24 +413,38 @@ sources:
     - name: cbic_lancamentos_mcmv_var_tri_ano_anterior
     - name: cbic_lancamentos_mcmv_var_tri_anterior
     - name: cbic_lancamentos_total_n
+      data_type: double precision
     - name: cbic_lancamentos_total_ne
+      data_type: double precision
     - name: cbic_lancamentos_total_co
+      data_type: double precision
     - name: cbic_lancamentos_total_se
+      data_type: double precision
     - name: cbic_lancamentos_total_s
+      data_type: double precision
     - name: cbic_lancamentos_mcmv_n
     - name: cbic_lancamentos_mcmv_ne
     - name: cbic_lancamentos_mcmv_co
     - name: cbic_lancamentos_mcmv_se
     - name: cbic_lancamentos_mcmv_s
     - name: cbic_lancamentos_perc_mcmv_total_n
+      data_type: double precision
     - name: cbic_lancamentos_perc_mcmv_total_ne
+      data_type: double precision
     - name: cbic_lancamentos_perc_mcmv_total_co
+      data_type: double precision
     - name: cbic_lancamentos_perc_mcmv_total_se
+      data_type: double precision
     - name: cbic_lancamentos_perc_mcmv_total_s
+      data_type: double precision
     - name: cbic_lancamentos_perc_mcmv_total_br
+      data_type: double precision
     - name: cbic_vendas_total
+      data_type: double precision
     - name: cbic_vendas_mcmv
+      data_type: double precision
     - name: vendas_demais
+      data_type: double precision
     - name: cbic_vendas_total_acumulado_12_meses
     - name: cbic_vendas_mcmv_acumulado_12_meses
     - name: cbic_vendas_total_var_tri_ano_anterior
@@ -255,97 +452,140 @@ sources:
     - name: cbic_vendas_mcmv_var_tri_ano_anterior
     - name: cbic_vendas_mcmv_var_tri_anterior
     - name: cbic_vendas_total_n
+      data_type: double precision
     - name: cbic_vendas_total_ne
+      data_type: double precision
     - name: cbic_vendas_total_co
+      data_type: double precision
     - name: cbic_vendas_total_se
+      data_type: double precision
     - name: cbic_vendas_total_s
+      data_type: double precision
     - name: cbic_vendas_mcmv_n
     - name: cbic_vendas_mcmv_ne
     - name: cbic_vendas_mcmv_co
     - name: cbic_vendas_mcmv_se
     - name: cbic_vendas_mcmv_s
     - name: cbic_vendas_perc_mcmv_total_n
+      data_type: double precision
     - name: cbic_vendas_perc_mcmv_total_ne
+      data_type: double precision
     - name: cbic_vendas_perc_mcmv_total_co
+      data_type: double precision
     - name: cbic_vendas_perc_mcmv_total_se
+      data_type: double precision
     - name: cbic_vendas_perc_mcmv_total_s
+      data_type: double precision
     - name: cbic_vendas_perc_mcmv_total_br
+      data_type: double precision
     - name: lancamentos_totais
+      data_type: double precision
     - name: var_lancamentos_totais_tri_anterior
     - name: var_lancamentos_totais_mesmo_tri_ano_anterior
     - name: var_lancamentos_totais_acumulado_mesmo_periodo_ano_anterior
     - name: vendas_totais
+      data_type: double precision
     - name: var_vendas_totais_tri_anterior
     - name: var_vendas_totais_mesmo_tri_ano_anterior
     - name: var_vendas_totais_acumulado_mesmo_periodo_ano_anterior
     - name: mrv_lancamentos
+      data_type: double precision
     - name: mrv_var_lancamentos_tri_anterior
     - name: mrv_var_lancamentos_mesmo_tri_ano_anterior
     - name: mrv_var_lancamento_acumulado_mesmo_periodo_ano_anterior
     - name: mrv_vendas
+      data_type: double precision
     - name: mrv_var_vendas_tri_anterior
     - name: mrv_var_vendas_mesmo_tri_ano_anterior
     - name: mrv_var_vendas_acumulado_mesmo_periodo_ano_anterior
     - name: direcional_lancamentos
+      data_type: double precision
     - name: direcional_var_lancamentos_tri_anterior
     - name: direcional_var_lancamentos_mesmo_tri_ano_anterior
     - name: direcional_var_lancamento_acumulado_mesmo_periodo_ano_anteri
     - name: direcional_vendas
+      data_type: double precision
     - name: direcional_var_vendas_tri_anterior
     - name: direcional_var_vendas_mesmo_tri_ano_anterior
     - name: direcional_var_vendas_acumulado_mesmo_periodo_ano_anterior
     - name: cury_lancamentos
+      data_type: double precision
     - name: cury_var_lancamentos_tri_anterior
     - name: cury_var_lancamentos_mesmo_tri_ano_anterior
     - name: cury_var_lancamento_acumulado_mesmo_periodo_ano_anterior
     - name: cury_vendas
+      data_type: double precision
     - name: cury_var_vendas_tri_anterior
     - name: cury_var_vendas_mesmo_tri_ano_anterior
     - name: cury_var_vendas_acumulado_mesmo_periodo_ano_anterior
     - name: tenda_lancamentos
+      data_type: double precision
     - name: tenda_var_lancamentos_tri_anterior
     - name: tenda_var_lancamentos_mesmo_tri_ano_anterior
     - name: tenda_var_lancamento_acumulado_mesmo_periodo_ano_anterior
     - name: tenda_vendas
+      data_type: double precision
     - name: tenda_var_vendas_tri_anterior
     - name: tenda_var_vendas_mesmo_tri_ano_anterior
     - name: tenda_var_vendas_acumulado_mesmo_periodo_ano_anterior
     - name: pacaembu_lancamentos
+      data_type: double precision
     - name: pacaembu_var_lancamentos_tri_anterior
     - name: pacaembu_var_lancamentos_mesmo_tri_ano_anterior
     - name: pacaembu_var_lancamento_acumulado_mesmo_periodo_ano_anterior
     - name: pacaembu_vendas
+      data_type: double precision
     - name: pacaembu_var_vendas_tri_anterior
     - name: pacaembu_var_vendas_mesmo_tri_ano_anterior
     - name: pacaembu_var_vendas_acumulado_mesmo_periodo_ano_anterior
     - name: plano_plano_lancamentos
+      data_type: double precision
     - name: plano_plano_var_lancamentos_tri_anterior
     - name: plano_plano_var_lancamentos_mesmo_tri_ano_anterior
     - name: plano_plano_var_lancamento_acumulado_mesmo_periodo_ano_anter
     - name: plano_plano_vendas
+      data_type: double precision
     - name: plano_plano_var_vendas_tri_anterior
     - name: plano_plano_var_vendas_mesmo_tri_ano_anterior
     - name: plano_plano_var_vendas_acumulado_mesmo_periodo_ano_anterior
     - name: pessoas_ocupadas_construcao
     - name: pessoas_ocupadas
     - name: unnamed_115
+      data_type: double precision
     - name: unnamed_116
+      data_type: double precision
     - name: precos_incc_tri
+      data_type: double precision
     - name: incc_var_tri_ant
+      data_type: double precision
     - name: incc_var_acum_4t2020
+      data_type: double precision
     - name: ticket_medio_lancamentos_mrv
+      data_type: bigint
     - name: ticket_medio_lancamentos_mrv_var_tri_ant
+      data_type: double precision
     - name: ticket_medio_lancamentos_mrv_var_acum_4t2020
+      data_type: double precision
     - name: ticket_medio_lancamentos_direcional
+      data_type: bigint
     - name: ticket_medio_lancamentos_direcional_var_tri_ant
+      data_type: double precision
     - name: ticket_medio_lancamentos_direcional_var_acum_4t2020
+      data_type: double precision
     - name: ticket_medio_lancamentos_tenda
+      data_type: bigint
     - name: ticket_medio_lancamentos_tenda_var_tri_ant
+      data_type: double precision
     - name: ticket_medio_lancamentos_tenda_var_acum_4t2020
+      data_type: double precision
     - name: ticket_medio_lancamentos_cury
+      data_type: double precision
     - name: ticket_medio_lancamentos_cury_var_tri_ant
+      data_type: double precision
     - name: ticket_medio_lancamentos_cury_var_acum_4t2020
+      data_type: double precision
     - name: financ_hab_fgts_pj
+      data_type: double precision
     - name: financ_hab_fgts_pj_acumulado_12_meses
     - name: financ_hab_sbpe_constr
     - name: financ_hab_sbpe_constr_acumulado_12_meses
@@ -360,16 +600,26 @@ sources:
     columns:
     - name: periodo
     - name: trimestre
+      data_type: integer
     - name: ano
+      data_type: integer
     - name: empresa
     - name: lancamentos
+      data_type: integer
     - name: lancamentos_tri_anterior
+      data_type: double precision
     - name: lancamentos_mesmo_tri_ano_anterior
+      data_type: double precision
     - name: lancamento_acumulado_mesmo_periodo_ano_anterior
+      data_type: double precision
     - name: vendas
+      data_type: integer
     - name: vendas_tri_anterior
+      data_type: double precision
     - name: vendas_mesmo_tri_ano_anterior
+      data_type: double precision
     - name: vendas_acumulado_mesmo_periodo_ano_anterior
+      data_type: double precision
   - name: fgts_valor_medio_imoveis
     description: Valor médio dos imóveis financiados com recursos do FGTS, em reais, com as variações
       no mês e em doze meses, no total e na Faixa 1.
@@ -381,14 +631,23 @@ sources:
     columns:
     - name: mes
     - name: ano
+      data_type: integer
     - name: valor_medio_fgts
+      data_type: double precision
     - name: var_fgts_mes
+      data_type: double precision
     - name: var_fgts_12m
+      data_type: double precision
     - name: var_fgts_acum_ano
+      data_type: double precision
     - name: valor_medio_fgts_f1
+      data_type: double precision
     - name: var_fgts_f1_mes
+      data_type: double precision
     - name: var_fgts_f1_12m
+      data_type: double precision
     - name: var_fgts_f1_acum_ano
+      data_type: double precision
   - name: sbpe_financiamentos_aquisicao_bancos
     description: Financiamentos do SBPE para construção e aquisição, desagregados por banco, em unidades
       habitacionais e em valor, com a captação líquida da caderneta de poupança.
@@ -400,39 +659,73 @@ sources:
     columns:
     - name: mes
     - name: ano
+      data_type: integer
     - name: sbpe_fin_uh_const
+      data_type: double precision
     - name: sbpe_fin_uh_aquisicao
+      data_type: double precision
     - name: sbpe_fin_uh_total
+      data_type: double precision
     - name: sbpe_fin_milhoes_const
+      data_type: double precision
     - name: sbpe_fin_milhoes_aquisicao
+      data_type: double precision
     - name: sbpe_fin_milhoes_total
+      data_type: double precision
     - name: sbpe_fin_uh_aq_novos
+      data_type: double precision
     - name: sbpe_fin_uh_aq_usados
+      data_type: double precision
     - name: sbpe_fin_milhoes_aq_novos
+      data_type: double precision
     - name: sbpe_fin_milhoes_aq_usados
+      data_type: double precision
     - name: sbpe_fin_uh_acum_caixa
+      data_type: double precision
     - name: sbpe_fin_uh_acum_bradesco
+      data_type: double precision
     - name: sbpe_fin_uh_acum_itau
+      data_type: double precision
     - name: sbpe_fin_uh_acum_santander
+      data_type: double precision
     - name: sbpe_fin_uh_acum_bb
+      data_type: double precision
     - name: sbpe_fin_uh_acum_total
+      data_type: double precision
     - name: sbpe_fin_uh_acum_caixa_perc
+      data_type: double precision
     - name: sbpe_fin_uh_acum_bradesco_perc
+      data_type: double precision
     - name: sbpe_fin_uh_acum_itau_perc
+      data_type: double precision
     - name: sbpe_fin_uh_acum_santander_perc
+      data_type: double precision
     - name: sbpe_fin_uh_acum_bb_perc
+      data_type: double precision
     - name: sbpe_fin_milhoes_acum_caixa
+      data_type: double precision
     - name: sbpe_fin_milhoes_acum_bradesco
+      data_type: double precision
     - name: sbpe_fin_milhoes_acum_itau
+      data_type: double precision
     - name: sbpe_fin_milhoes_acum_santander
+      data_type: double precision
     - name: sbpe_fin_milhoes_acum_bb
+      data_type: double precision
     - name: sbpe_fin_milhoes_acum_total
+      data_type: double precision
     - name: sbpe_fin_milhoes_acum_caixa_perc
+      data_type: double precision
     - name: sbpe_fin_milhoes_acum_bradesco_perc
+      data_type: double precision
     - name: sbpe_fin_milhoes_acum_itau_perc
+      data_type: double precision
     - name: sbpe_fin_milhoes_acum_santander_perc
+      data_type: double precision
     - name: sbpe_fin_milhoes_acum_bb_perc
+      data_type: double precision
     - name: sbpe_captacao_poupanca_milhoes
+      data_type: double precision
   - name: cbic_lancamentos_vendas
     description: Lançamentos e vendas de imóveis residenciais por região, em unidades, conforme a Câmara
       Brasileira da Indústria da Construção.
@@ -443,45 +736,85 @@ sources:
       dag: dados_estaticos_dag
     columns:
     - name: ano
+      data_type: integer
     - name: trimestre
+      data_type: integer
     - name: cbic_lancamentos_total
+      data_type: integer
     - name: cbic_lancamentos_mcmv
+      data_type: integer
     - name: cbic_lancamentos_demais
+      data_type: integer
     - name: cbic_lancamentos_regiao_norte
+      data_type: integer
     - name: cbic_lancamentos_regiao_nordeste
+      data_type: integer
     - name: cbic_lancamentos_regiao_centro_oeste
+      data_type: integer
     - name: cbic_lancamentos_regiao_sudeste
+      data_type: integer
     - name: cbic_lancamentos_regiao_sul
+      data_type: integer
     - name: cbic_lancamentos_mcmv_regiao_norte
+      data_type: integer
     - name: cbic_lancamentos_mcmv_regiao_nordeste
+      data_type: integer
     - name: cbic_lancamentos_mcmv_regiao_centro_oeste
+      data_type: integer
     - name: cbic_lancamentos_mcmv_regiao_sudeste
+      data_type: integer
     - name: cbic_lancamentos_mcmv_regiao_sul
+      data_type: integer
     - name: cbic_lancamentos_mcmv_perc_regiao_norte
+      data_type: double precision
     - name: cbic_lancamentos_mcmv_perc_regiao_nordeste
+      data_type: double precision
     - name: cbic_lancamentos_mcmv_perc_regiao_centro_oeste
+      data_type: double precision
     - name: cbic_lancamentos_mcmv_perc_regiao_sudeste
+      data_type: double precision
     - name: cbic_lancamentos_mcmv_perc_regiao_sul
+      data_type: double precision
     - name: cbic_lancamentos_mcmv_perc_total_brasil
+      data_type: double precision
     - name: cbic_vendas_total
+      data_type: integer
     - name: cbic_vendas_mcmv
+      data_type: integer
     - name: cbic_vendas_demais
+      data_type: integer
     - name: cbic_vendas_regiao_norte
+      data_type: integer
     - name: cbic_vendas_regiao_nordeste
+      data_type: integer
     - name: cbic_vendas_regiao_centro_oeste
+      data_type: integer
     - name: cbic_vendas_regiao_sudeste
+      data_type: integer
     - name: cbic_vendas_regiao_sul
+      data_type: integer
     - name: cbic_vendas_mcmv_regiao_norte
+      data_type: integer
     - name: cbic_vendas_mcmv_regiao_nordeste
+      data_type: integer
     - name: cbic_vendas_mcmv_regiao_centro_oeste
+      data_type: integer
     - name: cbic_vendas_mcmv_regiao_sudeste
+      data_type: integer
     - name: cbic_vendas_mcmv_regiao_sul
+      data_type: integer
     - name: cbic_vendas_mcmv_perc_regiao_norte
+      data_type: double precision
     - name: cbic_vendas_mcmv_perc_regiao_nordeste
+      data_type: double precision
     - name: cbic_vendas_mcmv_perc_regiao_centro_oeste
+      data_type: double precision
     - name: cbic_vendas_mcmv_perc_regiao_sudeste
+      data_type: double precision
     - name: cbic_vendas_mcmv_perc_regiao_sul
+      data_type: double precision
     - name: cbic_vendas_mcmv_perc_total_brasil
+      data_type: double precision
   - name: boletim_gabarito
     description: 'Valores publicados em cada edição do boletim, uma linha por célula: página, modelo correspondente,
       rótulo da linha, coluna, valor impresso e tolerância aceita na comparação.'
@@ -493,8 +826,11 @@ sources:
     columns:
     - name: edicao
     - name: pagina
+      data_type: integer
     - name: modelo
     - name: linha
     - name: coluna
     - name: esperado
+      data_type: double precision
     - name: tolerancia
+      data_type: double precision

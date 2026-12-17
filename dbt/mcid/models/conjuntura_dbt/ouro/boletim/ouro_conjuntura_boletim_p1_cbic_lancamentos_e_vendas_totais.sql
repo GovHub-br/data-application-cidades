@@ -7,8 +7,8 @@
 -- impressa. O filtro do Superset seleciona a edição; o dashboard não
 -- calcula nada.
 --
--- Lê a tabela controlada do CBIC (mantida pelo script `0003`), e não a
--- planilha manual, que guardava os mesmos totais em paralelo e parou de ser
+-- Lê a série própria da CBIC (prata_conjuntura_cbic_lancamentos_vendas), e não
+-- a aba trimestral da planilha manual, que guardava os mesmos totais em paralelo e parou de ser
 -- preenchida. A CBIC revisa trimestres já publicados, então a série corrente
 -- muda: o que cada edição mostrou fica nos snapshots.
 --
@@ -44,7 +44,7 @@ with
             sum(cbic_lancamentos_mcmv) over j as lm12,
             sum(cbic_vendas_total) over j as vt12,
             sum(cbic_vendas_mcmv) over j as vm12
-        from {{ source('conjuntura_manual', 'bronze_cbic_lancamentos_vendas') }}
+        from {{ ref('prata_conjuntura_cbic_lancamentos_vendas') }}
         window j as (order by ano * 4 + trimestre range between 3 preceding and current row)
     )
 

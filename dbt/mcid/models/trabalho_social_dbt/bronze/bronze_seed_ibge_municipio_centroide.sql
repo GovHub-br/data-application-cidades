@@ -1,5 +1,6 @@
 {{ config(materialized="table") }}
 
--- Bronze: espelho em texto do seed ibge_municipio_centroide (centro dos municípios (IBGE)).
--- A prata lê o seed por aqui (a prata só lê bronze). Macro bnz_seed_texto.
-{{ bnz_seed_texto("ibge_municipio_centroide") }}
+-- Bronze: centro de cada município (IBGE).
+-- Espelho da carga vigente na staging (dado estático), tudo em texto; a prata lê com `tipado()`.
+select *
+from {{ fonte_lake("ibge_municipio_centroide", "ibge_referencias", ultima_carga=true) }}

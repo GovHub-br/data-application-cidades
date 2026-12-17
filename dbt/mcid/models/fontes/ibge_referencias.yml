@@ -22,9 +22,11 @@ sources:
       dag: dados_estaticos_dag
     columns:
     - name: id
+      data_type: integer
     - name: sigla
     - name: nome
     - name: regiao_id
+      data_type: integer
     - name: regiao_sigla
     - name: regiao_nome
   - name: ibge_municipio

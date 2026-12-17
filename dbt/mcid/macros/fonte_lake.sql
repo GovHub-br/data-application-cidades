@@ -13,12 +13,17 @@
 
     Uso no model bronze:
         select * from {{ fonte_lake('ibge_sinapi') }}
+
+    `ultima_carga=true` lê só a carga mais nova (o `load_id=` de maior valor) de um caminho
+    com `load_id=*/`. Serve ao dado estático, em que cada carga traz o dado inteiro e a bronze
+    é o espelho da carga vigente; a prata lê com `tipado()`.
 #}
 {% macro fonte_lake(
     nome_tabela,
     nome_fonte='lake_staging',
     filename=false,
-    union_by_name=false
+    union_by_name=false,
+    ultima_carga=false
 ) %}
     {#- registra a dependência no grafo do dbt (o Relation em si não é usado:
         o dado é parquet no object storage, não uma tabela do Postgres) -#}
@@ -56,6 +61,21 @@
             ).columns[0].values() -%}
             {%- if achados -%}
                 {%- set caminho.valor = achados[0] | replace('s3://' ~ bucket ~ '/', '') -%}
+            {%- endif -%}
+        {%- endif -%}
+
+        {#- `ultima_carga`: a pasta de carga de maior valor vence (o `load_id` é um instante UTC,
+            que ordena como texto). Sem arquivo, fica o padrão, e a materialização acusa a
+            fonte ausente. -#}
+        {%- if ultima_carga and 'load_id=*' in caminho.valor -%}
+            {%- set consulta = "select max(split_part(split_part(file, 'load_id=', 2), '/', 1))"
+                ~ " from glob('s3://" ~ bucket ~ "/" ~ caminho.valor ~ "')" -%}
+            {%- if target.type != 'duckdb' -%}
+                {%- set consulta = "select * from duckdb.query($glob$" ~ consulta ~ "$glob$)" -%}
+            {%- endif -%}
+            {%- set carga = run_query(consulta).columns[0].values()[0] -%}
+            {%- if carga -%}
+                {%- set caminho.valor = caminho.valor | replace('load_id=*', 'load_id=' ~ carga) -%}
             {%- endif -%}
         {%- endif -%}
 

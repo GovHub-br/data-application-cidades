@@ -79,8 +79,8 @@ def conjuntura_dag() -> None:
          worker: a espera é adiada para o triggerer (deferrable).
       2. Roda o dbt `conjuntura_dbt` (silver + gold do exercício atual).
 
-    Os dados manuais (balanços das empresas e afins) chegam ao banco pelos scripts de
-    scripts/database/ e a bronze lê a source `conjuntura_manual`: não há passo aqui.
+    Os dados manuais (balanços das empresas, CBIC e afins) são dado estático no lake: a edição
+    nova sobe no raw e a dados_estaticos_dag a converte para a staging. Não há passo aqui.
 
     O dbt roda mesmo que alguma fonte falhe (trigger_rule=all_done): uma fonte
     instável não deve travar o boletim — os modelos daquela fonte ficam com o

@@ -68,23 +68,23 @@
         select
             medida.n_total,
             medida.n_preenchido,
-            medida.n_preenchido::double / nullif(medida.n_total, 0) as completude,
+            medida.n_preenchido::double precision / nullif(medida.n_total, 0) as completude,
             limiar.min_completude as min_pct_exigido
         from medida
         cross join limiar
         where
             medida.n_total > 0
-            and medida.n_preenchido::double / medida.n_total < limiar.min_completude
+            and medida.n_preenchido::double precision / medida.n_total < limiar.min_completude
 
     {%- else %}
 
         select
             n_total,
             n_preenchido,
-            n_preenchido::double / nullif(n_total, 0) as completude,
+            n_preenchido::double precision / nullif(n_total, 0) as completude,
             {{ min_pct }} as min_pct_exigido
         from medida
-        where n_total > 0 and n_preenchido::double / n_total < {{ min_pct }}
+        where n_total > 0 and n_preenchido::double precision / n_total < {{ min_pct }}
 
     {%- endif %}
 

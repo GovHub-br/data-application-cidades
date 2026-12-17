@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Baixa o centro (centroide) de cada município do IBGE e grava o seed
-dbt/mcid/seeds/trabalho_social/ibge_municipio_centroide.csv.
+"""Baixa o centro (centroide) de cada município do IBGE e grava
+ibge_municipio_centroide.csv na pasta atual.
 
 Uso (na raiz do repositório, com internet):
     python scripts/ibge/baixar_centroides_municipios.py
@@ -11,7 +11,9 @@ Fontes (API de serviços de dados do IBGE):
 - malhas: metadados com o centroide de cada município
   https://servicodados.ibge.gov.br/api/v3/malhas/paises/BR/metadados?intrarregiao=municipio
 
-Depois: dbt seed --target prod --select ibge_municipio_centroide
+Depois: subir o arquivo no raw, em snh/raw/ibge/ibge_municipio_centroide/load_id=<UTC>/, e
+converter para a staging (contracts/README.md, "Dados estáticos"). É dado estático do contrato
+ibge_referencias; a bronze bronze_seed_ibge_municipio_centroide lê a carga mais nova.
 O painel do Trabalho Social usa o centro do município quando a SNH não traz coordenada válida.
 """
 
@@ -22,8 +24,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[2]
-DESTINO = RAIZ / "dbt" / "mcid" / "seeds" / "trabalho_social" / "ibge_municipio_centroide.csv"
+DESTINO = Path.cwd() / "ibge_municipio_centroide.csv"
 URL_MUN = "https://servicodados.ibge.gov.br/api/v1/localidades/municipios"
 URL_MALHA = (
     "https://servicodados.ibge.gov.br/api/v3/malhas/paises/BR/metadados?intrarregiao=municipio"

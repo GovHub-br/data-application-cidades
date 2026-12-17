@@ -998,8 +998,9 @@ models:
 
 
   - name: bronze_seed_manual_far_portaria_selecao_apf
-    description: Cópia fiel de seeds.far_portaria_selecao_apf (carregada à mão no Postgres). Portaria de seleção de cada APF
-      do MCMV-FAR (727/2023, 704/2024, 47/2025, 488/2025).
+    description: >
+      Portaria de seleção de cada APF do MCMV-FAR (727/2023, 704/2024, 47/2025, 488/2025). Espelho
+      da edição vigente, com todas as colunas em texto.
     meta:
       tags:
       - bronze
@@ -1021,9 +1022,8 @@ models:
 
   - name: bronze_seed_ibge_municipio
     description: >
-      Municípios do IBGE: código de 7 dígitos, nome oficial e UF, como estão no seed
-      ibge_municipio. Uma linha por município. Sem transformação; existe para a prata ler
-      bronze, não o seed.
+      Municípios do IBGE: código de 7 dígitos, nome oficial e UF. Uma linha por município. Espelho
+      da edição vigente, com todas as colunas em texto.
     meta:
       tags:
       - bronze
@@ -1034,11 +1034,42 @@ models:
           - cod_ibge
           - municipio
           - uf
+          - _source_file
+          - _ingested_at
+          - _source_hash
+          - _load_id
+    columns:
+    - name: cod_ibge
+      description: Código IBGE do município, 7 dígitos.
+      data_tests:
+      - unique
+      - completude_minima:
+          arguments:
+            min_pct: 1.0
+          config:
+            severity: error
+    - name: municipio
+      description: Nome oficial do município.
+      data_tests:
+      - completude_minima:
+          arguments:
+            min_pct: 1.0
+          config:
+            severity: error
+    - name: uf
+      description: Sigla da UF.
+      data_tests:
+      - completude_minima:
+          arguments:
+            min_pct: 1.0
+          config:
+            severity: error
+
 
   - name: bronze_seed_far_portaria_apf
     description: >
-      Portaria normativa de cada empreendimento FAR, por APF, como está no seed
-      far_portaria_apf. Sem transformação; existe para a prata ler bronze, não o seed.
+      Portaria normativa de cada empreendimento FAR, por APF. Espelho da edição vigente, com todas
+      as colunas em texto.
     meta:
       tags:
       - bronze
@@ -1049,6 +1080,37 @@ models:
           - co_hash
           - apf
           - portaria
+          - _source_file
+          - _ingested_at
+          - _source_hash
+          - _load_id
+    columns:
+    - name: co_hash
+      description: Identificador da proposta no GFAR.
+      data_tests:
+      - unique
+      - completude_minima:
+          arguments:
+            min_pct: 1.0
+          config:
+            severity: error
+    - name: apf
+      description: APF com dígito verificador, 8 dígitos.
+      data_tests:
+      - completude_minima:
+          arguments:
+            min_pct: 1.0
+          config:
+            severity: error
+    - name: portaria
+      description: Portaria normativa do empreendimento, por extenso.
+      data_tests:
+      - completude_minima:
+          arguments:
+            min_pct: 1.0
+          config:
+            severity: error
+
 
   - name: bronze_seed_far_situacao_obra
     description: >

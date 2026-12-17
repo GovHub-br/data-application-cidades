@@ -34,13 +34,15 @@ schema:
     - bronze_seed_api_ibge_uf
   properties:
   - name: id
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: sigla
     logicalType: string
   - name: nome
     logicalType: string
   - name: regiao_id
-    logicalType: string
+    logicalType: integer
+    physicalType: integer
   - name: regiao_sigla
     logicalType: string
   - name: regiao_nome

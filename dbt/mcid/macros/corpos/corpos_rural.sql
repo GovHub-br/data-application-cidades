@@ -1996,7 +1996,7 @@
         nullif(trim(tem_lista_nominal::text), '') as tem_lista_nominal,
         nullif(trim(fonte_lista::text), '') as fonte_lista,
         nullif(trim(observacao::text), '') as observacao
-    from {{ ref("bronze_seed_portarias_selecao_rural") }}
+    from {{ tipado(ref("bronze_seed_portarias_selecao_rural")) }} as p
     where nullif(trim(portaria_codigo::text), '') is not null
 {% endmacro %}
 {% macro corpo_prata_rural_selecao_portarias() %}
@@ -2056,7 +2056,7 @@
                 nullif(trim(a.observacao::text), ''),
                 'Seed perguntas_mcid/selecao_portarias_rural'::text,
                 'selecao_portarias_rural.csv'::text
-            from {{ ref("bronze_seed_selecao_portarias_rural") }} a
+            from {{ tipado(ref("bronze_seed_selecao_portarias_rural")) }} a
             where nullif(trim(a.portaria_codigo::text), '') is not null
 
             union all
@@ -2100,10 +2100,14 @@
                         '354_2024'::text as portaria_codigo,
                         'rural_portaria_selecao_354_2024'::text as tabela,
                         *
-                    from {{ ref("bronze_seed_manual_rural_portaria_selecao_354_2024") }}
+                    from
+                        {{ tipado(ref("bronze_seed_manual_rural_portaria_selecao_354_2024")) }}
+                        as s354
                     union all
                     select '697_2026'::text, 'rural_portaria_selecao_697_2026'::text, *
-                    from {{ ref("bronze_seed_manual_rural_portaria_selecao_697_2026") }}
+                    from
+                        {{ tipado(ref("bronze_seed_manual_rural_portaria_selecao_697_2026")) }}
+                        as s697
                 ) m
             where coalesce(lower(trim(m.situacao::text)), '') <> 'excluída'
 
@@ -2132,7 +2136,7 @@
                 'Anexo vigente extraído do PDF (seeds.rural_portaria_enquadramento_1207_2025)'
                 ::text,
                 c.arquivo::text
-            from {{ ref("bronze_seed_manual_rural_portaria_enquadramento_1207_2025") }} c
+            from {{ tipado(ref("bronze_seed_manual_rural_portaria_enquadramento_1207_2025")) }} c
         ),
 
         numerado as (
@@ -2423,7 +2427,13 @@
                 nullif(trim(b.arquivo::text), '') as arquivo_de_origem,
                 nullif(trim(b.metodo::text), '') as metodo_extracao,
                 b.tabela_origem
-            from {{ ref("bronze_seed_manual_rural_portaria_autorizacao") }} b
+            from
+                {{
+                    tipado(
+                        ref("bronze_seed_manual_rural_portaria_autorizacao"),
+                        extras=["tabela_origem"],
+                    )
+                }} b
         )
 
     select

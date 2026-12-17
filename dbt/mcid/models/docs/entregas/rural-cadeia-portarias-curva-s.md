@@ -22,19 +22,19 @@ O mesmo roteiro vale para o Sub-50 e o Pró-Moradia (próximas rodadas).
 
 | Fonte | Bronze | Prata | Ouro | Painel (aba Rural de `mcid-perguntas`) |
 |---|---|---|---|---|
-| `seeds.rural_portaria_selecao_354_2024` (PDF compilado de 18/11/2025) | `bronze_seed_manual_rural_portaria_selecao_354_2024` | `prata_rural_selecao_portarias` → `prata_rural_selecao_contrato` → `prata_rural_proposta_funil` | `ouro_rural_selecao_portarias`, `ouro_rural_portarias_selecao_resumo` | Funil; tabela de portarias |
-| `seeds.rural_portaria_selecao_697_2026` (Anexo II, compilada) | `bronze_seed_manual_rural_portaria_selecao_697_2026` | idem | idem | idem |
+| lake `portarias/rural_portaria_selecao_354_2024` (PDF compilado de 18/11/2025) | `bronze_seed_manual_rural_portaria_selecao_354_2024` | `prata_rural_selecao_portarias` → `prata_rural_selecao_contrato` → `prata_rural_proposta_funil` | `ouro_rural_selecao_portarias`, `ouro_rural_portarias_selecao_resumo` | Funil; tabela de portarias |
+| lake `portarias/rural_portaria_selecao_697_2026` (Anexo II, compilada) | `bronze_seed_manual_rural_portaria_selecao_697_2026` | idem | idem | idem |
 | SFTP GEFUS/FDS — Anexo Rural da 162/2018 | `bronze_sftp_portaria_162_2018_rural` | idem | idem + `ouro_rural_selecao_portaria_162` | idem |
-| `seeds.rural_portaria_autorizacao_{1133_2024,1346_2024,1386_2024,278_2025,562_2025,1362_2026,1449_2026}` | `bronze_seed_manual_rural_portaria_autorizacao` | `prata_rural_autorizacao_proposta` → `prata_rural_proposta_funil` | idem | Funil; filtro Autorização |
-| `seeds.rural_portaria_enquadramento_1207_2025` (anexos da 1.207/2025) | `bronze_seed_manual_rural_portaria_enquadramento_1207_2025` | `prata_rural_selecao_portarias` → funil (vínculo exato pela APF) | idem | Funil; filtro Seleção (ciclo Calamidade RS 2023) |
-| `seeds.rural_portaria_enquadramento_173_2024` (anexo original, transcrito) | `bronze_seed_manual_rural_portaria_enquadramento_173_2024` | — (histórico) | — | — |
-| `seeds.rural_portaria_autorizacao_conferencia` | `bronze_seed_manual_rural_portaria_autorizacao_conferencia` | — (teste de completude) | — | — |
-| seed `perguntas_mcid/portarias_selecao_rural` (catálogo, 54 portarias) | `bronze_seed_portarias_selecao_rural` | `prata_rural_portarias_selecao` | `ouro_rural_portarias_selecao_resumo` | Tabela de portarias |
+| lake `portarias/rural_portaria_autorizacao_{1133_2024,1346_2024,1386_2024,278_2025,562_2025,1362_2026,1449_2026}` | `bronze_seed_manual_rural_portaria_autorizacao` | `prata_rural_autorizacao_proposta` → `prata_rural_proposta_funil` | idem | Funil; filtro Autorização |
+| lake `portarias/rural_portaria_enquadramento_1207_2025` (anexos da 1.207/2025) | `bronze_seed_manual_rural_portaria_enquadramento_1207_2025` | `prata_rural_selecao_portarias` → funil (vínculo exato pela APF) | idem | Funil; filtro Seleção (ciclo Calamidade RS 2023) |
+| lake `portarias/rural_portaria_enquadramento_173_2024` (anexo original, transcrito) | `bronze_seed_manual_rural_portaria_enquadramento_173_2024` | — (histórico) | — | — |
+| lake `portarias/rural_portaria_autorizacao_conferencia` | `bronze_seed_manual_rural_portaria_autorizacao_conferencia` | — (teste de completude) | — | — |
+| lake `portarias/portarias_selecao_rural` (catálogo, 54 portarias) | `bronze_seed_portarias_selecao_rural` | `prata_rural_portarias_selecao` | `ouro_rural_portarias_selecao_resumo` | Tabela de portarias |
 | SharePoint `MONIT_MOV_OBRA_RURAL_MENSAL` | `bronze_shpt_monit_mov_obra_rural_serie` | `prata_rural_obra_mensal_serie` | `ouro_rural_curva_s` | Curva S |
 | SharePoint `MONIT_MOV_FINANC_RURAL_MENSAL` | `bronze_shpt_monit_mov_financ_rural_mensal` | `prata_rural_financeiro_mensal` → `prata_rural_evolucao_financeira` | `ouro_rural_curva_s`, `ouro_rural_evolucao_financeira` | Curva S |
 | Visão consolidada + Cad PJ + TS CAIXA/BB | (bronzes existentes) | `prata_rural_vinculo_operacao` (agora com seleção, autorização e TS) | `ouro_rural_painel_operacao`, `ouro_rural_painel_portaria`, `ouro_rural_painel_pendencia` | Cartões, tabelas, pendências |
 
-Regra das camadas mantida: bronze lê fonte/seed; prata só lê bronze (a lógica reaproveitada fica em
+Regra das camadas mantida: bronze lê a fonte (o lake); prata só lê bronze (a lógica reaproveitada fica em
 `macros/corpos/corpos_rural.sql`); ouro só lê prata. A linhagem vai para o OpenMetadata pelo manifest do dbt.
 
 ## Fonte, data de referência e cobertura
@@ -159,7 +159,6 @@ set -a; source .env; set +a
 python scripts/governance/conferir_colunas.py rural_dbt
 
 cd dbt/mcid
-poetry run dbt seed  --profiles-dir . --select portarias_selecao_rural
 poetry run dbt build --profiles-dir . --select \
   bronze_seed_portarias_selecao_rural bronze_seed_manual_rural_portaria_selecao_354_2024 bronze_seed_manual_rural_portaria_selecao_697_2026 \
   bronze_seed_manual_rural_portaria_autorizacao bronze_seed_manual_rural_portaria_autorizacao_conferencia \
@@ -184,8 +183,10 @@ poetry run python scripts/superset/build_aba_rural_mcid.py
 
 Para carregar uma autorização nova:
 1. Extraia o PDF.
-2. Carregue `seeds.rural_portaria_autorizacao_<numero>_<ano>` com o mesmo layout e acrescente a linha dela em
-   `seeds.rural_portaria_autorizacao_conferencia`.
-3. Declare a tabela em `models/seeds_manuais.yml` e acrescente o nome na lista de
-   `bronze_seed_manual_rural_portaria_autorizacao.sql`.
-4. No catálogo `portarias_selecao_rural.csv`, troque `fonte_lista` da portaria para a tabela nova.
+2. Declare `rural_portaria_autorizacao_<numero>_<ano>` no contrato `contracts/snh/portarias/anexos.odcs.yaml`,
+   com o layout e os tipos das outras, e rode `scripts/contratos/gerar_sources.py`.
+3. Suba o anexo no raw, em `snh/raw/portarias/rural_portaria_autorizacao_<numero>_<ano>/load_id=<UTC>/`, e uma
+   edição nova de `rural_portaria_autorizacao_conferencia` com a linha dela (`contracts/README.md`, "Dados estáticos").
+4. Acrescente o nome na lista de `bronze_seed_manual_rural_portaria_autorizacao.sql`.
+5. No catálogo `portarias_selecao_rural` (também dado estático), troque `fonte_lista` da portaria para a tabela nova
+   e suba a edição nova.

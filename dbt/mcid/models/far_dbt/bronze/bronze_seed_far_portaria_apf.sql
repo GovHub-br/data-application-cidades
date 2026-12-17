@@ -1,7 +1,6 @@
 {{ config(materialized="table") }}
 
--- Bronze: portaria normativa de cada empreendimento FAR, como está no seed `far_portaria_apf`.
--- Sem transformação: a prata lê este bronze, não o seed. Quando o dado for para o lake,
--- muda só a origem deste bronze.
+-- Bronze: portaria normativa de cada empreendimento FAR.
+-- Espelho da carga vigente na staging (dado estático), tudo em texto; a prata lê com `tipado()`.
 select *
-from {{ ref("far_portaria_apf") }}
+from {{ fonte_lake("far_portaria_apf", "portarias_anexos", ultima_carga=true) }}
