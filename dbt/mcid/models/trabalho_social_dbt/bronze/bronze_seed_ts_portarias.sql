@@ -1,5 +1,6 @@
 {{ config(materialized="table") }}
 
--- Bronze: espelho em texto do seed ts_portarias (catálogo de vigência das portarias de TS).
--- A prata lê o seed por aqui (a prata só lê bronze). Macro bnz_seed_texto.
-{{ bnz_seed_texto("ts_portarias") }}
+-- Bronze: catálogo de vigência das portarias de Trabalho Social.
+-- Espelho da carga vigente na staging (dado estático), tudo em texto; a prata lê com `tipado()`.
+select *
+from {{ fonte_lake("ts_portarias", "portarias_catalogos", ultima_carga=true) }}

@@ -34,6 +34,9 @@ def source_yaml(contract: dict, path: str) -> str:
         columns = []
         for prop in obj.get("properties") or []:
             column = {"name": prop["name"]}
+            # the staging keeps every column as text; `tipado()` casts to this type in the prata
+            if prop.get("physicalType"):
+                column["data_type"] = prop["physicalType"]
             if prop.get("classification"):
                 column["meta"] = {"classification": prop["classification"]}
             columns.append(column)

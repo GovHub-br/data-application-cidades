@@ -834,7 +834,7 @@ models:
     description: >
       Valores impressos nas edições publicadas do boletim: uma linha por célula, com a página,
       o modelo correspondente, o rótulo da linha, a coluna, o valor impresso e a tolerância da
-      comparação. Como está no seed boletim_gabarito, sem transformação.
+      comparação. Espelho da edição vigente do gabarito, com todas as colunas em texto.
     tests:
       - sem_drift_de_colunas:
           name: sem_drift_de_colunas_bronze_seed_boletim_gabarito
@@ -847,3 +847,42 @@ models:
               - coluna
               - esperado
               - tolerancia
+              - _source_file
+              - _ingested_at
+              - _source_hash
+              - _load_id
+  - name: bronze_manual_dados_mensais
+    description: >
+      Série mensal de indicadores do boletim: saldo de emprego na
+      construção, rendimento da PNAD, índices de preços, estoques e
+      concessões de crédito, SBPE por banco, financiamento a pessoa física
+      do MCMV por faixa e valor médio do imóvel financiado pelo FGTS.
+      Espelho da edição vigente, com todas as colunas em texto.
+  - name: bronze_manual_dados_trimestrais
+    description: >
+      Série trimestral de indicadores do boletim: variação do PIB, lançamentos
+      e vendas da CBIC, balanço das construtoras, ocupados da PNAD, INCC,
+      ticket médio e financiamentos habitacionais.
+      Espelho da edição vigente, com todas as colunas em texto.
+  - name: bronze_manual_empresas_balanco_lancamentos_vendas
+    description: >
+      Lançamentos e vendas trimestrais das construtoras de capital aberto
+      MRV, Cury, Tenda, Direcional, Pacaembu e Plano & Plano, em unidades e
+      em valor geral de vendas.
+      Espelho da edição vigente, com todas as colunas em texto.
+  - name: bronze_manual_fgts_valor_medio_imoveis
+    description: >
+      Valor médio dos imóveis financiados com recursos do FGTS, em reais,
+      com as variações no mês e em doze meses, no total e na Faixa 1.
+      Espelho da edição vigente, com todas as colunas em texto.
+  - name: bronze_manual_sbpe_financiamentos_aquisicao_bancos
+    description: >
+      Financiamentos do SBPE para construção e aquisição, desagregados por
+      banco, em unidades habitacionais e em valor, com a captação líquida
+      da caderneta de poupança.
+      Espelho da edição vigente, com todas as colunas em texto.
+  - name: bronze_cbic_lancamentos_vendas
+    description: >
+      Lançamentos e vendas de imóveis residenciais por região, em unidades,
+      conforme a Câmara Brasileira da Indústria da Construção.
+      Espelho da edição vigente, com todas as colunas em texto.

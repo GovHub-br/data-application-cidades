@@ -149,18 +149,31 @@ models:
 
   - name: bronze_seed_portarias_fnhis_sub50
     description: >
-      Catálogo curado das portarias e demais atos (instruções normativas, resoluções) do MCMV FNHIS Sub-50, como está no
-      seed perguntas_mcid/portarias_fnhis_sub50. Uma linha por ato. Sem transformação.
+      Catálogo curado das portarias e demais atos (instruções normativas, resoluções) do MCMV FNHIS
+      Sub-50. Uma linha por ato. Espelho da edição vigente, com todas as colunas em texto.
     tests:
       - sem_drift_de_colunas:
           arguments:
-            colunas: [portaria_codigo, ato, especie_ato, numero, ano, dt_portaria, papel, ciclo_selecao, tem_lista_nominal, fonte_lista, observacao]
+            colunas: [portaria_codigo, ato, especie_ato, numero, ano, dt_portaria, papel, ciclo_selecao,
+              tem_lista_nominal, fonte_lista, observacao, _source_file, _ingested_at,
+              _source_hash, _load_id]
     meta:
       tags:
         - bronze
       openmetadata:
         glossary:
           - MCID.ProgramasHabitacionais.MCMV
+    columns:
+      - name: portaria_codigo
+        description: Código do ato (número e ano; atos que não são portaria levam prefixo).
+        data_tests:
+        - unique
+        - completude_minima:
+            arguments:
+              min_pct: 1.0
+            config:
+              severity: error
+
 
   - name: bronze_shpt_snhis_regularidade_entes_serie
     description: >

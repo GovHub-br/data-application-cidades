@@ -32,11 +32,15 @@ with
 
     -- Portaria normativa pela planilha do FAR; o número de portaria do consolidado
     -- é o ato de contratação, não a regra de seleção
-    portaria as (select distinct apf, portaria from {{ ref("bronze_seed_far_portaria_apf") }}),
+    portaria as (
+        select distinct apf, portaria from {{ tipado(ref("bronze_seed_far_portaria_apf")) }} as p
+    ),
 
     -- Localização de quem não está no consolidado: código IBGE do cadastro MONIT,
     -- com o nome oficial em vez das maiúsculas do MONIT
-    ibge as (select cod_ibge, municipio, uf from {{ ref("bronze_seed_ibge_municipio") }})
+    ibge as (
+        select cod_ibge, municipio, uf from {{ tipado(ref("bronze_seed_ibge_municipio")) }} as m
+    )
 
 select
     c.apf,

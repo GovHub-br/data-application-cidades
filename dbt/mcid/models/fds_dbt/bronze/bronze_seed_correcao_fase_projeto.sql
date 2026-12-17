@@ -1,7 +1,6 @@
 {{ config(materialized="table") }}
 
--- Bronze: correções de fase de projeto do FDS, como estão no seed `seed_correcao_fase_projeto`.
--- Sem transformação: a prata lê este bronze, não o seed. Quando o dado for para o lake,
--- muda só a origem deste bronze.
+-- Bronze: correções de fase de projeto do FDS.
+-- Espelho da carga vigente na staging (dado estático), tudo em texto; a prata lê com `tipado()`.
 select *
-from {{ ref("seed_correcao_fase_projeto") }}
+from {{ fonte_lake("seed_correcao_fase_projeto", "entidades_fds_fases", ultima_carga=true) }}

@@ -1,7 +1,7 @@
 {#-
     Completude da carga das portarias de autorização do Rural: para cada portaria, a bronze tem de ter o
     mesmo número de propostas e de UH que a extração do PDF registrou na tabela de conferência
-    (seeds.rural_portaria_autorizacao_conferencia). Devolve a portaria que não bate.
+    (bronze_seed_manual_rural_portaria_autorizacao_conferencia). Devolve a portaria que não bate.
 -#}
 {{ config(severity="error") }}
 

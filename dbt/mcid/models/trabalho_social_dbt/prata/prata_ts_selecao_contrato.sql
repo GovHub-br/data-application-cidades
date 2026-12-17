@@ -6,7 +6,7 @@
 -- Chave: id_selecao_contrato.
 --
 -- Fontes e método do vínculo:
--- FAR    seeds.far_portaria_selecao_apf (fonte seeds_manuais): já vem por APF            -> 'Exata'
+-- FAR    bronze_seed_manual_far_portaria_selecao_apf (portarias no lake): já vem por APF -> 'Exata'
 -- FDS    bronze_seed_manual_fds_portaria_selecao_698_2026 + Cad PJ FDS (bronze, número da
 -- proposta) -> 'Exata'
 -- (em out/2026 nenhuma das 393 propostas da 698/2026 está contratada no Cad PJ)

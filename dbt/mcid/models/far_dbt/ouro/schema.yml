@@ -46,7 +46,7 @@ models:
     columns:
       - name: portaria
         description: >
-          Portaria normativa (seed far_portaria_apf) ou 'Todas as portarias', que
+          Portaria normativa do empreendimento ou 'Todas as portarias', que
           repete o total da UF. Quem lê a tabela filtra uma portaria por vez.
         tests:
           - not_null

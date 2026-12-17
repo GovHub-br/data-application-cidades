@@ -288,7 +288,7 @@
                 nullif(dt_inicio_vigencia, '')::date as dt_inicio,
                 nullif(dt_fim_vigencia, '')::date as dt_fim,
                 linhas
-            from {{ ref("bronze_seed_ts_portarias") }}
+            from {{ tipado(ref("bronze_seed_ts_portarias")) }} as p
         )
 
     select
@@ -485,10 +485,10 @@
     with
         marcos as (
             select '464/2018' as portaria_ts, *
-            from {{ ref("bronze_seed_ts_marcos_portaria_464_2018") }}
+            from {{ tipado(ref("bronze_seed_ts_marcos_portaria_464_2018")) }} as m
             union all
             select '75/2025' as portaria_ts, *
-            from {{ ref("bronze_seed_ts_marcos_portaria_75_2025") }}
+            from {{ tipado(ref("bronze_seed_ts_marcos_portaria_75_2025")) }} as m
         )
 
     select
@@ -541,7 +541,7 @@
                 'APF (seeds.far_portaria_selecao_apf)'::text as metodo_vinculo,
                 'Exata'::text as confianca_vinculo,
                 null::integer as qt_selecoes_mesmo_contrato
-            from {{ ref("bronze_seed_manual_far_portaria_selecao_apf") }} f
+            from {{ tipado(ref("bronze_seed_manual_far_portaria_selecao_apf")) }} f
             where nullif(trim(f.apf), '') is not null
         ),
 
@@ -551,11 +551,11 @@
                 {{ var('schema_udfs') }}.normalize_apf(c.apf),
                 '698/2026'::text,
                 'Portaria MCID nº 698/2026'::text,
-                lower(trim(s."IDENTIFICACAO DA PROPOSTA")),
+                lower(trim(s.identificacao_da_proposta)),
                 'Número da proposta (Cad PJ FDS)'::text,
                 'Exata'::text,
                 null::integer
-            from {{ ref("bronze_seed_manual_fds_portaria_selecao_698_2026") }} s
+            from {{ tipado(ref("bronze_seed_manual_fds_portaria_selecao_698_2026")) }} s
             join
                 (
                     select distinct
@@ -567,7 +567,7 @@
                     where nullif(trim(nu_apf::text), '') is not null
                     order by {{ var('schema_udfs') }}.normalize_apf(nu_apf::text), filename desc
                 ) c
-                on lower(trim(c.id_proposta)) = lower(trim(s."IDENTIFICACAO DA PROPOSTA"))
+                on lower(trim(c.id_proposta)) = lower(trim(s.identificacao_da_proposta))
             where c.apf is not null
         ),
 
@@ -681,7 +681,7 @@
                 portaria_ts,
                 lower(ic_marcos_transcritos) = 'true' as ic_marcos_transcritos,
                 nullif(seed_marcos, '') as seed_marcos
-            from {{ ref("bronze_seed_ts_portarias") }}
+            from {{ tipado(ref("bronze_seed_ts_portarias")) }} as p
         ),
 
         resolvida as (
@@ -874,7 +874,7 @@
                 upper(trim(uf)) as uf,
                 nullif(trim(latitude), '')::double precision as latitude,
                 nullif(trim(longitude), '')::double precision as longitude
-            from {{ ref("bronze_seed_ibge_municipio_centroide") }}
+            from {{ tipado(ref("bronze_seed_ibge_municipio_centroide")) }} as c
             where nullif(trim(latitude), '') is not null
         ),
 

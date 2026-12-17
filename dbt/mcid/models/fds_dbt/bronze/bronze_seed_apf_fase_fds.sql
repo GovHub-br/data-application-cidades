@@ -1,7 +1,6 @@
 {{ config(materialized="table") }}
 
--- Bronze: fase de cada empreendimento do FDS, como está no seed `seed_apf_fase_fds`.
--- Sem transformação: a prata lê este bronze, não o seed. Quando o dado for para o lake,
--- muda só a origem deste bronze.
+-- Bronze: fase de cada empreendimento do FDS.
+-- Espelho da carga vigente na staging (dado estático), tudo em texto; a prata lê com `tipado()`.
 select *
-from {{ ref("seed_apf_fase_fds") }}
+from {{ fonte_lake("seed_apf_fase_fds", "entidades_fds_fases", ultima_carga=true) }}

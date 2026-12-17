@@ -42,6 +42,6 @@
         nullif(trim(tem_lista_nominal::text), '') as tem_lista_nominal,
         nullif(trim(fonte_lista::text), '') as fonte_lista,
         nullif(trim(observacao::text), '') as observacao
-    from {{ ref(nome_bronze) }}
+    from {{ tipado(ref(nome_bronze)) }} as p
     where nullif(trim(portaria_codigo::text), '') is not null
 {% endmacro %}

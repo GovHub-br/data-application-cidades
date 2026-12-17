@@ -1,9 +1,7 @@
 {{ config(materialized="table") }}
 
 -- Bronze: catálogo curado das portarias e demais atos (instruções normativas, resoluções) da
--- linha, como está
--- no seed perguntas_mcid/portarias_fnhis_sub50 (curado no repositório a partir da página de
--- regulamentação do MCID
--- e do fluxo da oficina). Sem transformação; existe para a prata ler bronze, não o seed.
+-- linha, montado a partir da página de regulamentação do MCID e do fluxo da oficina.
+-- Espelho da carga vigente na staging (dado estático), tudo em texto; a prata lê com `tipado()`.
 select *
-from {{ ref("portarias_fnhis_sub50") }}
+from {{ fonte_lake("portarias_fnhis_sub50", "portarias_catalogos", ultima_carga=true) }}

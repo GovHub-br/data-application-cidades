@@ -14,7 +14,7 @@
 -- Falha se a célula esperada não existir no gold — coordenada errada é
 -- defeito de verdade, e silenciar isso esvaziaria o teste.
 with
-    esperado as (select * from {{ ref('bronze_seed_boletim_gabarito') }}),
+    esperado as (select * from {{ tipado(ref('bronze_seed_boletim_gabarito')) }} as g),
 
     obtido as (
         select modelo, edicao, linha, coluna, valor

@@ -1,0 +1,318 @@
+# Dados estáticos que estavam fora do lake e foram para o raw, no caminho padrão
+# snh/raw/<destino>/load_id=<id>/<arquivo> (ADR-0005). Quem copia é o
+# migrar_estaticos_para_raw.py, rodado à mão. Esta lista é o registro do que foi parar onde.
+#
+# Três origens:
+# - banco: tabela que só existia no Postgres de dev, exportada em CSV UTF-8 com cabeçalho.
+#   O load_id é o da exportação: o estado do banco de dev em 11/12/2026. O `linhas` é a
+#   contagem daquele dia: se a tabela mudou, o preparar para. O md5 é o da exportação de
+#   15/12, com as mesmas linhas, e pega também a mudança que mantém a contagem: o banco de
+#   dev continua sendo editado, e o dev e o mcid precisam receber o mesmo arquivo.
+#   As cópias das DAGs de API antigas são exceção. Elas usam o load_id de quando a DAG gravou
+#   a cópia (23/11, 03:00 UTC) e vão para uma pasta própria (<tabela>_copia_postgres): a DAG
+#   abre a carga mais nova da pasta dela e procura o próprio .json, e numa pasta sem carga da
+#   DAG a cópia seria a mais nova. O nome do arquivo termina em _copia_postgres para não
+#   casar com o file_pattern do contrato: o arquivo fica uncataloged, guardado, e a prata
+#   segue lendo a API.
+# - lake: arquivo que já estava no lake de dev, solto e sem load_id. Vai como está, e o
+#   original fica onde estava até os bronzes que leem a staging antiga mudarem. O load_id é
+#   a data da remessa, quando o nome do arquivo a traz; sem ela, é a data em que o arquivo
+#   chegou ao RustFS. A pasta manueal_ts vira manual_ts.
+# - repositorio: seed do dbt que é dado vindo de fora (grupo A), na versão do commit
+#   indicado. O load_id é a data desse commit.
+#
+# O md5 é o do conteúdo esperado. O preparar confere cada arquivo contra ele.
+#
+# O que ficou de fora:
+# - as 10 cópias de API iguais ao lake;
+# - bronze.bronze_seed_ts_marcos_portaria_738_2024: igual ao seed exportado (conferido em
+#   11/12);
+# - seeds.far_portaria_selecao_apf: igual ao seed far_portaria_apf, que vai pelo repositório
+#   (conferido em 11/12);
+# - seeds.issue_118_mcmv_serie_temporal_piloto: o CSV está no histórico do git;
+# - as tabelas de controle lake.*: são log, não dado;
+# - os seeds dos grupos B e C, que ficam como seed;
+# - rural_portaria_selecao_354_2024, rural_portaria_selecao_697_2026 e
+#   fds_portaria_selecao_698_2026 não saem do banco: já estavam no lake, e vai o original
+#   (seção lake);
+# - seeds.portaria_354_25 e seeds.portariamcid: cópias da 354 e da 697 compiladas, com as
+#   mesmas colunas e linhas dos originais que vão pela seção lake (conferido em 15/12).
+
+banco:
+  load_id: "20261211T000000Z"
+  tabelas:
+    # conjuntura: carregadas à mão por SQLs numerados, até o 0012 (3T2026)
+    - tabela: bronze.bronze_manual_dados_mensais
+      destino: conjuntura_manual/dados_mensais
+      linhas: 56
+      md5: 7e139a29133ad093745ea05307118992
+    - tabela: bronze.bronze_manual_dados_trimestrais
+      destino: conjuntura_manual/dados_trimestrais
+      linhas: 20
+      md5: cc4f4b483c7c08c7ed216a7e7c830b1b
+      # para a regra do mascaramento, "completo" é nome completo; aqui é o rótulo do trimestre
+      colunas_sem_dado_pessoal: [trimestre_completo]
+    - tabela: bronze.bronze_manual_empresas_balanco_lancamentos_vendas
+      destino: conjuntura_manual/empresas_balanco_lancamentos_vendas
+      linhas: 102
+      md5: 526491f63565876576211945ec5b09a3
+    - tabela: bronze.bronze_manual_fgts_valor_medio_imoveis
+      destino: conjuntura_manual/fgts_valor_medio_imoveis
+      linhas: 56
+      md5: de9c780c606b8ce7bf30e764890c47e9
+    - tabela: bronze.bronze_manual_sbpe_financiamentos_aquisicao_bancos
+      destino: conjuntura_manual/sbpe_financiamentos_aquisicao_bancos
+      linhas: 56
+      md5: 639376fc398fe25d528c3487cd227287
+    - tabela: bronze.bronze_cbic_lancamentos_vendas
+      destino: conjuntura_manual/cbic_lancamentos_vendas
+      linhas: 19
+      md5: 0a4626e972a32c7357084a0b8340ed15
+    # anexos de portarias, carregados à mão no schema seeds (fonte seeds_manuais)
+    - tabela: seeds.rural_portaria_autorizacao_1133_2024
+      destino: portarias/rural_portaria_autorizacao_1133_2024
+      linhas: 263
+      md5: 5a0cecd05ee89e57fa31d6cbc169f17c
+    - tabela: seeds.rural_portaria_autorizacao_1346_2024
+      destino: portarias/rural_portaria_autorizacao_1346_2024
+      linhas: 61
+      md5: cc12ac0b9a4738dd25ecc3169ff546a3
+    - tabela: seeds.rural_portaria_autorizacao_1386_2024
+      destino: portarias/rural_portaria_autorizacao_1386_2024
+      linhas: 103
+      md5: 423b03f1453bc5650d7f5993efd8459a
+    - tabela: seeds.rural_portaria_autorizacao_278_2025
+      destino: portarias/rural_portaria_autorizacao_278_2025
+      linhas: 9
+      md5: a39491e6437c360f69cf886b58ebaf55
+    - tabela: seeds.rural_portaria_autorizacao_562_2025
+      destino: portarias/rural_portaria_autorizacao_562_2025
+      linhas: 203
+      md5: 43e951103ecc51fc74f986127a5eca86
+    - tabela: seeds.rural_portaria_autorizacao_1362_2026
+      destino: portarias/rural_portaria_autorizacao_1362_2026
+      linhas: 13
+      md5: 3b53ad802a163e0fade2f9f03a0e2645
+    - tabela: seeds.rural_portaria_autorizacao_1449_2026
+      destino: portarias/rural_portaria_autorizacao_1449_2026
+      linhas: 15
+      md5: b8dab2f19589371945ab6aad1720061b
+    - tabela: seeds.rural_portaria_autorizacao_conferencia
+      destino: portarias/rural_portaria_autorizacao_conferencia
+      linhas: 7
+      md5: 67c832c7494f271b0419bf90a5c6bdc8
+    - tabela: seeds.rural_portaria_enquadramento_1207_2025
+      destino: portarias/rural_portaria_enquadramento_1207_2025
+      linhas: 66
+      md5: 8c85acafba32ff356c16abfd595ec51f
+    - tabela: seeds.rural_portaria_enquadramento_173_2024
+      destino: portarias/rural_portaria_enquadramento_173_2024
+      linhas: 55
+      md5: 00fa969e39fc959816edbc0ac9fa9722
+    # sem fonte conhecida, que nenhum model lê: guardadas até alguém reconhecê-las
+    - tabela: seeds.ts_marcos_portaria_738_2024
+      destino: portarias/ts_marcos_portaria_738_2024
+      linhas: 3
+      md5: d353fa2ab761c182605b77119e4f055f
+    - tabela: seeds.marco_trabalho_social
+      destino: manual_ts/marco_trabalho_social
+      linhas: 71
+      md5: e919dd9ac4111b7e8e7827735dc92865
+    - tabela: seeds.ts_dicionario_colunas
+      destino: manual_ts/ts_dicionario_colunas
+      linhas: 64
+      md5: 989a9f530f70e440954f673d5d10eafc
+    - tabela: bronze.bronze_shpt_ts_arquivos
+      destino: manual_ts/ts_arquivos
+      linhas: 71
+      md5: 3749575bbb20aeb419e4db5b045d4add
+    - tabela: dicionarios.ts_dicionario_leiaute
+      destino: manual_ts/ts_dicionario_leiaute
+      linhas: 92
+      md5: 2bdd6cbb20273f06089263d35e198723
+    - tabela: seeds.orcamento_fundo_social_mcmv
+      destino: orcamentos/orcamento_fundo_social_mcmv
+      linhas: 4
+      md5: 621e8d4139fd19dae730c42669ef0419
+    - tabela: seeds.orcamento_fgts_habitacao
+      destino: orcamentos/orcamento_fgts_habitacao
+      linhas: 388
+      md5: 9c21b745fce2a944cab02ef74484a1b6
+    # cópias das DAGs de API antigas com um período que a API não devolve mais
+    - tabela: ibge.ibge_pim_pf_brasil
+      destino: ibge/ibge_pim_pf_brasil_copia_postgres
+      arquivo: ibge_pim_pf_brasil_copia_postgres.csv
+      load_id: "20261123T030000Z"
+      linhas: 124
+      md5: 1906b23451b71ac0ed9ceec23db07a01
+    - tabela: ibge.ibge_pmc_construcao
+      destino: ibge/ibge_pmc_construcao_copia_postgres
+      arquivo: ibge_pmc_construcao_copia_postgres.csv
+      load_id: "20261123T030000Z"
+      linhas: 186
+      md5: 6df01b849e0e1a321fdc7bd068cd9ecd
+    - tabela: ibge.pnad_rendimento_construcao
+      destino: ibge/pnad_rendimento_construcao_copia_postgres
+      arquivo: pnad_rendimento_construcao_copia_postgres.csv
+      load_id: "20261123T030000Z"
+      linhas: 26
+      md5: 233a0c32a5555468826f342f9fe05bac
+    - tabela: ibge.pnad_trabalho_construcao
+      destino: ibge/pnad_trabalho_construcao_copia_postgres
+      arquivo: pnad_trabalho_construcao_copia_postgres.csv
+      load_id: "20261123T030000Z"
+      linhas: 26
+      md5: d22979d82c278d9bec54bd4a951788dc
+    - tabela: ibge.sinapi
+      destino: ibge/sinapi_copia_postgres
+      arquivo: sinapi_copia_postgres.csv
+      load_id: "20261123T030000Z"
+      linhas: 124
+      md5: 04357503c67aecc80b233eb4d22e750c
+
+lake:
+  # portarias compiladas, convertidas em 22/10 e 03/11; a mesma tabela do banco
+  - origem: snh/raw/portarias/Portaria_354_compilada_18_11_2025_atualizada1.csv
+    destino: portarias/rural_portaria_selecao_354_2024
+    load_id: "20251118T000000Z"
+    md5: 4516725abd3748844423d121f72fb384
+  - origem: snh/raw/portarias/PortariaMCID_697_2026_compilada.csv
+    destino: portarias/rural_portaria_selecao_697_2026
+    load_id: "20261125T023925Z"
+    md5: 9264d614b1f06d06335032c47917d4c5
+  - origem: snh/raw/portarias/20260713_PORTARIAMCIDN698_2026_COMPILADA.csv
+    destino: portarias/fds_portaria_selecao_698_2026
+    load_id: "20260713T000000Z"
+    md5: fc818e15ff98bdd0207017a19787837e
+  # planilhas do TS; os 4 bronze_ts_* leem abas delas na staging antiga
+  - origem: snh/raw/manueal_ts/comparativo-dados-base-v.01.xlsx
+    destino: manual_ts/comparativo_dados_base
+    load_id: "20261125T023924Z"
+    md5: 052addadfb7d25523e4aa239726db426
+  - origem: snh/raw/manueal_ts/empreendimentos-sem-indicacao-de-demanda-2026-09-02.xlsx
+    destino: manual_ts/empreendimentos_sem_indicacao_de_demanda
+    load_id: "20260902T000000Z"
+    md5: 18124783b436c3b5e5c9d1d420e66f0d
+  - origem: snh/raw/manueal_ts/empreendimentos-sem-indicacao-de-demanda-2026-10-06.xlsx
+    destino: manual_ts/empreendimentos_sem_indicacao_de_demanda
+    load_id: "20261006T000000Z"
+    md5: 973874656cfe6114fb1b7d56973be624
+  # o 2026-07 do nome é a competência, não a data da remessa
+  - origem: snh/raw/manueal_ts/trabalho-social-2026-07.xlsx
+    destino: manual_ts/trabalho_social
+    load_id: "20261125T023924Z"
+    md5: bdeb434e665cb3dd5ef143a784188db0
+  # piloto de extração dos PDFs das construtoras, que nenhum model lê; um load por empresa
+  - origem: snh/raw/construtoras/cury/lancamentos.json
+    destino: construtoras/cury
+    load_id: "20261129T155201Z"
+    md5: 434e786dd52d2c7f2a217b3c9dca8f14
+  - origem: snh/raw/construtoras/cury/vendas.json
+    destino: construtoras/cury
+    load_id: "20261129T155201Z"
+    md5: 3002cfa896ec789a1dc3773250188c8f
+  - origem: snh/raw/construtoras/direcional/lancamentos.json
+    destino: construtoras/direcional
+    load_id: "20261129T155202Z"
+    md5: 86803327dd9f4f2ef6fed7f7c1fc30a9
+  - origem: snh/raw/construtoras/direcional/vendas.json
+    destino: construtoras/direcional
+    load_id: "20261129T155202Z"
+    md5: 8bbf3d952ff591e390746478e241d625
+  - origem: snh/raw/construtoras/pacaembu/lancamentos.json
+    destino: construtoras/pacaembu
+    load_id: "20261129T155203Z"
+    md5: bbba20e90d772334042a9c918a54ce65
+  - origem: snh/raw/construtoras/pacaembu/vendas.json
+    destino: construtoras/pacaembu
+    load_id: "20261129T155203Z"
+    md5: 33ceea8c4c295215685a3527f226f8aa
+  - origem: snh/raw/construtoras/plano-plano/lancamentos.json
+    destino: construtoras/plano_plano
+    load_id: "20261129T155205Z"
+    md5: 4c15e00d7ce1ec38eeab5b5bec5aed7e
+  - origem: snh/raw/construtoras/plano-plano/vendas.json
+    destino: construtoras/plano_plano
+    load_id: "20261129T155205Z"
+    md5: 0e834f01fa67382e1ca4066c65369e78
+  - origem: snh/raw/construtoras/tenda/lancamentos.json
+    destino: construtoras/tenda
+    load_id: "20261129T155207Z"
+    md5: 87df2146b7f3785080afd2264efabc94
+  - origem: snh/raw/construtoras/tenda/vendas.json
+    destino: construtoras/tenda
+    load_id: "20261129T155207Z"
+    md5: 8d33765e7f506dca9d83e16995701996
+
+repositorio:
+  - caminho: dbt/mcid/seeds/api_ibge_uf.csv
+    commit: 317941622c06d50d6d20be16870b9112f2ded4c6
+    destino: ibge/api_ibge_uf
+    load_id: "20260917T184109Z"
+    md5: 82125c0dae4532a90868ede66c4b5cbf
+  - caminho: dbt/mcid/seeds/ibge_municipio.csv
+    commit: de58e970cecf295da6682f616281499da2b542d3
+    destino: ibge/ibge_municipio
+    load_id: "20261103T170748Z"
+    md5: 0b2516c1c7d98307c8344cf3d66ec570
+  - caminho: dbt/mcid/seeds/trabalho_social/ibge_municipio_centroide.csv
+    commit: 3c75cc85e7ec5b2970a4c3ab48fd49b55653f06d
+    destino: ibge/ibge_municipio_centroide
+    load_id: "20261104T184236Z"
+    md5: ac4911fe0cbdbb0a45f7533ea78c0af0
+  - caminho: dbt/mcid/seeds/far_portaria_apf.csv
+    commit: 7df3f1f0737da473915699e10ac4d47ff0b07279
+    destino: portarias/far_portaria_apf
+    load_id: "20261020T203441Z"
+    md5: f282214d44d9ae3522963bc677457d33
+  - caminho: dbt/mcid/seeds/perguntas_mcid/portarias_selecao_rural.csv
+    commit: f0e42412758648e7a5f9ff00ce514088f39e7fec
+    destino: portarias/portarias_selecao_rural
+    load_id: "20261126T135740Z"
+    md5: 7336f1a97a8da2d65c02dbd5a8d8385c
+  # só o cabeçalho, sem linhas
+  - caminho: dbt/mcid/seeds/perguntas_mcid/selecao_portarias_rural.csv
+    commit: f0e42412758648e7a5f9ff00ce514088f39e7fec
+    destino: portarias/selecao_portarias_rural
+    load_id: "20261126T135740Z"
+    md5: 3661047117e93acc4b518015492d2b47
+  - caminho: dbt/mcid/seeds/perguntas_mcid/portarias_fnhis_sub50.csv
+    commit: c38e09579ac8d8f5ec4c9e89fc179943f91508a1
+    destino: portarias/portarias_fnhis_sub50
+    load_id: "20261113T170514Z"
+    md5: 159a16d2799e21114bcf9f4ac25ad097
+  - caminho: dbt/mcid/seeds/perguntas_mcid/portarias_pro_moradia.csv
+    commit: c38e09579ac8d8f5ec4c9e89fc179943f91508a1
+    destino: portarias/portarias_pro_moradia
+    load_id: "20261113T170514Z"
+    md5: 2fe42cf93f5f59061f1dd603ac21afc4
+  - caminho: dbt/mcid/seeds/trabalho_social/ts_portarias.csv
+    commit: 3c75cc85e7ec5b2970a4c3ab48fd49b55653f06d
+    destino: portarias/ts_portarias
+    load_id: "20261104T184236Z"
+    md5: 2e256e7dac1798330c3d9250d46fa2f8
+  - caminho: dbt/mcid/seeds/trabalho_social/ts_marcos_portaria_464_2018.csv
+    commit: acb8576306aa1a70d65484c670f16c17edaf20b0
+    destino: portarias/ts_marcos_portaria_464_2018
+    load_id: "20261125T195102Z"
+    md5: 31a0c34a5e2abf7224e36d4a3e455e07
+  - caminho: dbt/mcid/seeds/trabalho_social/ts_marcos_portaria_75_2025.csv
+    commit: acb8576306aa1a70d65484c670f16c17edaf20b0
+    destino: portarias/ts_marcos_portaria_75_2025
+    load_id: "20261125T195102Z"
+    md5: c3b5cf1c95c5d565be8e693c18a1aa36
+  - caminho: dbt/mcid/seeds/entidades_fds/seed_apf_fase_fds.csv
+    commit: cc429a56bb1575b583c89c55ff79c00b660f3a5e
+    destino: entidades_fds/seed_apf_fase_fds
+    load_id: "20260917T175220Z"
+    md5: 7dc3b697e117e51dd23cdc9df718bee8
+  - caminho: dbt/mcid/seeds/entidades_fds/seed_correcao_fase_projeto.csv
+    commit: cc429a56bb1575b583c89c55ff79c00b660f3a5e
+    destino: entidades_fds/seed_correcao_fase_projeto
+    load_id: "20260917T175220Z"
+    md5: 840070a1976582cb6a93e6387bee9fa2
+  - caminho: dbt/mcid/seeds/boletim_gabarito.csv
+    commit: cc429a56bb1575b583c89c55ff79c00b660f3a5e
+    destino: conjuntura_manual/boletim_gabarito
+    load_id: "20260917T175220Z"
+    md5: 34cbfae766f956c2c6a251cdb0075c32
