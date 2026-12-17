@@ -33,11 +33,6 @@ seeds:
     # de fallback — ver `tests/sem_recurso_no_schema_de_fallback.sql`.
     +schema: seeds
 
-    # Convenção: todas as seeds materializam num schema único `seeds`.
-    conjuntura:
-      +schema: seeds
-      +quote_columns: false
-
     # Seeds das perguntas do MCID (Rural, FNHIS Sub-50, Pró-Moradia): domínio dos códigos
     # do layout de obra do Rural e a matriz de cobertura pergunta × dado.
     perguntas_mcid:

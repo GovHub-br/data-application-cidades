@@ -26,4 +26,4 @@ Estado em 26/11/2026. Quando uma fonte mudar, atualize esta tabela junto com o c
 | IMOB (p7) | JSON, Alpha Vantage | alphavantage.co TIME_SERIES_DAILY IMOB.SA | `infomoney_imob` | `ouro_conjuntura_indice_imob` | diário |
 | Canal FGTS, funding, valor médio, ABRAMAT | planilha ou PDF | manual | dado estático no lake (`conjuntura_manual/`) → `bronze_manual_*` | `ouro_conjuntura_canal_fgts`, `_funding`, `_fgts_valor_medio` | — |
 
-Dados manuais: só suba edição nova quando o Lucas pedir, e em lote. A edição entra no raw, numa pasta `load_id=` nova (`contracts/README.md`, "Dados estáticos"); os SQLs de `scripts/database` pararam na 0012.
+Dados manuais: só suba edição nova quando o Lucas pedir, e em lote. A edição entra no raw, numa pasta `load_id=` nova (`contracts/README.md`, "Dados estáticos").

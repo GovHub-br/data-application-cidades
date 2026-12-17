@@ -41,7 +41,7 @@
 banco:
   load_id: "20261211T000000Z"
   tabelas:
-    # conjuntura: SQLs de scripts/database/, até o 0012
+    # conjuntura: carregadas à mão por SQLs numerados, até o 0012 (3T2026)
     - tabela: bronze.bronze_manual_dados_mensais
       destino: conjuntura_manual/dados_mensais
       linhas: 56
