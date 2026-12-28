@@ -35,6 +35,7 @@ from governanca_comum import (
     ambiente,
     carregar,
     mesmo_texto,
+    schema_fisico,
     texto,
 )
 from sincronizar_openmetadata import build_payload, colunas_divergem
@@ -221,7 +222,7 @@ def auditar_tabelas(
     for produto in dominios["produtos"]:
         contador: Counter = Counter()
         for schema in produto["schemas"]:
-            fqn_schema = f"{servico}.{banco}.{schema}"
+            fqn_schema = f"{servico}.{banco}.{schema_fisico(schema, banco)}"
             atual_schema = om.existe(
                 "databaseSchemas", fqn_schema, campos="owners,domains,tags,certification"
             )

@@ -21,6 +21,7 @@ from openmetadata.semantic_relationships import (
     _split_column_reference,
     _table_fqn,
     load_semantic_catalog,
+    physical_schema,
     sync_semantic_relationships,
 )
 
@@ -135,3 +136,22 @@ def test_coluna_ausente_continua_falhando(monkeypatch) -> None:
 
     with pytest.raises(RuntimeError, match="Coluna do catálogo ausente"):
         sync_semantic_relationships(str(CATALOGO), "http://om:8585", "token")
+
+
+def test_fqn_usa_o_banco_da_instancia_e_o_schema_com_prefixo() -> None:
+    """No banco do ministério a camada é `snh_<camada>`; no lab, o `scope` do catálogo."""
+    catalogo = load_semantic_catalog(str(CATALOGO))
+    chave = next(c for c in _scope_table_keys(catalogo) if c.startswith("prata."))
+    tabela = chave.split(".")[1]
+    assert _table_fqn(catalogo, chave) == f"Cidades.cidades.prata.{tabela}"
+    assert _table_fqn(catalogo, chave, "Cidades", "mcid") == f"Cidades.mcid.snh_prata.{tabela}"
+
+
+def test_regra_do_prefixo_e_a_mesma_da_governanca() -> None:
+    """O helper não importa `scripts/governance`; o teste impede que as regras divirjam."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "governance"))
+    import governanca_comum as comum
+
+    for banco in ("mcid", "cidades"):
+        for schema in ("bronze", "prata", "ouro", "metadata", "seeds"):
+            assert physical_schema(schema, banco) == comum.schema_fisico(schema, banco)

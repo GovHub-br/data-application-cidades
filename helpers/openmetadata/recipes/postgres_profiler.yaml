@@ -28,7 +28,9 @@ source:
           - "^bronze$"
           - "^prata$"
           - "^ouro$"
-      # Deve permanecer identica a allowlist de postgres_metadata.yaml.
+          - "^snh_bronze$"
+          - "^snh_prata$"
+          - "^snh_ouro$"
 
 processor:
   type: orm-profiler

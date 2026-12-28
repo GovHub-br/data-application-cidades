@@ -36,6 +36,9 @@ source:
           - "^bronze$"
           - "^prata$"
           - "^ouro$"
+          - "^snh_bronze$"
+          - "^snh_prata$"
+          - "^snh_ouro$"
           - "^metadata$"
 
 sink:

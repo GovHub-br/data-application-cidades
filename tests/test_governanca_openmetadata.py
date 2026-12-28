@@ -8,6 +8,7 @@ camada do schema daria `Tier1` e `Uso.Consumivel` às tabelas bronze dele.
 
 from __future__ import annotations
 
+import json
 import tomllib
 from pathlib import Path
 
@@ -609,10 +610,62 @@ def test_recipes_cobrem_os_schemas_declarados() -> None:
     reais eram `conjuntura`.
     """
     declarados = {s["name"] for s in comum.carregar("schemas.yml")["schemas"]}
+    # as mesmas camadas com o nome que têm no banco do ministério (`snh_*`)
+    esperados = declarados | {comum.schema_fisico(nome, "mcid") for nome in declarados}
     for nome in ("postgres_metadata", "postgres_profiler", "postgres_classifier"):
         config = _recipe(nome)["source"]["sourceConfig"]["config"]
         na_recipe = {padrao.strip("^$") for padrao in config["schemaFilterPattern"]["includes"]}
-        assert na_recipe == declarados, f"{nome} diverge de schemas.yml"
+        assert na_recipe == esperados, f"{nome} diverge de schemas.yml"
+
+
+# ── schemas com prefixo no banco do ministério ──────────────────────────────
+def test_camadas_ganham_prefixo_snh_so_no_banco_do_ministerio() -> None:
+    """Mesma regra da macro `generate_schema_name` do dbt."""
+    for camada in ("bronze", "prata", "ouro"):
+        assert comum.schema_fisico(camada, "mcid") == f"snh_{camada}"
+        assert comum.schema_fisico(camada, "cidades") == camada
+    assert comum.schema_fisico("metadata", "mcid") == "metadata"
+    assert comum.schema_fisico("seeds", "mcid") == "seeds"
+
+
+def test_schema_ja_prefixado_nao_ganha_prefixo_de_novo() -> None:
+    assert comum.schema_fisico("snh_prata", "mcid") == "snh_prata"
+    assert comum.schema_fisico("snh_prata", "cidades") == "prata"
+    assert comum.schema_logico("snh_ouro") == "ouro"
+    assert comum.schema_logico("snh_outra") == "snh_outra"
+
+
+def test_macro_do_dbt_e_a_governanca_prefixam_as_mesmas_camadas() -> None:
+    macro = (RAIZ / "dbt" / "mcid" / "macros" / "get_custom_schema.sql").read_text(encoding="utf-8")
+    assert f"target.dbname == '{comum.BANCO_COM_PREFIXO}'" in macro
+    assert str(list(comum.CAMADAS_COM_PREFIXO)) in macro
+    assert comum.PREFIXO_DO_BANCO in macro
+
+
+def test_payload_no_banco_do_ministerio_aponta_para_snh() -> None:
+    catalogo = json.loads(gov.CATALOGO.read_text(encoding="utf-8"))
+    payload = estrutura.build_payload(catalogo, "Cidades", "mcid")
+    schemas = {s["name"] for s in payload["database_schemas"]}
+    assert schemas <= {"snh_bronze", "snh_prata", "snh_ouro", "metadata"}, schemas
+    assert all(t["databaseSchema"].startswith("Cidades.mcid.snh_") for t in payload["tables"])
+    # a descrição continua vindo da entrada lógica de `schemas.yml`
+    declarados = {s["name"]: s for s in comum.carregar("schemas.yml")["schemas"]}
+    for schema in payload["database_schemas"]:
+        assert (
+            schema["description"] == declarados[comum.schema_logico(schema["name"])]["description"]
+        )
+
+
+def test_payload_no_lab_continua_sem_prefixo() -> None:
+    catalogo = json.loads(gov.CATALOGO.read_text(encoding="utf-8"))
+    payload = estrutura.build_payload(catalogo, "Cidades", "cidades")
+    assert not any(".snh_" in t["databaseSchema"] for t in payload["tables"])
+
+
+def test_catalogo_semantico_guarda_o_nome_logico_da_camada() -> None:
+    """O catálogo versionado é o mesmo para o lab e o ministério; o prefixo vai no FQN."""
+    catalogo = json.loads(gov.CATALOGO.read_text(encoding="utf-8"))
+    assert not [m["name"] for m in catalogo["models"] if m["schema"].startswith("snh_")]
 
 
 def test_ingestao_nunca_marca_tabela_como_deletada() -> None:
